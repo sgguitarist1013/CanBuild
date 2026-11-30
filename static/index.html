@@ -51,6 +51,8 @@
 <p id="partialSource" class="small muted"></p>
 <p id="partialZoning" hidden><span></span> <a target="_blank" rel="noopener noreferrer">Municipal map ↗</a></p>
 <p id="partialValue" hidden></p>
+<details id="partialSales" class="small" hidden><summary>Deed-verified comparable sales</summary><ul id="partialSaleList"></ul>
+<a href="https://www.masslandrecords.com/" target="_blank" rel="noopener noreferrer">Massachusetts Registry of Deeds ↗</a></details>
 <div id="partialCandidates"></div>
 <details id="partialChecks" class="small"><summary>What still needs verification</summary><ul id="partialCheckList"></ul></details>
 </section>
@@ -722,6 +724,16 @@ function renderPartial(report) {
   const market=report.as_is_market_range, value=$('partialValue');
   value.hidden=!market;
   value.textContent=market?'As-is estimate: '+money(market.low)+' to '+money(market.high)+' from '+market.comp_count+' deed-verified comparable sales. Not an appraisal.':'';
+  const saleList=$('partialSaleList'), sales=market?.sale_references||[];
+  saleList.replaceChildren();
+  $('partialSales').hidden=!sales.length;
+  $('partialSales').open=false;
+  for(const sale of sales){
+    const li=document.createElement('li');
+    li.textContent=[sale.address, money(sale.consideration), sale.recorded_date,
+      sale.book&&sale.page?'Book '+sale.book+', page '+sale.page:null,sale.office].filter(Boolean).join(' · ');
+    saleList.append(li);
+  }
   choices.replaceChildren();
   for(const candidate of candidates){
     const button=document.createElement('button');

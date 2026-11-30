@@ -197,3 +197,20 @@ def test_mapped_district_is_only_a_current_snapshot_and_requires_an_exact_parcel
     report["zoning"]["historical_reference"] = False
     report["verification"] = {}
     assert "mapped_zoning" not in public_report(report)
+
+
+def test_verified_market_preview_only_identifies_comps_used_in_the_range():
+    from research_pipeline import public_report
+
+    sale = {"address": "9 Jay St", "deed_verification": {"status": "verified", "consideration": 1430000,
+            "recorded_date": "2025-09-19", "book": 84631, "page": 516}}
+    pending = {"address": "47 Another St", "deed_verification": {"status": "pending", "consideration": 999}}
+    extra = {"address": "2 Other St", "deed_verification": {"status": "verified", "consideration": 999}}
+    report = {"address": "9 Gorham St", "parcel": {"parcel_number": "17-A-6", "assessor_site_address": "9 GORHAM ST"},
+              "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+              "current_valuation": {"market_range": {"low": 1000000, "high": 2000000, "comp_count": 3,
+                  "comp_addresses": ["9 Jay St", "47 Another St", "5 Example St"]}},
+              "sales_research": {"candidates": [sale, pending, extra]}}
+    preview = public_report(report)
+    assert preview["as_is_market_range"]["sale_references"][0]["book"] == 84631
+    assert len(preview["as_is_market_range"]["sale_references"]) == 1

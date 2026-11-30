@@ -200,6 +200,20 @@ def public_report(report):
         if verified and checks.get("as_is_comps") == "supported" and valuation:
             result["as_is_market_range"] = {key: valuation[key] for key in (
                 "low", "high", "comp_count", "radius_miles", "comp_addresses") if key in valuation}
+            references = []
+            priced_addresses = set(valuation.get("comp_addresses") or [])
+            for sale in (report.get("sales_research") or {}).get("candidates", []):
+                deed = sale.get("deed_verification") or {}
+                address = sale.get("address")
+                if (address not in priced_addresses or deed.get("status") != "verified"
+                        or not _finite_number(deed.get("consideration")) or deed["consideration"] <= 0):
+                    continue
+                priced_addresses.remove(address)
+                references.append({"address": address, "consideration": deed["consideration"],
+                                   "recorded_date": deed.get("recorded_date"), "book": deed.get("book"),
+                                   "page": deed.get("page"), "office": deed.get("office")})
+            if references:
+                result["as_is_market_range"]["sale_references"] = references
 
     if not parcel and report.get("parcel_candidates"):
         result["parcel_candidates"] = [
