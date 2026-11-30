@@ -5,6 +5,7 @@ which report sections have evidence, and flags internal inconsistencies so the
 UI and tests can make unsupported conclusions visible.
 """
 from math import isfinite
+from urllib.parse import urlparse
 
 
 def _check(key, state, message):
@@ -22,7 +23,10 @@ def inspect_report(report):
     best = redevelopment.get("best") or {}
     checks = []
 
-    if parcel and report.get("address") and parcel.get("assessor_account_count", 1) == 1:
+    if ((report.get("verification") or {}).get("parcel") ==
+            "User-selected Boston assessor record; address alias not verified"):
+        checks.append(_check("parcel_identity", "review", "The selected assessor record is not a verified address match."))
+    elif parcel and report.get("address") and parcel.get("assessor_account_count", 1) == 1:
         checks.append(_check("parcel_identity", "supported", "A parcel record is attached to the selected address."))
     elif parcel:
         checks.append(_check("parcel_identity", "review", "Multiple assessor accounts may describe this site; confirm the development rights and parcel scope."))
@@ -33,7 +37,7 @@ def inspect_report(report):
 
     if zoning.get("district"):
         historical = bool(zoning.get("historical_reference"))
-        current = zoning.get("current_rules_verified") is True
+        current = zoning.get("current_rules_verified") is True and not historical
         checks.append(_check("zoning", "supported" if current else "review",
             "Current district rules and applicable amendments were verified for this parcel." if current
             else "A mapped district exists, but current district rules and applicable amendments are not verified."))
@@ -135,15 +139,74 @@ def report_is_publishable(report):
     )
 
 
+_PUBLIC_STAGE_LABELS = {
+    "parcel_identity": "Confirm the parcel",
+    "zoning": "Verify current zoning and amendments",
+    "site_constraints": "Check applicable site constraints",
+    "as_is_comps": "Verify comparable sales for the existing property",
+    "buildout": "Calculate a supported buildout",
+    "economics": "Verify sellout and cost inputs",
+}
+
+
 def public_report(report):
-    """Keep every property-specific fact private until the report is complete."""
+    """Publish a complete report or a small, explicitly sourced identity preview.
+
+    Preview data is an allowlist. No third-party content, provisional planning
+    figures, or unmatched ownership claims are copied from the research report.
+    """
     if report_is_publishable(report):
         return {**report, "ready": True}
-    return {
+    quality = report.get("research_quality") or inspect_report(report)
+    checks = {row["key"]: row["state"] for row in quality.get("checks", [])}
+    result = {
         "ready": False,
         "status": "incomplete",
-        "message": "We couldn't complete the verified research needed for this address. No property details were published. Select Retry search to check again.",
+        "message": "The development report isn't ready. Unverified rules and estimates are not shown.",
+        "remaining_checks": [label for key, label in _PUBLIC_STAGE_LABELS.items()
+                             if checks.get(key) != "supported"],
     }
+    parcel = report.get("parcel") or {}
+    match = (report.get("verification") or {}).get("parcel")
+    verified = match in {
+        "MassGIS address-verified parcel record; not a legal survey",
+        "Somerville municipal parcel GIS; not a legal survey",
+        "Exact Boston municipal street and house-number match",
+    }
+    selected = match == "User-selected Boston assessor record; address alias not verified"
+    if parcel.get("parcel_number") and parcel.get("assessor_site_address") and (verified or selected):
+        record = {key: parcel[key] for key in ("parcel_number", "assessor_site_address", "fiscal_year")
+                  if parcel.get(key) is not None}
+        record["match"] = "selected_record" if selected else "verified_address"
+        record["source"] = (
+            "Boston municipal assessor" if selected or match.startswith("Exact Boston")
+            else "Somerville municipal GIS" if match.startswith("Somerville")
+            else "MassGIS assessor extract"
+        )
+        if selected or (verified and match != "Somerville municipal parcel GIS; not a legal survey"
+                        and parcel.get("assessor_account_count", 1) == 1):
+            record["recorded_owners"] = parcel.get("recorded_owners") or []
+        result["parcel_record"] = record
+        land_area = parcel.get("gis_area_sqft_approx")
+        if _finite_number(land_area) and land_area > 0:
+            record["approximate_lot_sqft"] = land_area
+        zoning = report.get("zoning") or {}
+        url = urlparse(zoning.get("source_url") or "")
+        if (verified and zoning.get("district") and not zoning.get("historical_reference")
+                and zoning.get("match_method") == "At least 98% selected-parcel polygon coverage"
+                and url.scheme == "https" and url.hostname and not url.username):
+            result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
+        valuation = (report.get("current_valuation") or {}).get("market_range")
+        if verified and checks.get("as_is_comps") == "supported" and valuation:
+            result["as_is_market_range"] = {key: valuation[key] for key in (
+                "low", "high", "comp_count", "radius_miles", "comp_addresses") if key in valuation}
+
+    if not parcel and report.get("parcel_candidates"):
+        result["parcel_candidates"] = [
+            {"parcel_number": row["parcel_number"], "address": row["address"]}
+            for row in report["parcel_candidates"] if row.get("parcel_number") and row.get("address")
+        ]
+    return result
 
 
 def _financials_consistent(scenario):

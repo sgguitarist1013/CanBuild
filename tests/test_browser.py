@@ -417,3 +417,44 @@ def test_permit_history_loads_only_when_opened_and_keeps_city_links(page, app_ur
     page.get_by_text("Building permits and applications", exact=True).click()
     expect(page.locator("#permitRecords")).to_contain_text("Issued 2021-08-23")
     assert len(calls) == 1
+
+
+def test_partial_research_shows_only_the_verified_parcel_and_next_checks(page, app_url):
+    pending = {"ready": False, "status": "incomplete",
+               "parcel_record": {"match": "verified_address", "parcel_number": "test-95",
+                                 "assessor_site_address": "95 MAGAZINE ST", "source": "MassGIS assessor extract"},
+               "remaining_checks": ["Verify current zoning and amendments"],
+               "redevelopment": {"best": {"sellout_high": 123456789}}}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=pending))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("95 Magazine St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    expect(page.get_by_role("heading", name="Verified parcel record")).to_be_visible()
+    expect(page.locator("#partialParcel")).to_contain_text("95 MAGAZINE ST")
+    page.get_by_text("What still needs verification").click()
+    expect(page.locator("#partialCheckList")).to_contain_text("Verify current zoning and amendments")
+    expect(page.locator("#results")).to_be_hidden()
+    expect(page.locator("body")).not_to_contain_text("123456789")
+
+
+def test_boston_alias_selection_is_reachable_and_not_called_verified(page, app_url):
+    def respond(route):
+        if "boston_pid=0303029000" in route.request.url:
+            route.fulfill(json={"ready": False, "status": "incomplete", "parcel_record": {
+                "match": "selected_record", "parcel_number": "0303029000",
+                "assessor_site_address": "38 ATLANTIC AV", "source": "Boston municipal assessor",
+                "recorded_owners": ["Test owner"],
+            }})
+        else:
+            route.fulfill(json={"ready": False, "status": "incomplete",
+                "parcel_candidates": [{"address": "38 ATLANTIC AV", "parcel_number": "0303029000"}]})
+    page.route("**/api/property?*", respond)
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("One Lewis Wharf, Boston, MA")
+    page.get_by_role("button", name="Explore property").click()
+    page.get_by_role("button", name="38 ATLANTIC AV · Parcel 0303029000").click()
+    expect(page.get_by_role("heading", name="Selected assessor record")).to_be_visible()
+    expect(page.locator("#partialSource")).to_contain_text("not a verified match")
+    expect(page.locator("#results")).to_be_hidden()

@@ -43,3 +43,43 @@ def test_ambiguous_alias_returns_candidate_without_selecting():
         record,candidates,method=asyncio.run(boston.lookup(None,-71.05,42.36,{'streetName':'LEWIS WHARF'},'1 Lewis Wharf, Boston, MA'))
     assert record is None
     assert candidates[0]['parcel_number']=='0303029000'
+
+
+def test_selected_boston_record_must_be_a_candidate_for_the_current_address():
+    import asyncio
+
+    row = {"attributes": {"PID": "0303029000", "FULL_ADDRESS": "38 ATLANTIC AV",
+                          "ST_NUM": 38, "ST_NAME": "ATLANTIC AV"}}
+    def run(pid):
+        with patch("boston.fetch", new=AsyncMock(side_effect=[{"features": []}, {"features": [row]}])):
+            return asyncio.run(boston.lookup(None, -71.05, 42.36, {"streetName": "LEWIS WHARF"},
+                                             "1 Lewis Wharf, Boston, MA", pid))
+
+    record, candidates, method = run("0303029000")
+    assert record == row["attributes"] and candidates == []
+    assert "address alias not verified" in method
+    with pytest.raises(ValueError, match="not a candidate"):
+        run("0303029999")
+
+
+def test_boston_live_lowercase_fields_and_missing_ids_do_not_crash_alias_lookup():
+    import asyncio
+    import httpx
+
+    async def run():
+        calls = []
+        def handler(request):
+            calls.append(request)
+            rows = [] if len(calls) == 1 else [
+                {"attributes": {"objectid": 1}},
+                {"attributes": {"pid": "0303029000", "full_address": "38 ATLANTIC AV",
+                                "owner": "Example Owner", "st_num": 38, "st_name": "ATLANTIC AV"}},
+            ]
+            return httpx.Response(200, json={"features": rows})
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await boston.lookup(client, -71.05, 42.36, {"streetName": "LEWIS WHARF"},
+                                       "1 Lewis Wharf, Boston, MA")
+
+    record, candidates, _ = asyncio.run(run())
+    assert record is None
+    assert len(candidates) == 1 and candidates[0]["parcel_number"] == "0303029000"

@@ -22,6 +22,14 @@ async def fetch(client, layer, params):
     r=await client.get(f'{BASE}/{layer}/query',params={'f':'json','outFields':FIELDS if layer==0 else '*','returnGeometry':'false',**({'orderByFields':'latest_sales_date DESC,parcel_id ASC'} if layer==11 else {}),**params},timeout=httpx.Timeout(25,connect=4))
     r.raise_for_status(); d=r.json()
     if d.get('error'):raise ValueError('Boston municipal query failed')
+    if layer == 0:
+        # ArcGIS field names are case-insensitive in requests, but the live
+        # service now emits lowercase attributes. Keep downstream keys stable.
+        d["features"] = [
+            {**feature, "attributes": {name.upper(): value for name, value in attributes.items()}}
+            for feature in d.get("features", [])
+            if isinstance(feature, dict) and isinstance(attributes := feature.get("attributes"), dict)
+        ]
     return d
 
 
@@ -52,28 +60,32 @@ def to_result(a,method):
 
 async def lookup(client,lon,lat,parts,address,pid=None):
     house=requested_house_number(address);street=parts.get('streetName','')
-    if pid:
-        # Explicit user-selected Boston record, kept distinct from an address-verified match.
-        d=await fetch(client,0,{'where':f"PID = '{pid}'",'resultRecordCount':20})
-        rows=[x['attributes'] for x in d.get('features',[])]
-        if len(rows)!=1:raise ValueError('Selected Boston parcel is not unique')
-        return rows[0],[], 'User-selected Boston assessor record; address alias not verified'
     safe=street.replace("'","''")
     # Street predicate prevents broad house-number searches truncating in large cities.
     d=await fetch(client,0,{'where':f"ST_NUM = {int(house)} AND UPPER(ST_NAME) LIKE '{safe.upper().split()[0]}%'" if house and house.isdigit() and safe else '1=0','resultRecordCount':500})
     rows=[x['attributes'] for x in d.get('features',[])]
-    exact={x['PID']:x for x in rows if matches(x,house,street)}
-    if len(exact)==1:return next(iter(exact.values())),[], 'Exact Boston municipal street and house-number match'
+    exact={x['PID']:x for x in rows if x.get('PID') and matches(x,house,street)}
+    if len(exact)==1:
+        record = next(iter(exact.values()))
+        if pid and pid != record['PID']:
+            raise ValueError('Selected parcel is not a candidate for this address')
+        return record, [], 'Exact Boston municipal street and house-number match'
     # Nearby records are candidates only. No owner, area or value is attributed to the subject yet.
     d=await fetch(client,0,{'geometry':f'{lon},{lat}','geometryType':'esriGeometryPoint','inSR':4326,
                           'distance':150,'units':'esriSRUnit_Meter','spatialRel':'esriSpatialRelIntersects','resultRecordCount':1000})
-    nearby={x['attributes']['PID']:x['attributes'] for x in d.get('features',[])}
+    nearby={a['PID']:a for x in d.get('features',[]) if (a := x['attributes']).get('PID')}
     words=set(clean(address.split(',')[0]).split())-{'1','ONE'}
     def relevance(a):
         text=set(clean(str(a.get('OWNER',''))+' '+str(a.get('FULL_ADDRESS',''))).split())
         return (len(words&text),not bool(a.get('UNIT_NUM')),bool(a.get('GROSS_AREA')))
     ordered=sorted(nearby.values(),key=relevance,reverse=True)
-    return None,[candidate(x) for x in ordered[:20]],'No exact municipal address match; review candidate records'
+    candidates = ordered[:20]
+    if pid:
+        selected = next((row for row in candidates if row['PID'] == pid), None)
+        if not selected:
+            raise ValueError('Selected parcel is not a candidate for this address')
+        return selected, [], 'User-selected Boston assessor record; address alias not verified'
+    return None,[candidate(x) for x in candidates],'No exact municipal address match; review candidate records'
 
 
 def sale_date(value):
@@ -124,7 +136,7 @@ async def sales_research(client,subject):
                           'where':f"LUC = '{str(code).replace(chr(39),chr(39)*2)}' AND GROSS_AREA >= {area*.5} AND GROSS_AREA <= {area*2}",
                           'resultRecordCount':500})
     records=[x['attributes'] for x in d.get('features',[])]
-    ids=sorted(set(x['PID'] for x in records if re.fullmatch(r'\d{10}',x.get('PID',''))))
+    ids=sorted(set(x['PID'] for x in records if re.fullmatch(r'\d{10}',x.get('PID') or '')))
     quoted=','.join("'"+i+"'" for i in sorted(set(ids)|{pid}))
     d2=await fetch(client,11,{'where':f'parcel_id IN ({quoted})','resultRecordCount':2000})
     sales=[x['attributes'] for x in d2.get('features',[])]

@@ -12,7 +12,7 @@ python -m pytest tests/test_browser.py -q --tracing retain-on-failure --screensh
 PYTHONPATH=. python scripts/smoke.py https://canbuild.onrender.com
 ```
 
-The suite covers parcel identity (95 Magazine must never select 91), municipal rule boundaries, envelope calculations, API validation, suggestion filtering, browser search/results, withheld estimates, error/retry behavior, mobile layout, and monitoring request-data scrubbing. Browser responses are deliberately mocked for repeatability; the live smoke script independently requires an actual 95 Magazine parcel record. Browser failures produce traces and screenshots in test-results.
+The suite covers parcel identity (95 Magazine must never select 91), municipal rule boundaries, envelope calculations, API validation, suggestion filtering, browser search/results, withheld estimates, error/retry behavior, mobile layout, and monitoring request-data scrubbing. Browser responses are deliberately mocked for repeatability; the live smoke script independently requires actual 95 Magazine and 9 Gorham parcel matches, the One Lewis Wharf assessor-selection flow, and a complete verified 9 Gorham report. Use the smoke script with `--preview` to check only live parcel identity while data coverage is being built out; the release workflow never uses that option. Browser failures produce traces and screenshots in test-results.
 
 ## Required host configuration before release
 

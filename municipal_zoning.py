@@ -409,7 +409,8 @@ async def somerville_parcel(client, address):
     lon = math.degrees(point.x / 6378137)
     polygon = to_ground(geometry, lat)
     area = round(polygon.area)
-    parcel = {"parcel_number": parcel_id, "gis_area_sqft_approx": area, "polygon_area_sqft_approx": area,
+    parcel = {"parcel_number": parcel_id, "assessor_site_address": f"{number} {street}, Somerville, MA",
+              "gis_area_sqft_approx": area, "polygon_area_sqft_approx": area,
               "area_source": "Somerville municipal GIS polygon, approximate", "recorded_owners": []}
     return parcel, polygon, f"{number} {street}, Somerville, MA", lon, lat, url
 

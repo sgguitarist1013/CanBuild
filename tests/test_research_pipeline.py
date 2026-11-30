@@ -66,11 +66,47 @@ def test_incomplete_public_report_contains_no_property_facts_or_partial_estimate
 
     report = {"address": "229 MAIN ST, MONSON, MA", "parcel": {"owner": "PRIVATE OWNER"},
               "current_valuation": {"market_range": None}, "research_quality": {"status": "partial"}}
-    assert public_report(report) == {
-        "ready": False,
-        "status": "incomplete",
-        "message": "We couldn't complete the verified research needed for this address. No property details were published. Select Retry search to check again.",
+    published = public_report(report)
+    assert published["ready"] is False and published["status"] == "incomplete"
+    assert set(published) == {"ready", "status", "message", "remaining_checks"}
+    assert "229 MAIN ST" not in str(published) and "PRIVATE OWNER" not in str(published)
+
+
+def test_verified_record_is_allowlisted_but_unverified_estimates_are_not_published():
+    from research_pipeline import public_report
+
+    report = {
+        "address": "95 Magazine Street, Cambridge, MA",
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": "95", "assessor_site_address": "95 MAGAZINE ST",
+                   "fiscal_year": 2026, "recorded_owners": ["Test Owner"], "last_transfer": {"price": 1}},
+        "zoning": {"district": "A-1"},
+        "redevelopment": {"best": {"gross_area_sqft": 14000}},
     }
+    published = public_report(guard_report(report))
+    assert published["ready"] is False
+    assert published["parcel_record"] == {
+        "parcel_number": "95", "assessor_site_address": "95 MAGAZINE ST", "fiscal_year": 2026,
+        "recorded_owners": ["Test Owner"], "match": "verified_address", "source": "MassGIS assessor extract",
+    }
+    assert "Verify current zoning and amendments" in published["remaining_checks"]
+    assert "redevelopment" not in published and "zoning" not in published
+
+
+def test_boston_candidates_hide_owners_and_selected_alias_does_not_clear_identity_check():
+    from research_pipeline import public_report
+
+    candidate = {"parcel_number": "0303029000", "address": "38 ATLANTIC AV", "recorded_owner": "Test Owner"}
+    pending = public_report({"parcel_candidates": [candidate]})
+    assert pending["parcel_candidates"] == [{"parcel_number": "0303029000", "address": "38 ATLANTIC AV"}]
+
+    result = public_report({
+        "address": "1 Lewis Wharf, Boston, MA",
+        "parcel": {"parcel_number": "0303029000", "assessor_site_address": "38 ATLANTIC AV"},
+        "verification": {"parcel": "User-selected Boston assessor record; address alias not verified"},
+    })
+    assert not result["ready"] and "Confirm the parcel" in result["remaining_checks"]
+    assert result["parcel_record"]["match"] == "selected_record"
 
 
 def test_report_is_released_only_after_every_required_stage_is_supported():
@@ -142,3 +178,22 @@ def test_malformed_nonfinite_and_string_financial_values_are_withheld_safely():
     }}})
     economics = next(check for check in quality["checks"] if check["key"] == "economics")
     assert economics["state"] == "error"
+
+
+def test_mapped_district_is_only_a_current_snapshot_and_requires_an_exact_parcel():
+    from research_pipeline import public_report
+
+    report = {"address": "95 Magazine Street", "parcel": {
+        "parcel_number": "95", "assessor_site_address": "95 MAGAZINE ST",
+    }, "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "zoning": {"district": "C-1", "source_url": "https://www.cambridgema.gov/zoning",
+                   "match_method": "At least 98% selected-parcel polygon coverage"}}
+    preview = public_report(report)
+    assert preview["mapped_zoning"]["district"] == "C-1"
+    assert "Verify current zoning and amendments" in preview["remaining_checks"]
+    assert "zoning" not in preview
+    report["zoning"]["historical_reference"] = True
+    assert "mapped_zoning" not in public_report(report)
+    report["zoning"]["historical_reference"] = False
+    report["verification"] = {}
+    assert "mapped_zoning" not in public_report(report)

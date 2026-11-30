@@ -45,6 +45,15 @@
 <p class="hint" id="status" role="status">Public records, not paid MLS data. No account required.</p></div></section>
 <main class="wrap">
 <section id="intro" class="steps"><div class="step"><span>01 · Understand</span><b>What exists today?</b><span>Parcel, building characteristics, reported units and source dates.</span></div><div class="step"><span>02 · Explore</span><b>What might be possible?</b><span>Available zoning information, site constraints and scenarios.</span></div><div class="step"><span>03 · Evaluate</span><b>Would it be worth it?</b><span>Development budgets and break-even economics when inputs are supportable.</span></div></section>
+<section id="partialReport" class="card no-print" aria-labelledby="partialTitle" hidden>
+<h2 id="partialTitle" tabindex="-1">Property research</h2>
+<p id="partialParcel"></p>
+<p id="partialSource" class="small muted"></p>
+<p id="partialZoning" hidden><span></span> <a target="_blank" rel="noopener noreferrer">Municipal map ↗</a></p>
+<p id="partialValue" hidden></p>
+<div id="partialCandidates"></div>
+<details id="partialChecks" class="small"><summary>What still needs verification</summary><ul id="partialCheckList"></ul></details>
+</section>
 <section id="results" class="hide">
 <article class="card potential-card" aria-labelledby="potentialTitle">
 <p class="eyebrow">Property potential</p>
@@ -691,6 +700,50 @@ if(screen){
 }
 }
 async function jsonResponse(url,options={}){const r=await fetch(url,{...options,headers:{Accept:'application/json',...(options.headers||{})}});if(!(r.headers.get('content-type')||'').includes('json'))throw Error('The server returned an error page instead of property data. Please try again shortly.');const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:Array.isArray(d.detail)?d.detail.map(x=>x.msg).join('; '):'The property service is unavailable.');return d}
+function renderPartial(report) {
+  const card=$('partialReport'), record=report.parcel_record, title=$('partialTitle');
+  const choices=$('partialCandidates'), checks=$('partialCheckList');
+  const candidates=report.parcel_candidates||[];
+  const remaining=report.remaining_checks||[];
+  title.textContent=record ? (record.match==='verified_address'?'Verified parcel record':'Selected assessor record') :
+    (candidates.length?'Choose an assessor record':'Development report not ready');
+  $('partialParcel').textContent=record ? record.assessor_site_address+' · Parcel '+record.parcel_number+(record.approximate_lot_sqft?' · Approx. '+fmt(record.approximate_lot_sqft)+' sf lot':'') : '';
+  $('partialSource').textContent=record ? [
+    record.source+(record.fiscal_year?' · FY '+record.fiscal_year:''),
+    record.recorded_owners?.length?'Assessor-listed owner: '+record.recorded_owners.join(', '):'',
+    record.match==='selected_record'?'This record is not a verified match for the address entered.':''
+  ].filter(Boolean).join('. ')+(record.match==='selected_record'?'':'.') : '';
+  const zone=report.mapped_zoning, zoningLine=$('partialZoning');
+  zoningLine.hidden=!zone;
+  if(zone){
+    zoningLine.querySelector('span').textContent='Mapped district: '+zone.district+'. Check current rules and overlays before relying on it.';
+    zoningLine.querySelector('a').href=zone.source_url;
+  }
+  const market=report.as_is_market_range, value=$('partialValue');
+  value.hidden=!market;
+  value.textContent=market?'As-is estimate: '+money(market.low)+' to '+money(market.high)+' from '+market.comp_count+' deed-verified comparable sales. Not an appraisal.':'';
+  choices.replaceChildren();
+  for(const candidate of candidates){
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='secondary';
+    button.textContent=candidate.address+' · Parcel '+candidate.parcel_number;
+    button.onclick=()=>lookup(candidate.parcel_number);
+    const row=document.createElement('p');
+    row.append(button);
+    choices.append(row);
+  }
+  checks.replaceChildren();
+  for(const label of remaining){
+    const li=document.createElement('li');
+    li.textContent=label;
+    checks.append(li);
+  }
+  $('partialChecks').hidden=!remaining.length;
+  $('partialChecks').open=false;
+  card.hidden=!record&&!candidates.length&&!remaining.length;
+  if(!card.hidden)title.focus();
+}
 async function lookup(selectedPid=null) {
   const button=$('go'), input=$('address'), status=$('status');
   if(button.disabled) return;
@@ -708,7 +761,8 @@ async function lookup(selectedPid=null) {
   button.textContent='Searching…';
   input.readOnly=true;
   status.textContent='Checking public property records…';
-  if(!selectedPid) $('results').classList.add('hide');
+  $('results').classList.add('hide');
+  $('partialReport').hidden=true;
   const slow=setTimeout(()=>{
     status.textContent='Still checking parcel and zoning sources. This can take up to a minute.';
   },7000);
@@ -720,7 +774,8 @@ async function lookup(selectedPid=null) {
       $('results').classList.add('hide');
       $('intro').classList.remove('hide');
       document.body.classList.remove('has-results');
-      status.textContent=report.message||'Research is still running. No property details are shown until every required check is complete.';
+      status.textContent=report.message||'The development report is not ready. Unverified estimates are not shown.';
+      renderPartial(report);
     } else render(report);
   } catch(error) {
     status.textContent=controller.signal.aborted?'The lookup took too long. Try the address again.':error.message;

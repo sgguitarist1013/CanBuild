@@ -83,8 +83,9 @@ def test_property_endpoint_combines_local_zoning_research_and_registry_check(mon
     monkeypatch.setattr(server, "search_zoning_sources", AsyncMock(return_value={"status": "Sources located"}))
     response = TestClient(server.app).get("/api/property", params={"address": "9 Gorham St, Somerville, MA"})
     assert response.status_code == 200
-    assert response.json() == {
-        "ready": False,
-        "status": "incomplete",
-        "message": "We couldn't complete the verified research needed for this address. No property details were published. Select Retry search to check again.",
-    }
+    report = response.json()
+    assert report["ready"] is False and report["status"] == "incomplete"
+    assert report["parcel_record"]["parcel_number"] == "17-A-6"
+    assert report["parcel_record"]["assessor_site_address"] == "9 GORHAM ST"
+    assert "last_transfer" not in report["parcel_record"]
+    assert "Verify current zoning and amendments" in report["remaining_checks"]
