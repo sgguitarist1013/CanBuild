@@ -130,9 +130,28 @@ def test_report_is_released_only_after_every_required_stage_is_supported():
                           "price_per_sqft_high": 1200, "comparable_projects": 3}],
         }},
     }
+    def reviewed(finding):
+        return {"parcel_number": "1", "verification": "reviewed", "finding": finding,
+                "basis": "Synthetic reviewed fixture", "source_url": "https://example.gov/reviews/1"}
+
+    def case(sellout, cost):
+        return {"gross_sellout": sellout, "total_cost": cost, "break_even_sellout": cost + 5_000,
+                "profit": sellout - cost, "return_on_cost": (sellout - cost) / cost}
+
+    complete["redevelopment"]["reviewed_options"] = {
+        "retain_renovate": {"status": "not_feasible", "evidence": {"legal": reviewed("prohibited")}},
+        "add_convert": {"status": "not_feasible", "evidence": {"physical": reviewed("does_not_fit")}},
+        "rebuild": {"status": "by_right", "acquisition_basis": 1_100_000,
+                    "evidence": {"legal": reviewed("by_right"), "physical": reviewed("fits"),
+                                 "finished_value": reviewed("supported"), "costs": reviewed("supported")},
+                    "pro_forma": {"base": case(2_200_000, 1_500_000), "downside": case(2_000_000, 1_800_000)}},
+    }
     released = public_report(guard_report(complete))
     assert released["ready"] is True
     assert released["address"] == complete["address"]
+    assert "reviewed_options" not in released["redevelopment"]
+    complete["redevelopment"]["highest_and_best_use"] = "no_project"
+    assert public_report(guard_report(complete))["ready"] is False
     complete["redevelopment"]["comparison_status"] = "incomplete"
     complete["redevelopment"]["highest_and_best_use"] = None
     withheld = public_report(guard_report(complete))

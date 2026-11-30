@@ -30,3 +30,15 @@ Potential value at completion shows gross market-rate condo sales for the select
 The Cambridge redevelopment screen separates its base envelope from the conditional inclusionary height option; the latter cannot become the primary scenario based on higher proceeds. The base financial case uses the midpoint of the screened comp sellout range and normal cost allowances; the downside uses the lower sellout and stressed costs. Assumed 5% commission is separate from other disposition costs. Full pro forma cases require an as-is acquisition basis. Break-even sellout accounts for variable disposition cost, and return on cost is profit divided by all-in cost. The no-project reference is zero incremental development profit, not a forecast of rent or holding costs.
 
 The screen is not a highest-and-best-use determination. Public release requires a verified comparison. It is not populated by the current redevelopment engine. Retention, additions/conversion, actual legal and physical eligibility, and locally validated economics must still be researched and reconciled before assigning a recommendation, including a no-project recommendation.
+
+The comparison evaluator expects a reviewed record for each path, tied to the
+confirmed parcel. A by-right candidate needs separate legal, physical,
+finished-value and cost evidence plus reconciled base/downside economics on the
+same as-is basis. A reviewed prohibited use or physical failure can exclude a
+path; a reviewed discretionary path is kept separate. Missing pathways block
+the verdict, even if a tested path is profitable. Among viable by-right
+options, use base-case profit, breaking ties by downside profit then base
+return on cost. Return no project only when screened options are complete and
+none has positive base profit. The public gate recomputes this decision from
+reviewed evidence; the preliminary envelope cannot bypass it. The live
+municipal research still does not produce these reviewed option records.
