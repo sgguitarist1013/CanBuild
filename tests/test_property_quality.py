@@ -355,3 +355,28 @@ async def test_somerville_municipal_fallback_uses_requested_street():
     assert parcel["parcel_number"] == "82-D-26A"
     assert parcel["recorded_owners"] == []
     assert polygon.area > 0 and -72 < lon < -71 and 42 < lat < 43
+
+
+@pytest.mark.anyio
+async def test_somerville_wetland_flood_and_register_queries_use_parcel_geometry():
+    seen = set()
+
+    def handler(request):
+        layer = request.url.path.split("/")[-4]
+        seen.add(layer)
+        params = request.url.params
+        assert params["geometryType"] == "esriGeometryPolygon"
+        assert params["spatialRel"] == "esriSpatialRelIntersects"
+        if layer == "FEMAFloodZones":
+            return httpx.Response(200, json={"features": [{"attributes": {"FLD_ZONE": "AE"}}]})
+        if layer == "DEPWetlands":
+            return httpx.Response(200, json={"features": [{"bogus": True}]})
+        return httpx.Response(200, json={"features": []})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await lookup(client, "Somerville", box(0, 0, 100, 100), 42, {})
+    assert {"FEMAFloodZones", "DEPWetlands", "NationalRegisterProperties"} <= seen
+    constraints = {row["name"]: row for row in result["constraints"]}
+    assert constraints["Mapped FEMA flood zones"]["status"] == "mapped intersection"
+    assert constraints["Mapped wetlands"]["status"] == "unavailable"
+    assert constraints["National Register properties"]["status"] == "no mapped intersection"

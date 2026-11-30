@@ -252,3 +252,25 @@ def test_verified_market_preview_only_identifies_comps_used_in_the_range():
     preview = public_report(report)
     assert preview["as_is_market_range"]["sale_references"][0]["book"] == 84631
     assert len(preview["as_is_market_range"]["sale_references"]) == 1
+
+
+def test_partial_map_checks_only_publish_allowlisted_successful_somerville_queries():
+    from municipal_zoning import SOMERVILLE
+    from research_pipeline import public_report
+
+    historic = SOMERVILLE + "/LocalHistoricDistricts/MapServer/0"
+    transit = SOMERVILLE + "/TransitAreas/MapServer/0"
+    report = {"address": "9 Gorham St, Somerville, MA",
+              "parcel": {"parcel_number": "17-A-6", "assessor_site_address": "9 GORHAM ST"},
+              "verification": {"parcel": "Somerville municipal parcel GIS; not a legal survey"},
+              "municipality_match": {"municipality": "Somerville"},
+              "constraints": [{"name": "Ignore raw labels", "status": "no mapped intersection", "source_url": historic},
+                              {"status": "unavailable", "source_url": transit},
+                              {"status": "mapped intersection", "source_url": "https://example.com/unsafe"}]}
+    out = public_report(report)
+    assert out["mapped_site_checks"] == [
+        {"name": "Local historic districts", "status": "no mapped intersection", "source_url": historic}]
+    assert "Check applicable site constraints" in out["remaining_checks"]
+    assert out["ready"] is False
+    report["verification"]["parcel"] = "unverified"
+    assert "mapped_site_checks" not in public_report(report)

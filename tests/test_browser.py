@@ -424,6 +424,8 @@ def test_partial_research_shows_only_the_verified_parcel_and_next_checks(page, a
                "parcel_record": {"match": "verified_address", "parcel_number": "test-95",
                                  "assessor_site_address": "95 MAGAZINE ST", "source": "MassGIS assessor extract"},
                "remaining_checks": ["Verify current zoning and amendments"],
+               "mapped_site_checks": [{"name": "Local historic districts", "status": "no mapped intersection",
+                                       "source_url": "https://cos-geoportal.somervillema.gov/example"}],
                "existing_use_lookup_url": "https://www.somervillema.gov/citizenserve",
                "redevelopment": {"best": {"sellout_high": 123456789}}}
     page.route("**/api/property?*", lambda route: route.fulfill(json=pending))
@@ -433,6 +435,10 @@ def test_partial_research_shows_only_the_verified_parcel_and_next_checks(page, a
     page.get_by_role("button", name="Explore property").click()
     expect(page.get_by_role("heading", name="Verified parcel record")).to_be_visible()
     expect(page.locator("#partialParcel")).to_contain_text("95 MAGAZINE ST")
+    expect(page.locator("#partialMappedList")).to_be_hidden()
+    page.get_by_text("Municipal map checks").click()
+    expect(page.locator("#partialMappedList")).to_contain_text("Local historic districts: no mapped intersection")
+    expect(page.locator("#partialMappedChecks")).to_contain_text("not legal clearance")
     page.get_by_text("What still needs verification").click()
     expect(page.locator("#partialCheckList")).to_contain_text("Verify current zoning and amendments")
     expect(page.get_by_role("link", name="Official city building and permit records")).to_have_attribute("href", "https://www.somervillema.gov/citizenserve")

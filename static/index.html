@@ -50,6 +50,7 @@
 <p id="partialParcel"></p>
 <p id="partialSource" class="small muted"></p>
 <p id="partialZoning" hidden><span></span> <a target="_blank" rel="noopener noreferrer">Municipal map ↗</a></p>
+<details id="partialMappedChecks" class="small" hidden><summary>Municipal map checks</summary><p>These are mapped intersections, not legal clearance. Maps can omit later changes and site-specific restrictions.</p><ul id="partialMappedList"></ul></details>
 <p id="partialValue" hidden></p>
 <details id="partialSales" class="small" hidden><summary>Deed-verified comparable sales</summary><ul id="partialSaleList"></ul>
 <a href="https://www.masslandrecords.com/" target="_blank" rel="noopener noreferrer">Massachusetts Registry of Deeds ↗</a></details>
@@ -728,6 +729,16 @@ function renderPartial(report) {
   if(zone){
     zoningLine.querySelector('span').textContent='Mapped district: '+zone.district+'. Check current rules and overlays before relying on it.';
     zoningLine.querySelector('a').href=zone.source_url;
+  }
+  const mapped=report.mapped_site_checks||[], mapList=$('partialMappedList');
+  mapList.replaceChildren();
+  $('partialMappedChecks').hidden=!mapped.length;
+  $('partialMappedChecks').open=false;
+  for(const check of mapped){
+    const item=document.createElement('li');
+    item.textContent=check.name+': '+check.status+'. ';
+    permitLink(item,'City map layer ↗',check.source_url);
+    mapList.append(item);
   }
   const market=report.as_is_market_range, value=$('partialValue');
   value.hidden=!market;

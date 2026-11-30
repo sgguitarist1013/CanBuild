@@ -19,6 +19,14 @@ from shapely.strtree import STRtree
 CHICOPEE = "https://hostingdata3.tighebond.com/arcgis/rest/services/ChicopeeMA/ChicopeeDynamic/MapServer"
 BOSTON = "https://gis.boston.gov/arcgis/rest/services/Basemaps/basemap_IPS/MapServer"
 SOMERVILLE = "https://cos-geoportal.somervillema.gov/server/rest/services/enCodePlus"
+SOMERVILLE_PARCEL_SCREENS = (
+    ("Zoning overlays", SOMERVILLE + "/OverlayDistricts/MapServer/0", "District"),
+    ("Local historic districts", SOMERVILLE + "/LocalHistoricDistricts/MapServer/0", "LHD"),
+    ("National Register properties", SOMERVILLE + "/NationalRegisterProperties/MapServer/0", None),
+    ("Mapped wetlands", SOMERVILLE + "/DEPWetlands/MapServer/0", None),
+    ("Mapped FEMA flood zones", SOMERVILLE + "/FEMAFloodZones/MapServer/0", "FLD_ZONE"),
+    ("Transit area context", SOMERVILLE + "/TransitAreas/MapServer/0", "WALKSHED"),
+)
 CHELSEA = "https://services9.arcgis.com/diuwWhOq89A0FdTw/arcgis/rest/services/City_of_Chelsea_Map_Layers/FeatureServer"
 EVERETT = "https://services2.arcgis.com/xJ0MjVdyImL1ajyn/arcgis/rest/services/Zoning_2019/FeatureServer/0"
 EVERETT_TRIANGLE_CODE = "https://www.arcgis.com/sharing/rest/content/items/40748ac8f93344daa21a0a3023dd42f3/data"
@@ -273,7 +281,11 @@ async def fetch_layer(client, url, geometry, fields='*', include_geometry=True, 
         data = await asyncio.to_thread(response.json)
         if not isinstance(data, dict) or not isinstance(data.get("features"), list) or data.get("error") or data.get("exceededTransferLimit"):
             raise ValueError("Incomplete municipal spatial response")
-        return data.get("features", []), None
+        rows = data["features"]
+        if len(rows) >= 250 or any(not isinstance(row, dict) or not isinstance(row.get("attributes"), dict)
+                                   for row in rows):
+            raise ValueError("Invalid or potentially truncated municipal spatial response")
+        return rows, None
     except (httpx.HTTPError, ValueError, TypeError):
         return [], "Source unavailable or response incomplete"
 
@@ -445,7 +457,7 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
         ]
     else:
         base, field, updated = SOMERVILLE + "/ZoningByParcel/MapServer/0", "ZONECODE", "2025-06-17"
-        screens = [("Zoning overlays", SOMERVILLE + "/OverlayDistricts/MapServer/0", 'District'), ("Historic districts", SOMERVILLE + "/LocalHistoricDistricts/MapServer/0", 'LHD'), ('Transit area context', SOMERVILLE + '/TransitAreas/MapServer/0', 'WALKSHED')]
+        screens = SOMERVILLE_PARCEL_SCREENS
     geometry = esri_query_geometry(parcel_geometry, latitude)
     fields='ZONECODE,ZONEDESC,Permitted_Building_Types,Use_Provisions,Development_Standards,Standards_and_Measurements,Parking_and_Mobility' if city=='SOMERVILLE' else '*'
     town_field = snapshot.get("town_field") if snapshot else None

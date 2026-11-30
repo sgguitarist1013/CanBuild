@@ -8,6 +8,7 @@ from math import isfinite
 from urllib.parse import urlparse
 
 from developer_comparison import compare_uses
+from municipal_zoning import SOMERVILLE_PARCEL_SCREENS
 
 
 def _check(key, state, message):
@@ -244,6 +245,19 @@ def public_report(report):
                 and zoning.get("match_method") == "At least 98% selected-parcel polygon coverage"
                 and url.scheme == "https" and url.hostname and not url.username):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
+        if verified and str((report.get("municipality_match") or {}).get("municipality")).upper() == "SOMERVILLE":
+            allowed = {source: name for name, source, _ in SOMERVILLE_PARCEL_SCREENS}
+            mapped = []
+            seen = set()
+            for row in report.get("constraints") or []:
+                source, status = row.get("source_url"), row.get("status")
+                if (source not in allowed or source in seen
+                        or status not in {"mapped intersection", "no mapped intersection"}):
+                    continue
+                seen.add(source)
+                mapped.append({"name": allowed[source], "status": status, "source_url": source})
+            if mapped:
+                result["mapped_site_checks"] = mapped
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and checks.get("as_is_comps") == "supported" and valuation:
             result["as_is_market_range"] = {key: valuation[key] for key in (
