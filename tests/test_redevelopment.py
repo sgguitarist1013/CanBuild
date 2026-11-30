@@ -11,7 +11,7 @@ def verified_condos(rate):
     ]
 
 
-def test_automatic_scenario_reserves_whole_affordable_units_and_ranks_after_costs():
+def test_primary_screen_excludes_conditional_option_even_with_higher_profit():
     envelope = {"gross_area_high_sqft": 12000, "stories": 4, "inclusionary_scenario": {
         "gross_area_high_sqft": 18000, "stories": 6,
     }}
@@ -22,7 +22,21 @@ def test_automatic_scenario_reserves_whole_affordable_units_and_ranks_after_cost
     assert best["common_area_sqft"] + best["market_area_sqft"] + best["restricted_area_sqft"] + best["unallocated_area_sqft"] == best["gross_area_sqft"]
     assert best["restricted_area_sqft"] >= .20 * (best["restricted_area_sqft"] + best["market_area_sqft"])
     assert best["restricted_units"] > 0
-    assert best["surplus_high"] >= result["alternatives"][0]["surplus_high"]
+    assert not best["conditional"]
+    conditional = result["alternatives"][0]
+    assert conditional["conditional"]
+    assert conditional["pro_forma"]["base"]["profit"] > best["pro_forma"]["base"]["profit"]
+    assert result["highest_and_best_use"] is None
+    assert result["no_project_baseline"]["incremental_profit"] == 0
+    for key, model in best["pro_forma"].items():
+        costs = {line["name"]: line[key] for line in best["cost_lines"]}
+        assert sum(costs.values()) == model["total_cost"]
+        assert costs["Sales commission (assumed 5%)"] == round(.05 * model["gross_sellout"])
+        assert model["profit"] == model["gross_sellout"] - model["total_cost"]
+        assert model["return_on_cost"] == model["profit"] / model["total_cost"]
+        ratio = .945 if key == "base" else .925
+        fixed = model["total_cost"] - costs["Sales commission (assumed 5%)"] - costs["Other selling costs and concessions"]
+        assert (model["break_even_sellout"] - 1) * ratio < fixed <= model["break_even_sellout"] * ratio
     assert best["sellout_high"] - best["cost_low"] == best["surplus_high"]
     assert result["restricted_proceeds_credited"] == 0
 
@@ -37,7 +51,7 @@ def test_area_threshold_includes_exactly_10000_sqft_below_ten_units():
 def test_smaller_rebuild_is_rejected_before_pricing():
     result = analyze_redevelopment({"gross_area_high_sqft": 1703, "stories": 4},
                                    {"assessed_value": 1932200, "residential_area_sqft": 2083, "units": 1})
-    assert result["decision"] == "retain_and_review"
+    assert result["decision"] == "modeled_replacement_smaller"
     assert "best" not in result
     assert result["rejected_options"] == [
         {"name": "Base redevelopment", "proposed_gross_area_sqft": 1703,
@@ -55,6 +69,7 @@ def test_larger_scenario_stays_unpriced_without_verified_sales_for_each_unit_typ
     assert result["best"]["sellout_high"] is None
     assert result["best"]["cost_high"] is None
     assert result["best"]["surplus_high"] is None
+    assert result["best"]["pro_forma"] is None
     assert result["acquisition_proxy"] is None
 
 
@@ -63,6 +78,7 @@ def test_priced_rebuild_that_loses_money_before_land_is_flagged():
     assert result["decision"] == "modeled_loss"
     assert result["best"]["sellout_high"] <= result["best"]["cost_low"]
     assert result["best"]["surplus_high"] is None
+    assert result["best"]["pro_forma"] is None
 
 
 def test_new_build_sales_screen_excludes_repeat_projects_and_later_resales():

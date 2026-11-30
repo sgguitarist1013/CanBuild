@@ -286,7 +286,7 @@ def test_automatic_redevelopment_shows_default_estimate_without_input(page, app_
     assert not page.get_by_text("Optional manual condo scenario", exact=True).evaluate("(el) => el.parentElement.open")
 
 
-def test_smaller_rebuild_leads_with_existing_building_on_mobile(page, app_url, property_record):
+def test_smaller_rebuild_does_not_recommend_retention_on_mobile(page, app_url, property_record):
     from redevelopment import analyze_redevelopment
 
     building = {"assessed_value": 1932200, "residential_area_sqft": 2083, "units": 1}
@@ -299,7 +299,7 @@ def test_smaller_rebuild_leads_with_existing_building_on_mobile(page, app_url, p
     page.goto(app_url)
     page.get_by_role("combobox").fill("95 Magazine St, Cambridge, MA")
     page.get_by_role("button", name="Explore property").click()
-    expect(page.locator("#potentialAnswer")).to_contain_text("Start with the existing building")
+    expect(page.locator("#potentialAnswer")).to_contain_text("The screened replacement would lose modeled space or units")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
     expect(page.locator("#surplusSummary")).to_be_hidden()
     expect(page.locator("#autoSellout")).to_have_text("—")

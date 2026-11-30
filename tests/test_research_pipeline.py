@@ -121,7 +121,7 @@ def test_report_is_released_only_after_every_required_stage_is_supported():
         "constraints_screen_complete": True,
         "zoning_potential": {"rule_basis_verified": True},
         "current_valuation": {"market_range": {"low": 1_000_000, "high": 1_200_000, "comp_count": 3}},
-        "redevelopment": {"best": {
+        "redevelopment": {"comparison_status": "verified", "highest_and_best_use": "rebuild", "best": {
             "gross_area_sqft": 12000, "sellout_low": 2_000_000, "sellout_high": 2_400_000,
             "cost_low": 1_500_000, "cost_high": 1_800_000,
             "surplus_low": 200_000, "surplus_high": 900_000,
@@ -133,6 +133,13 @@ def test_report_is_released_only_after_every_required_stage_is_supported():
     released = public_report(guard_report(complete))
     assert released["ready"] is True
     assert released["address"] == complete["address"]
+    complete["redevelopment"]["comparison_status"] = "incomplete"
+    complete["redevelopment"]["highest_and_best_use"] = None
+    withheld = public_report(guard_report(complete))
+    assert withheld["ready"] is False
+    assert "Verify the highest-and-best-use comparison" in withheld["remaining_checks"]
+    assert "redevelopment" not in withheld
+    complete["redevelopment"].update(comparison_status="verified", highest_and_best_use="rebuild")
 
     # An otherwise-ready report must not infer existing legal units from the
     # assessor or a permit unrelated to occupancy.

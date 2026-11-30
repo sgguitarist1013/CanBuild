@@ -112,6 +112,13 @@ def inspect_report(report):
         checks.append(_check("buildout", "unavailable", "A parcel-specific redevelopment scenario is unavailable."))
         checks.append(_check("economics", "unavailable", "Financial estimates require a supported building scenario and pricing evidence."))
 
+    comparison_complete = (redevelopment.get("comparison_status") == "verified"
+                           and redevelopment.get("highest_and_best_use") in
+                           ("no_project", "retain_renovate", "add_convert", "rebuild"))
+    checks.append(_check("developer_comparison", "supported" if comparison_complete else "review",
+        "A verified developer comparison supports the selected use." if comparison_complete
+        else "Compare the no-project baseline against legally and physically feasible development options using verified inputs."))
+
     states = {row["state"] for row in checks}
     overall = "error" if "error" in states else "ready" if states <= {"supported"} else "review_required" if "review" in states else "partial"
     return {"status": overall, "checks": checks,
@@ -132,7 +139,7 @@ def guard_report(report):
             if not scenario:
                 continue
             for field in ("sellout_low", "sellout_high", "cost_low", "cost_high",
-                          "surplus_low", "surplus_high", "cost_lines"):
+                          "surplus_low", "surplus_high", "cost_lines", "pro_forma"):
                 scenario[field] = [] if field == "cost_lines" else None
         redevelopment["acquisition_proxy"] = None
         redevelopment["financial_estimates_withheld_reason"] = "Comparable-pricing or arithmetic validation failed."
@@ -146,7 +153,7 @@ def report_is_publishable(report):
     if quality.get("status") != "ready":
         return False
     checks = {row.get("key"): row.get("state") for row in quality.get("checks", [])}
-    required = {"parcel_identity", "existing_use", "zoning", "site_constraints", "as_is_comps", "buildout", "economics"}
+    required = {"parcel_identity", "existing_use", "zoning", "site_constraints", "as_is_comps", "buildout", "economics", "developer_comparison"}
     if not required <= checks.keys() or any(checks[key] != "supported" for key in required):
         return False
     valuation = (report.get("current_valuation") or {}).get("market_range") or {}
@@ -168,6 +175,7 @@ _PUBLIC_STAGE_LABELS = {
     "as_is_comps": "Verify comparable sales for the existing property",
     "buildout": "Calculate a supported buildout",
     "economics": "Verify sellout and cost inputs",
+    "developer_comparison": "Verify the highest-and-best-use comparison",
 }
 
 
@@ -267,6 +275,20 @@ def _financials_consistent(scenario):
     if surplus_high is not None and (not _finite_number(surplus_high) or sellout_high is None or cost_low is None
                                      or abs(surplus_high - (sellout_high - cost_low)) > 1):
         return False
+    pro_forma = scenario.get("pro_forma")
+    if pro_forma is not None:
+        if not isinstance(pro_forma, dict) or set(pro_forma) != {"base", "downside"}:
+            return False
+        for case, row in pro_forma.items():
+            needed = ("gross_sellout", "total_cost", "break_even_sellout", "profit", "return_on_cost")
+            if not isinstance(row, dict) or not all(_finite_number(row.get(key)) for key in needed):
+                return False
+            sellout, cost = row["gross_sellout"], row["total_cost"]
+            if (sellout < 0 or cost <= 0 or row["break_even_sellout"] <= 0
+                    or row["profit"] != sellout - cost
+                    or abs(row["return_on_cost"] - row["profit"] / cost) > 1e-9
+                    or (case == "downside" and (sellout != sellout_low or cost != cost_high))):
+                return False
     return True
 
 

@@ -33,6 +33,9 @@ def verify_release_report(report):
     assert report.get('constraints_screen_complete') is True, 'Site constraints were not verified'
     assert report.get('zoning_potential', {}).get('rule_basis_verified') is True, 'Buildout basis was not verified'
     assert report['current_valuation']['market_range']['comp_count'] >= 3, 'Too few existing-property comps'
+    development = report.get('redevelopment', {})
+    assert development.get('comparison_status') == 'verified' and development.get('highest_and_best_use'), (
+        'Highest-and-best-use comparison missing')
     best = report.get('redevelopment', {}).get('best') or {}
     assert best.get('sellout_low') and best.get('sellout_high') and best.get('cost_lines'), 'Underwriting missing'
 

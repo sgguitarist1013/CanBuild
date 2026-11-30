@@ -154,7 +154,7 @@ function renderValues(d){
   $('autoSellout').textContent=priced?range(best.sellout_low,best.sellout_high):'—';
   $('potentialValueBasis').textContent=priced
     ? 'Gross market-rate condo sales for the '+(best.conditional?'conditional ':'')+best.stories+'-story scenario, before project costs.'
-    : decision==='retain_and_review'?'The screened rebuild would lose existing space or units.'
+    : decision==='modeled_replacement_smaller'?'The screened rebuild would lose existing space or units.'
     : decision==='modeled_loss'?'The priced rebuild shows a loss even in the upside case.'
     : best?'Requires three deed-confirmed sales per market-rate unit type.'
     : 'Requires a parcel-specific zoning scenario and completed-project pricing.';
@@ -180,9 +180,9 @@ function renderOpportunity(d) {
     answer=candidates?'Choose the assessor record for this address to see its property details.':'PlotDocket could not match this address to a parcel.';
     limit='A parcel match is needed to assess development potential.';
     [action,target]=candidates?['Confirm parcel','recordDetails']:['Check address','address'];
-  } else if(d.redevelopment?.decision==='retain_and_review') {
-    answer='Start with the existing building. The screened rebuild would lose space or units.';
-    limit='Check whether an addition or alteration is feasible under the local rules.';
+  } else if(d.redevelopment?.decision==='modeled_replacement_smaller') {
+    answer='The screened replacement would lose modeled space or units.';
+    limit='This does not establish whether retention or another development path is feasible.';
     [action,target]=['View zoning comparison','envelopeDetails'];
   } else if(d.redevelopment?.decision==='modeled_loss') {
     answer='The priced rebuild shows a loss even in the upside case.';
@@ -359,9 +359,17 @@ function renderRedevelopment(d){
       : 'The budget excludes acquisition and its financing. An as-is market estimate is required to model surplus.');
     if(best.surplus_high!=null) paragraph('Modeled surplus / loss '+range(best.surplus_low,best.surplus_high)+'.');
   }
+  if(best.pro_forma) {
+    for(const [name,row] of [['Base',best.pro_forma.base],['Downside',best.pro_forma.downside]]) {
+      paragraph(name+' case: sellout '+money(row.gross_sellout)+' · total cost '+money(row.total_cost)+
+        ' · break-even sellout '+money(row.break_even_sellout)+' · profit '+money(row.profit)+
+        ' · return on cost '+(row.return_on_cost*100).toFixed(1)+'%.');
+    }
+    paragraph('No-project comparison: zero incremental development profit, before any holding income or costs.');
+  }
   if(best.restricted_units) paragraph('Restricted-unit proceeds credited: $0 until project-specific caps are verified.');
   for(const alt of screen.alternatives) paragraph(alt.name+' · '+fmt(alt.gross_area_sqft)+' gross sq ft'+
-    (alt.surplus_high!=null?' · '+range(alt.surplus_low,alt.surplus_high)+' modeled surplus.':'.'));
+    (alt.pro_forma?' · '+money(alt.pro_forma.base.profit)+' base profit, '+money(alt.pro_forma.downside.profit)+' downside profit.':'.'));
   paragraph('Finished-condo references match the modeled bedroom and bathroom counts and are within 15% of modeled living area. Start at 0.5 mile and widen within Cambridge only when fewer than three independent projects match. Recorded build and sale dates are screening proxies.');
   for(const row of best.unit_mix){
     const matches=row.sale_matches||[];
@@ -376,7 +384,7 @@ function renderRedevelopment(d){
     }
   }
   for(const line of best.cost_lines){
-    paragraph(line.name+': '+range(...[line.upside,line.downside].sort((a,b)=>(a??0)-(b??0))));
+    paragraph(line.name+': '+(line.base!=null?'base '+money(line.base)+' / downside '+money(line.downside):range(...[line.upside,line.downside].sort((a,b)=>(a??0)-(b??0)))));
   }
   for(const source of screen.sources){
     const p=paragraph('');
