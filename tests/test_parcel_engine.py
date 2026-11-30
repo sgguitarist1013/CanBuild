@@ -134,3 +134,16 @@ class StatewideLookupIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__=="__main__":
     unittest.main()
+
+
+def test_explicit_house_ranges_require_assessor_evidence_for_the_entire_range():
+    assert requested_house_number("21–23 Hunting St, Cambridge, MA") == "21-23"
+    assert requested_house_number("21 - 23 Hunting St, Cambridge, MA") == "21-23"
+    base = {"CITY": "CAMBRIDGE", "FULL_STR": "HUNTING ST"}
+    combined = dict(base, SITE_ADDR="21-23 HUNTING ST", ADDR_NUM="21")
+    assert exact_address_match(combined, "21-23", "Hunting", "Cambridge")
+    assert not exact_address_match(combined, "21", "Hunting", "Cambridge")
+    for site, number in [("21 HUNTING ST", "21"), ("23 HUNTING ST", "23"),
+                         ("21-25 HUNTING ST", "21"), ("22 HUNTING ST", "22")]:
+        assert not exact_address_match(dict(base, SITE_ADDR=site, ADDR_NUM=number),
+                                       "21-23", "Hunting", "Cambridge")

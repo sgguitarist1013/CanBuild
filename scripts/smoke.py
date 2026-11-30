@@ -46,6 +46,9 @@ def check(base_url, *, preview=False):
         response.raise_for_status()
         assert 'Property address' in response.text, 'Property search UI missing'
         verify_parcel(lookup(client, '95 Magazine St, Cambridge, MA'), '95', 'MAGAZINE')
+        hunting = verify_parcel(lookup(client, '21-23 Hunting St, Cambridge, MA'), '21-23', 'HUNTING')
+        assert hunting['parcel_number'] == '36-13', 'The Hunting Street range resolved to the wrong parcel'
+        verify_parcel(lookup(client, '41 Lawndale St, Chicopee, MA'), '41', 'LAWNDALE')
         gorham = lookup(client, '9 Gorham St, Somerville, MA')
         verify_parcel(gorham, '9', 'GORHAM')
         address = 'One Lewis Wharf, Boston, MA'

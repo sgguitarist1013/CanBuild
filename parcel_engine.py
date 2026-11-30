@@ -31,11 +31,16 @@ def normalize_address(address):
     return re.sub(r"^\s*(one|two|three|four|five|six|seven|eight|nine|ten)(?=\s+)",
                   lambda m:words[m.group(1).lower()],str(address or ''),flags=re.I)
 
+_HOUSE_TOKEN = r"\d+[A-Za-z]?(?:\s*[-–—]\s*\d+[A-Za-z]?)?"
+
+def _canonical_house(token):
+    return re.sub(r"\s*[-–—]\s*", "-", str(token or "").strip().upper())
+
 def requested_house_number(address):
     """Return the explicitly requested house number, never Census block-range fromAddress."""
     segment=normalize_address(address).split(",")[0]
-    match=re.match(r"^\s*(\d+[A-Za-z]?)(?=\s)",segment)
-    return match.group(1).upper() if match else None
+    match=re.match(rf"^\s*({_HOUSE_TOKEN})(?=\s)",segment)
+    return _canonical_house(match.group(1)) if match else None
 
 def clean(s):
     return re.sub(r"[^A-Z0-9]+", " ", str(s or "").upper()).strip()
@@ -82,18 +87,25 @@ def exact_address_match(feature, house, street, city, postal_city=None):
     if clean(feature.get("CITY")) != clean(city):
         return False
     site = str(feature.get("SITE_ADDR") or "").strip()
-    numbers = set()
-    addr_number = str(feature.get("ADDR_NUM") or "").strip()
-    if addr_number:
-        numbers.add(clean(addr_number))
-    match = re.match(r"^\s*(\d+[A-Za-z]?)\b", site)
-    if match:
-        numbers.add(clean(match.group(1)))
-    if not numbers or any(n != clean(house) for n in numbers):
+    requested = _canonical_house(house)
+    addr_number = _canonical_house(feature.get("ADDR_NUM"))
+    match = re.match(rf"^\s*({_HOUSE_TOKEN})(?=\s|$)", site)
+    site_number = _canonical_house(match.group(1)) if match else ""
+    # An interval is never inferred by proximity or matching one endpoint. The
+    # assessor's street address (or full address-number field) must name it.
+    if "-" in requested:
+        if requested not in (site_number, addr_number):
+            return False
+        if site_number and site_number not in {requested, *requested.split("-")}:
+            return False
+        if addr_number and addr_number not in {requested, *requested.split("-")}:
+            return False
+    elif not (site_number or addr_number) or any(
+            value and value != requested for value in (site_number, addr_number)):
         return False
     actual_street = str(feature.get("FULL_STR") or "").strip()
     if not actual_street:
-        actual_street = re.sub(r"^\s*\d+[A-Za-z]?\s*", "", site)
+        actual_street = re.sub(rf"^\s*{_HOUSE_TOKEN}\s*", "", site)
     # Some assessors qualify repeated street names by village.
     qualifier = re.fullmatch(r"(.+?)\s+\(([^()]+)\)", actual_street)
     if qualifier and postal_city and clean(qualifier[2]) == clean(postal_city):
@@ -183,10 +195,18 @@ async def resolve_parcel(client, lon, lat, components, warnings, requested_addre
         warnings.append("Geocoder did not provide enough address components to verify the parcel.")
         return None,None,None
     def quote(s): return s.replace("'","''")
+    identifiers = [house, *house.split("-")] if "-" in house else [house]
+    quoted_numbers = ",".join(f"'{quote(n)}'" for n in dict.fromkeys(identifiers))
+    number_filter = (f"ADDR_NUM IN ({quoted_numbers})" if "-" in house
+                     else f"ADDR_NUM = '{quote(house)}'")
+    if "-" in house:
+        # Search the whole range label too: some datasets format ADDR_NUM
+        # independently of the address displayed on the assessor card.
+        number_filter = f"({number_filter} OR SITE_ADDR LIKE '{quote(house)} %')"
     params = [
         {"geometry":f"{lon},{lat}","geometryType":"esriGeometryPoint",
          "inSR":4326,"spatialRel":"esriSpatialRelIntersects"},
-        {"where":f"ADDR_NUM = '{quote(house)}' AND CITY = '{quote(city.upper())}'"}
+        {"where":f"{number_filter} AND CITY = '{quote(city.upper())}'"}
     ]
     async def attempt(p, label):
         try:
