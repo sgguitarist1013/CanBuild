@@ -1,4 +1,5 @@
 """Separate current market evidence from the tax assessment."""
+from datetime import date
 from math import ceil, floor, isfinite
 
 
@@ -41,11 +42,41 @@ def current_valuation(parcel, building, sales):
                 and abs(sale_beds - beds) <= 1 and abs(sale_baths - baths) <= 1
                 and lot_match):
             eligible.append(sale)
-    matches = {}
-    for sale in sorted(eligible, key=lambda row: (row["distance_miles"], abs(row["comparison_area_sqft"] - area))):
-        matches.setdefault(sale["parcel_number"], sale)
-    nearby = [sale for sale in matches.values() if sale["distance_miles"] <= .5]
-    selected = nearby[:4] if len(nearby) >= 3 else list(matches.values())[:3]
+    def sale_age(sale):
+        try:
+            return (date.today() - date.fromisoformat(sale.get("sale_date") or "")).days
+        except (TypeError, ValueError):
+            return 10_000
+
+    def similarity(sale):
+        lot_delta = (abs(sale["lot_area_sqft"] - subject_lot) / subject_lot
+                     if positive_number(subject_lot) and positive_number(sale.get("lot_area_sqft")) else 0)
+        return (
+            sale.get("comparison_label") != "Same assessor class",
+            abs(sale["comparison_area_sqft"] - area) / area
+            + .08 * (abs(sale["bedrooms_reported"] - beds) + abs(sale["bathrooms_reported"] - baths))
+            + .25 * lot_delta,
+            sale_age(sale), sale["distance_miles"],
+        )
+
+    def choose(rows):
+        matches = {}
+        for sale in sorted(rows, key=similarity):
+            matches.setdefault(sale["parcel_number"], sale)
+        return list(matches.values())
+
+    selected = []
+    # Exhaust the tighter radius before expanding. Within each radius use
+    # the youngest period that still has three independent verified sales.
+    for radius in (.25, .5, float("inf")):
+        local = [sale for sale in eligible if sale["distance_miles"] <= radius]
+        for age in (365, 730, float("inf")):
+            cohort = choose([sale for sale in local if 0 <= sale_age(sale) <= age])
+            if len(cohort) >= 3:
+                selected = sorted(cohort[:4], key=lambda row: row["distance_miles"])
+                break
+        if selected:
+            break
     if len(selected) >= 3:
         prices = [sale["deed_verification"]["consideration"] / sale["comparison_area_sqft"] * area for sale in selected]
         result["market_range"] = {

@@ -45,19 +45,24 @@ def test_comp_match_preserves_size_rooms_and_distinguishes_assessor_class():
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("initial,expected_queries", [(3, 1), (2, 2)])
-async def test_sales_expand_only_until_three_matches(initial, expected_queries):
-    close = [feature(str(i), .001 * i) for i in range(1, initial+1)]
-    farther = [feature(str(i+10), .015 + .004*i) for i in range(3)]
+@pytest.mark.parametrize("verified_close,expected_queries", [(3, 1), (2, 2), (1, 3)])
+async def test_sales_expand_only_until_three_deed_verified_matches(verified_close, expected_queries, monkeypatch):
+    close = [feature(str(i), .001 * i, AddNum=str(i)) for i in range(1, 5)]
+    middle = feature("mid", .008, AddNum="10")
+    farther = feature("far", .015, AddNum="11")
+    confirmed = {str(i) for i in range(1, verified_close+1)} | {"10", "11"}
+    monkeypatch.setattr("somerville.registry.check",
+        lambda municipality, address, reference, price: {"status": "verified" if address.split()[0] in confirmed else "pending"})
     queries = []
     def handler(request):
         queries.append(request.url)
-        has_geometry = "geometry" in request.url.params
-        return httpx.Response(200, json={"features": close if has_geometry else [*close, *farther]})
+        rows = [close, [*close, middle], [*close, middle, farther]][len(queries)-1]
+        return httpx.Response(200, json={"features": rows})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         result = await sales(client, -71.125, 42.4, PARCEL, SUBJECT)
     assert len(queries) == expected_queries
-    assert len(result["candidates"]) == 3
-    assert result["expanded"] == (expected_queries == 2)
-    assert (result["radius_miles"] > .5) == (expected_queries == 2)
+    assert sum(r["address"].split()[0] in confirmed for r in result["candidates"]) == 3
+    assert len(result["candidates"]) >= 4  # Verified rows plus leads for follow-up.
+    assert result["expanded"] == (expected_queries > 1)
+    assert (result["radius_miles"] > .25) == (expected_queries > 1)

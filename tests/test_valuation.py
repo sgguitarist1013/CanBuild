@@ -50,3 +50,21 @@ def test_somerville_assessor_living_area_label_matches_residential_living_area_s
     ]}
     result = current_valuation(parcel, building, sales)
     assert result["market_range"]["comp_count"] == 3
+
+
+def test_nearby_recent_verified_cohort_beats_stale_and_far_alternatives():
+    from datetime import date, timedelta
+
+    parcel = {"parcel_number": "subject", "gis_area_sqft_approx": 5000}
+    building = {"residential_area_sqft": 2700, "bedrooms_reported": 5, "bathrooms_reported": 2}
+    def sale(name, dist, age, status="verified"):
+        return {"parcel_number": name, "address": name, "comparison_area_sqft": 2700,
+                "comparison_area_basis": "living area", "bedrooms_reported": 5, "bathrooms_reported": 2,
+                "lot_area_sqft": 5000, "distance_miles": dist, "sale_price": 1500000,
+                "sale_date": (date.today() - timedelta(days=age)).isoformat(),
+                "deed_verification": {"status": status, "consideration": 1500000}}
+    rows = [sale("stale", .01, 500), sale("near-a", .12, 50), sale("near-b", .2, 80),
+            sale("near-c", .23, 20), sale("far", .4, 5), sale("unconfirmed", .1, 3, "pending")]
+    report = current_valuation(parcel, building, {"candidates": rows})
+    assert report["market_range"]["comp_addresses"] == ["near-a", "near-b", "near-c"]
+    assert report["market_range"]["radius_miles"] == .23

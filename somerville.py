@@ -5,6 +5,7 @@ from math import asin, ceil, cos, floor, radians, sin, sqrt
 import httpx
 
 import boston
+import registry
 from ma_sales import candidate_point, use_group
 from municipal_zoning import SOMERVILLE
 
@@ -17,8 +18,9 @@ CLASSES = {"1010": "Single-family", "1040": "Two-family", "1050": "Three-family"
            "1090": "Multiple houses on one parcel"}
 CODES = {"single family": "1010", "two family": "1040", "three family": "1050"}
 SIZE_TOLERANCE = .15
-INITIAL_RADIUS = .5
+INITIAL_RADIUS = .25
 MINIMUM_COMPS = 3
+MAX_CANDIDATES_FOR_REVIEW = 24
 
 
 def assessor_class(building):
@@ -106,7 +108,7 @@ def sale_candidates(features, lon, lat, parcel, building, today):
     for feature in features:
         row = feature.get("attributes") or {}
         pid, code = row.get("MBL"), row.get("PCC")
-        if not pid or pid != row.get("TaxParMBL") or pid == parcel.get("parcel_number") or row.get("SALE_VALID") != "Q":
+        if not pid or pid != row.get("TaxParMBL") or pid == parcel.get("parcel_number") or row.get("SALE_VALID") != "Q" or code not in CLASSES:
             continue
         sold, price, size = boston.sale_date(row.get("SALE_DATE")), row.get("SALE_PRICE"), row.get(area_field)
         beds, baths = row.get("BEDROOM"), row.get("BATH")
@@ -161,23 +163,44 @@ async def sales(client, lon, lat, parcel, building):
         "outFields": "MBL,TaxParMBL,AddNum,Street,PCC,SALE_VALID,SALE_PRICE,SALE_DATE,LIVING_AREA,GROSS_AREA,BEDROOM,BATH,BOOK_PAGE",
         "returnGeometry": "true", "geometryPrecision": 6, "resultRecordCount": 500, "orderByFields": "SALE_DATE DESC",
     }
-    # A bounding envelope contains the initial radius. Keep only true centroid distances.
-    data = await query(client, {**params, "geometry": f"{lon-.011},{lat-.008},{lon+.011},{lat+.008}",
-        "geometryType": "esriGeometryEnvelope", "inSR": 4326, "spatialRel": "esriSpatialRelIntersects"})
-    records = sale_candidates(data["features"], lon, lat, parcel, building, today)
-    matches = [record for record in records if record["distance_miles"] <= INITIAL_RADIUS]
-    expanded = len(matches) < MINIMUM_COMPS
-    if expanded:
-        data = await query(client, params)
-        matches = sale_candidates(data["features"], lon, lat, parcel, building, today)[:MINIMUM_COMPS]
-    else:
-        matches = matches[:4]
-    radius = max(INITIAL_RADIUS, matches[-1]["distance_miles"]) if matches else INITIAL_RADIUS
+    # Query the quarter-mile neighborhood first. Do not stop at three
+    # source rows: an assessor lead is not a deed-verified comparable.
+    def verified(row):
+        return registry.check("Somerville", row["address"], registry.reference_pair(row["record_reference"]),
+                              row["sale_price"]).get("status") == "verified"
+
+    def verified_count(rows):
+        return sum(verified(row) for row in rows)
+
+    def local_query(radius):
+        dx, dy = radius / (69 * cos(radians(lat))), radius / 69
+        return {**params, "geometry": f"{lon-dx},{lat-dy},{lon+dx},{lat+dy}",
+                "geometryType": "esriGeometryEnvelope", "inSR": 4326,
+                "spatialRel": "esriSpatialRelIntersects"}
+
+    matches = []
+    selected_radius = INITIAL_RADIUS
+    for radius in (INITIAL_RADIUS, .5, None):
+        data = await query(client, local_query(radius) if radius is not None else params)
+        records = sale_candidates(data["features"], lon, lat, parcel, building, today)
+        matches = [row for row in records if radius is None or row["distance_miles"] <= radius]
+        selected_radius = radius or (matches[-1]["distance_miles"] if matches else .5)
+        if not data.get("exceededTransferLimit") and verified_count(matches) >= MINIMUM_COMPS:
+            break
+    # Preserve every reviewed match; cap the queue of unverified leads, not
+    # the set of verified sales from which the valuation chooses.
+    confirmed, leads = [], []
+    for row in matches:
+        (confirmed if verified(row) else leads).append(row)
+    leads.sort(key=lambda row: (row["distance_miles"] > .25, row["distance_miles"] > .5,
+                                -date.fromisoformat(row["sale_date"]).toordinal(), row["distance_miles"]))
+    matches = [*confirmed, *leads[:MAX_CANDIDATES_FOR_REVIEW]]
     for record in matches:
         record["distance_miles"] = round(record["distance_miles"], 3)
     exact_count = sum(record["comparison_label"] == "Same assessor class" for record in matches)
     return {"status": f"{len(matches)} local sale reference(s) matched on size, beds and baths" if matches else "No local sales matched the size and room criteria",
             "candidates": matches, "count": len(matches), "same_class_count": exact_count, "source_url": GIS,
-            "expanded": expanded, "radius_miles": round(radius, 3), "truncated": bool(data.get("exceededTransferLimit")),
-            "method": "Somerville only. Within 15% of subject living or gross area using the same measurement, within one bedroom and one bathroom, lot within 30% when parcel geometry is available, and city sale flag Q in the last three years. Start at 0.5 mile and, if needed, return the three nearest matches in the municipality. Exact assessor class is not required.",
+            "expanded": radius != INITIAL_RADIUS, "radius_miles": round(selected_radius, 3),
+            "truncated": bool(data.get("exceededTransferLimit")),
+            "method": "Somerville only. Within 15% of subject living or gross area using the same measurement, within one bedroom and one bathroom, lot within 30% when parcel geometry is available, and city sale flag Q in the last three years. Start at a quarter mile. Expand to a half mile, then the rest of the municipality only if fewer than three deed-verified matches are present.",
             "limitations": "Assessor counts, recorded sales and building areas require verification. These references do not establish market value or completed-project sellout."}
