@@ -45,3 +45,18 @@ and [city ArcGIS layers](https://cos-geoportal.somervillema.gov/server/rest/serv
 The preview publishes source links for successful map checks on matched
 Somerville parcels and withholds failed queries. These are not a survey or a
 finding that all required site constraints have been checked.
+
+## Current and archived city permit indexes
+
+A verified address preview now loads both the
+[CitizenServe application export](https://data.somervillema.gov/d/nneb-s3f7)
+and the [historical permit archive](https://data.somervillema.gov/d/vxgw-vmky)
+on request. The current index uses the normalized street address and checks
+the city’s padded map-block-lot prefix when a source parcel ID is present.
+Display each source’s outcome separately. On November 30, 2026, City
+application searches on 9 Gorham and parcel prefix 017-A-00006 returned no
+matches; the historical index returned sewer repair ET20-000006 only. Nearby
+addresses produce City application matches, so the absence is not citywide.
+These indexes are not the underlying approved plans, certificates or issued
+zoning decisions. Neither a missing application nor an application label can
+verify the lawful building or unit count.

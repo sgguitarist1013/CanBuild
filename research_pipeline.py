@@ -258,6 +258,13 @@ def public_report(report):
                 mapped.append({"name": allowed[source], "status": status, "source_url": source})
             if mapped:
                 result["mapped_site_checks"] = mapped
+            if (report.get("permit_coverage") or {}).get("official_lookup_url") == "https://www.somervillema.gov/citizenserve":
+                result["permit_coverage"] = {
+                    "municipality": "Somerville",
+                    "source_url": "https://data.somervillema.gov/d/nneb-s3f7",
+                    "official_lookup_url": "https://www.somervillema.gov/citizenserve",
+                    "coverage_note": "City application and permit indexes do not establish legal occupancy.",
+                }
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and checks.get("as_is_comps") == "supported" and valuation:
             result["as_is_market_range"] = {key: valuation[key] for key in (

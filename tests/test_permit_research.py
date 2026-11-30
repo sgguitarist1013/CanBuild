@@ -40,6 +40,16 @@ async def test_cambridge_permits_confirm_map_lot_and_limit_links_to_official_hos
 @pytest.mark.anyio
 async def test_somerville_historical_permits_exclude_other_house_numbers_and_street_types():
     async def handler(request):
+        if "nneb-s3f7" in request.url.path:
+            assert "017-A-00006-%" in request.url.params["$where"]
+            return httpx.Response(200, json=[
+                {"application_address": "9 Gorham St, Somerville", "application_number": "CO-X",
+                 "application_type": "Occupancy", "parcel_number": "017-A-00006-000000"},
+                {"application_address": "9 Gorham St, Somerville", "application_number": "wrong-parcel",
+                 "parcel_number": "017-A-00007-000000"},
+                {"application_address": "13 Gorham St, Somerville", "application_number": "wrong-number",
+                 "parcel_number": "017-A-00006-000000"},
+            ])
         assert request.url.params["$where"] == "upper(address) like '9 GORHAM%'"
         return httpx.Response(200, json=[
             {"address": "9 Gorham St", "id": "ET20-000006", "work": "Emergency sewer repair"},
@@ -49,5 +59,16 @@ async def test_somerville_historical_permits_exclude_other_house_numbers_and_str
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         result = await permits.search(client, "Somerville", "9 GORHAM STREET, Somerville, MA", "17-A-6")
-    assert [r["permit_id"] for r in result["records"]] == ["ET20-000006"]
-    assert "Historical" in result["coverage_note"]
+    assert [r["permit_id"] for r in result["records"]] == ["CO-X", "ET20-000006"]
+    assert result["records"][0]["record_kind"] == "City application index"
+    assert "not a complete building file" in result["coverage_note"]
+
+
+@pytest.mark.anyio
+async def test_somerville_keeps_successful_source_when_other_is_unavailable():
+    def handler(request):
+        return httpx.Response(503) if "nneb-s3f7" in request.url.path else httpx.Response(200, json=[])
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await permits.search(client, "Somerville", "9 Gorham St, Somerville", "17-A-6")
+    assert result["status"] == "partial"
+    assert [row["status"] for row in result["coverage_sources"]] == ["unavailable", "no_matches"]

@@ -1,4 +1,5 @@
 """Read-only, source-linked municipal permit history."""
+import asyncio
 from datetime import date
 import re
 from urllib.parse import urlsplit
@@ -12,6 +13,8 @@ BOSTON_SQL = "https://data.boston.gov/api/3/action/datastore_search_sql"
 BOSTON_TABLE = "6ddcd912-32a0-43df-9908-63574f8c7e77"
 CAMBRIDGE_DATA = "https://data.cambridgema.gov/d/3wsm-e5jx"
 CAMBRIDGE_API = "https://data.cambridgema.gov/resource/3wsm-e5jx.json"
+SOMERVILLE_CURRENT = "https://data.somervillema.gov/d/nneb-s3f7"
+SOMERVILLE_CURRENT_API = "https://data.somervillema.gov/resource/nneb-s3f7.json"
 SOMERVILLE_DATA = "https://data.somervillema.gov/d/vxgw-vmky"
 SOMERVILLE_API = "https://data.somervillema.gov/resource/vxgw-vmky.json"
 SOURCES = {
@@ -19,8 +22,8 @@ SOURCES = {
                "The city publishes approved building permits issued after December 15, 2009."),
     "CAMBRIDGE": (CAMBRIDGE_DATA, "https://www.cambridgema.gov/inspection/codesandmaps/recordsandarchives",
                   "The city’s Permit Finder combines multiple permit types and is updated on a published schedule."),
-    "SOMERVILLE": (SOMERVILLE_DATA, "https://www.somervillema.gov/citizenserve",
-                   "Historical city open-data snapshot. Use the city permit portal for newer records."),
+    "SOMERVILLE": (SOMERVILLE_CURRENT, "https://www.somervillema.gov/citizenserve",
+                   "City application index and historical permits are not a complete building file or proof of legal occupancy."),
 }
 
 
@@ -67,7 +70,7 @@ async def rows(client, url, params):
         if not isinstance(data, dict) or not data.get("success"):
             raise ValueError("Boston permit source unavailable")
         data = data.get("result", {}).get("records")
-    if not isinstance(data, list):
+    if not isinstance(data, list) or any(not isinstance(row, dict) for row in data):
         raise ValueError("Permit records unavailable")
     return data
 
@@ -115,13 +118,77 @@ async def somerville_permits(client, address):
         return None, "Somerville permit matching needs a street number and street name."
     # Broad street prefix allows the source to use its own suffix abbreviation.
     # An exact normalized street address is still required for every returned row.
-    prefix = " ".join(street[:2])
+    prefix = " ".join(street[:2]).replace("'", "''")
     data = await rows(client, SOMERVILLE_API, {"$select": "address,type,id,issue_date,status,work",
         "$where": f"upper(address) like '{prefix}%'", "$order": "issue_date DESC,id DESC", "$limit": 51})
     found = [record(r.get("id"), r.get("type"), r.get("address"), r.get("issue_date"),
                     r.get("status"), SOMERVILLE_DATA, r.get("work"))
              for r in data if street_tokens(str(r.get("address") or "").split(",", 1)[0]) == street and r.get("id")]
-    return found, "Matched by exact Somerville street address in the historical dataset."
+    return found, len(data) >= 51
+
+
+def somerville_parcel_prefix(parcel):
+    m = re.fullmatch(r"(\d{1,3})-([A-Z])-(\d{1,5})", parcel.upper())
+    return f"{int(m[1]):03d}-{m[2]}-{int(m[3]):05d}" if m else None
+
+
+async def somerville_applications(client, address, parcel):
+    street = street_tokens(address.split(",", 1)[0])
+    if len(street) < 3 or not re.fullmatch(r"[0-9]+[A-Z]?", street[0]):
+        return None
+    parcel_prefix = somerville_parcel_prefix(parcel)
+    street_prefix = " ".join(street[:2]).replace("'", "''")
+    where = f"upper(application_address) like '{street_prefix}%'"
+    if parcel_prefix:
+        where += f" OR upper(parcel_number) like '{parcel_prefix}-%'"
+    data = await rows(client, SOMERVILLE_CURRENT_API, {
+        "$select": "application_number,application_type,application_subtype,status,issue_date,application_address,parcel_number,project_description_or_business_name",
+        "$where": where, "$order": "application_date DESC,application_number DESC", "$limit": 51,
+    })
+    found = []
+    for row in data:
+        city_address = row.get("application_address")
+        if not isinstance(city_address, str) or street_tokens(city_address.split(",", 1)[0]) != street:
+            continue
+        row_parcel = compact(row.get("parcel_number"), 40).upper()
+        if parcel_prefix and row_parcel and not row_parcel.startswith(parcel_prefix + "-"):
+            continue
+        if identifier := row.get("application_number"):
+            item = record(identifier, " / ".join(x for x in (
+                compact(row.get("application_type"), 55), compact(row.get("application_subtype"), 55)) if x),
+                city_address, row.get("issue_date"), row.get("status"), SOMERVILLE_CURRENT,
+                row.get("project_description_or_business_name"))
+            item["record_kind"] = "City application index"
+            found.append(item)
+    return found, len(data) >= 51
+
+
+async def somerville_history(client, report, address, parcel):
+    indexes = await asyncio.gather(somerville_applications(client, address, parcel),
+                                   somerville_permits(client, address), return_exceptions=True)
+    source_states = []
+    combined = []
+    for title, source, result in zip(("Current application index", "Historical permit index"),
+                                     (SOMERVILLE_CURRENT, SOMERVILLE_DATA), indexes):
+        if isinstance(result, Exception):
+            state = "unavailable"
+        elif result is None or result[0] is None:
+            state = "needs_identity"
+        else:
+            found = result[0]
+            state = ("limited" if result[1] is True else "found" if found else "no_matches")
+            combined.extend(found)
+        source_states.append({"name": title, "status": state, "source_url": source})
+    unique = {}
+    for item in combined:
+        unique.setdefault(item["permit_id"].casefold(), item)
+    states = {row["status"] for row in source_states}
+    status = ("found" if unique else "unavailable" if states == {"unavailable"}
+              else "needs_identity" if states == {"needs_identity"}
+              else "partial" if states & {"limited", "unavailable", "needs_identity"} else "no_matches")
+    return {**report, "status": status, "records": prioritize(list(unique.values())),
+            "coverage_sources": source_states, "checked_on": date.today().isoformat(),
+            "match_note": "Street address checked; parcel IDs cross-checked in the current index when available."}
 
 
 async def search(client, city, address, parcel):
@@ -134,7 +201,7 @@ async def search(client, city, address, parcel):
     elif city == "CAMBRIDGE":
         found, match = await cambridge_permits(client, parcel)
     else:
-        found, match = await somerville_permits(client, address)
+        return await somerville_history(client, report, address, parcel)
     if found is None:
         return {**report, "status": "needs_identity", "records": [], "match_note": match}
     # A permit can appear more than once in a city extract.

@@ -54,7 +54,7 @@
 <p id="partialValue" hidden></p>
 <details id="partialSales" class="small" hidden><summary>Deed-verified comparable sales</summary><ul id="partialSaleList"></ul>
 <a href="https://www.masslandrecords.com/" target="_blank" rel="noopener noreferrer">Massachusetts Registry of Deeds ↗</a></details>
-<div id="partialCandidates"></div>
+<div id="partialCandidates"></div><div id="partialPermitSlot"></div>
 <details id="partialChecks" class="small"><summary>What still needs verification</summary><ul id="partialCheckList"></ul><div id="partialCheckSources"></div></details>
 </section>
 <section id="results" class="hide">
@@ -90,7 +90,7 @@
 <div id="parcelResearch"><h3>Ownership &amp; parcel identity</h3><p id="ownerStatus" class="small muted"></p><p id="lastTransfer" class="small muted"></p><div id="parcelCandidates" class="details"></div></div>
 <p id="sourceStatus" class="small muted"></p>
 <p id="verification" class="small muted"></p><div class="details" id="facts"></div>
-<details id="permitDetails" hidden>
+<div id="fullPermitSlot"></div><details id="permitDetails" hidden>
 <summary>Building permits and applications</summary>
 <p id="permitStatus" class="small muted" role="status"></p>
 <div id="permitRecords"></div>
@@ -422,6 +422,7 @@ function render(d) {
   addFact('Building area',e.building_area_sqft?fmt(e.building_area_sqft)+' sq ft':null);
   addFact('Assessed value',e.assessed_value?'$'+fmt(e.assessed_value):null);
   renderResearch(d);
+  $('fullPermitSlot').after($('permitDetails'));
   resetPermits(d);
   renderOpportunity(d);
   renderRedevelopment(d);
@@ -468,6 +469,7 @@ function permitLink(container, label, url) {
 
 function resetPermits(report) {
   const coverage=report.permit_coverage;
+  $('permitDetails').open=false;
   $('permitDetails').hidden=!coverage;
   $('permitRecords').replaceChildren();
   $('permitSources').replaceChildren();
@@ -485,9 +487,9 @@ async function loadPermits() {
   $('retryPermits').hidden=true;
   $('permitStatus').textContent='Checking city permit records…';
   const query=new URLSearchParams({
-    municipality:report.coverage.municipality,
-    address:report.assessor_address||report.parcel.assessor_site_address||report.address,
-    parcel:report.parcel.parcel_number||'',
+    municipality:report.permit_coverage.municipality||report.coverage?.municipality,
+    address:report.assessor_address||report.parcel_record?.assessor_site_address||report.parcel?.assessor_site_address||report.address,
+    parcel:report.parcel_record?.parcel_number||report.parcel?.parcel_number||'',
   });
   try {
     const data=await jsonResponse('/api/permits?'+query);
@@ -495,9 +497,15 @@ async function loadPermits() {
     if(data.status==='unavailable') throw Error('The city permit source is temporarily unavailable.');
     report.permitLookup='done';
     const message=data.status==='found' ? data.records.length+' permit record(s) shown.'
-      : data.status==='no_matches' ? 'No matching records returned by this dataset.'
+      : data.status==='no_matches' ? 'No matching records returned by the checked sources.'
+      : data.status==='partial' ? 'No matches in completed checks; some source coverage is incomplete.'
       : 'A reliable permit match is unavailable for this property.';
     $('permitStatus').textContent=[message,data.match_note,data.coverage_note].filter(Boolean).join(' ');
+    if(data.coverage_sources?.length){
+      $('permitSources').replaceChildren();
+      for(const source of data.coverage_sources) permitLink($('permitSources'),source.name+': '+source.status.replaceAll('_',' '),source.source_url);
+      permitLink($('permitSources'),'City permit lookup',data.official_lookup_url);
+    }
     for(const entry of data.records){
       const row=document.createElement('div');
       row.className='item';
@@ -505,7 +513,7 @@ async function loadPermits() {
       title.textContent=entry.permit_type||'Permit';
       const meta=document.createElement('p');
       meta.className='small muted';
-      meta.textContent=[entry.permit_id,entry.address,entry.issued_on?'Issued '+entry.issued_on:'Issue date unavailable',
+      meta.textContent=[entry.record_kind,entry.permit_id,entry.address,entry.issued_on?'Issued '+entry.issued_on:'Issue date unavailable',
         entry.reported_status?'City status: '+entry.reported_status:null,entry.description].filter(Boolean).join(' · ');
       row.append(title,meta);
       if(entry.source_url!==data.source_url) permitLink(row,'Source record',entry.source_url);
@@ -712,6 +720,9 @@ if(screen){
 }
 async function jsonResponse(url,options={}){const r=await fetch(url,{...options,headers:{Accept:'application/json',...(options.headers||{})}});if(!(r.headers.get('content-type')||'').includes('json'))throw Error('The server returned an error page instead of property data. Please try again shortly.');const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:Array.isArray(d.detail)?d.detail.map(x=>x.msg).join('; '):'The property service is unavailable.');return d}
 function renderPartial(report) {
+  last=report;
+  $('partialPermitSlot').append($('permitDetails'));
+  resetPermits(report);
   const card=$('partialReport'), record=report.parcel_record, title=$('partialTitle');
   const choices=$('partialCandidates'), checks=$('partialCheckList');
   const candidates=report.parcel_candidates||[];
