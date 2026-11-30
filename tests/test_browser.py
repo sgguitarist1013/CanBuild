@@ -424,6 +424,7 @@ def test_partial_research_shows_only_the_verified_parcel_and_next_checks(page, a
                "parcel_record": {"match": "verified_address", "parcel_number": "test-95",
                                  "assessor_site_address": "95 MAGAZINE ST", "source": "MassGIS assessor extract"},
                "remaining_checks": ["Verify current zoning and amendments"],
+               "existing_use_lookup_url": "https://www.somervillema.gov/citizenserve",
                "redevelopment": {"best": {"sellout_high": 123456789}}}
     page.route("**/api/property?*", lambda route: route.fulfill(json=pending))
     page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
@@ -434,6 +435,7 @@ def test_partial_research_shows_only_the_verified_parcel_and_next_checks(page, a
     expect(page.locator("#partialParcel")).to_contain_text("95 MAGAZINE ST")
     page.get_by_text("What still needs verification").click()
     expect(page.locator("#partialCheckList")).to_contain_text("Verify current zoning and amendments")
+    expect(page.get_by_role("link", name="Official city building and permit records")).to_have_attribute("href", "https://www.somervillema.gov/citizenserve")
     expect(page.locator("#results")).to_be_hidden()
     expect(page.locator("body")).not_to_contain_text("123456789")
 

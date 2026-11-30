@@ -12,6 +12,21 @@ def _check(key, state, message):
     return {"key": key, "state": state, "message": message}
 
 
+def verified_existing_use(evidence, parcel_number):
+    """Require a reviewed municipal record for this parcel, not assessor or permit labels."""
+    evidence = evidence or {}
+    if (not parcel_number or evidence.get("parcel_number") != parcel_number
+            or evidence.get("verification") != "reviewed_municipal_record"
+            or evidence.get("record_type") not in {"occupancy_certificate", "zoning_determination"}
+            or not str(evidence.get("record_id") or "").strip()):
+        return False
+    counts = (evidence.get("building_count"), evidence.get("dwelling_unit_count"))
+    if any(type(count) is not int or count < 0 for count in counts) or (counts[0] == 0 and counts[1] > 0):
+        return False
+    url = urlparse(evidence.get("source_url") or "")
+    return url.scheme == "https" and bool(url.hostname) and not (url.username or url.password)
+
+
 def inspect_report(report):
     """Return a compact, deterministic quality summary for one property report."""
     report = report or {}
@@ -34,6 +49,11 @@ def inspect_report(report):
         checks.append(_check("parcel_identity", "review", "Choose the correct assessor record before relying on property-specific results."))
     else:
         checks.append(_check("parcel_identity", "unavailable", "No assessor parcel was matched."))
+
+    occupancy = verified_existing_use(report.get("lawful_existing_use"), parcel.get("parcel_number"))
+    checks.append(_check("existing_use", "supported" if occupancy else "review",
+        "A reviewed municipal record confirms the existing building and dwelling counts." if occupancy
+        else "Verify existing buildings and lawful dwelling units. Assessor records and ordinary permits do not establish legal occupancy."))
 
     if zoning.get("district"):
         historical = bool(zoning.get("historical_reference"))
@@ -126,13 +146,14 @@ def report_is_publishable(report):
     if quality.get("status") != "ready":
         return False
     checks = {row.get("key"): row.get("state") for row in quality.get("checks", [])}
-    required = {"parcel_identity", "zoning", "site_constraints", "as_is_comps", "buildout", "economics"}
+    required = {"parcel_identity", "existing_use", "zoning", "site_constraints", "as_is_comps", "buildout", "economics"}
     if not required <= checks.keys() or any(checks[key] != "supported" for key in required):
         return False
     valuation = (report.get("current_valuation") or {}).get("market_range") or {}
     best = ((report.get("redevelopment") or {}).get("best") or {})
     return bool(
-        valuation.get("comp_count", 0) >= 3
+        verified_existing_use(report.get("lawful_existing_use"), (report.get("parcel") or {}).get("parcel_number"))
+        and valuation.get("comp_count", 0) >= 3
         and best.get("sellout_low") is not None and best.get("sellout_high") is not None
         and best.get("cost_low") is not None and best.get("cost_high") is not None
         and best.get("cost_lines")
@@ -141,6 +162,7 @@ def report_is_publishable(report):
 
 _PUBLIC_STAGE_LABELS = {
     "parcel_identity": "Confirm the parcel",
+    "existing_use": "Verify existing buildings and lawful dwelling units",
     "zoning": "Verify current zoning and amendments",
     "site_constraints": "Check applicable site constraints",
     "as_is_comps": "Verify comparable sales for the existing property",
@@ -187,6 +209,11 @@ def public_report(report):
                         and parcel.get("assessor_account_count", 1) == 1):
             record["recorded_owners"] = parcel.get("recorded_owners") or []
         result["parcel_record"] = record
+        if verified and checks.get("existing_use") != "supported":
+            permit_url = urlparse((report.get("permit_coverage") or {}).get("official_lookup_url") or "")
+            if permit_url.scheme == "https" and permit_url.hostname and not (permit_url.username or permit_url.password):
+                result["existing_use_lookup_url"] = permit_url.geturl()
+
         land_area = parcel.get("gis_area_sqft_approx")
         if _finite_number(land_area) and land_area > 0:
             record["approximate_lot_sqft"] = land_area

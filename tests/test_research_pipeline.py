@@ -114,6 +114,9 @@ def test_report_is_released_only_after_every_required_stage_is_supported():
 
     complete = {
         "address": "95 Example St, Test, MA", "parcel": {"parcel_number": "1"},
+        "lawful_existing_use": {"parcel_number": "1", "verification": "reviewed_municipal_record",
+            "record_type": "occupancy_certificate", "record_id": "CO-1", "building_count": 1,
+            "dwelling_unit_count": 2, "source_url": "https://example.gov/records/CO-1"},
         "zoning": {"district": "R-1", "current_rules_verified": True},
         "constraints_screen_complete": True,
         "zoning_potential": {"rule_basis_verified": True},
@@ -131,6 +134,15 @@ def test_report_is_released_only_after_every_required_stage_is_supported():
     assert released["ready"] is True
     assert released["address"] == complete["address"]
 
+    # An otherwise-ready report must not infer existing legal units from the
+    # assessor or a permit unrelated to occupancy.
+    evidence = complete.pop("lawful_existing_use")
+    complete["existing_building"] = {"units": 2}
+    assert "Verify existing buildings and lawful dwelling units" in public_report(guard_report(complete))["remaining_checks"]
+    for changes in ({"record_type": "sewer_repair"}, {"parcel_number": "neighbor"}, {"dwelling_unit_count": True}):
+        complete["lawful_existing_use"] = {**evidence, **changes}
+        assert public_report(guard_report(complete))["ready"] is False
+    complete["lawful_existing_use"] = evidence
     complete["zoning"]["current_rules_verified"] = False
     withheld = public_report(guard_report(complete))
     assert withheld["ready"] is False

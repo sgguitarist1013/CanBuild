@@ -54,7 +54,7 @@
 <details id="partialSales" class="small" hidden><summary>Deed-verified comparable sales</summary><ul id="partialSaleList"></ul>
 <a href="https://www.masslandrecords.com/" target="_blank" rel="noopener noreferrer">Massachusetts Registry of Deeds ↗</a></details>
 <div id="partialCandidates"></div>
-<details id="partialChecks" class="small"><summary>What still needs verification</summary><ul id="partialCheckList"></ul></details>
+<details id="partialChecks" class="small"><summary>What still needs verification</summary><ul id="partialCheckList"></ul><div id="partialCheckSources"></div></details>
 </section>
 <section id="results" class="hide">
 <article class="card potential-card" aria-labelledby="potentialTitle">
@@ -751,6 +751,9 @@ function renderPartial(report) {
     li.textContent=label;
     checks.append(li);
   }
+  const checkSources=$('partialCheckSources');
+  checkSources.replaceChildren();
+  permitLink(checkSources,'Official city building and permit records',report.existing_use_lookup_url);
   $('partialChecks').hidden=!remaining.length;
   $('partialChecks').open=false;
   card.hidden=!record&&!candidates.length&&!remaining.length;
