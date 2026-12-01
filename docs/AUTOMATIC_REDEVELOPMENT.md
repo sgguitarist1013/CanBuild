@@ -42,3 +42,7 @@ return on cost. Return no project only when screened options are complete and
 none has positive base profit. The public gate recomputes this decision from
 reviewed evidence; the preliminary envelope cannot bypass it. The live
 municipal research still does not produce these reviewed option records.
+
+## Reviewed developer comparison
+
+A publishable report uses the independently reviewed option records, not the preliminary Cambridge rebuild screen. Each of retain/renovate, add/convert and rebuild must have parcel-specific legal and physical support or a reviewed exclusion. By-right options also require reviewed finished value and costs, reconciled base/downside economics on the same current as-is basis, and itemized costs that add to the reported total in both cases. The presentation separates excluded and discretionary paths from the ranked paths. Keeping the property as-is can be the complete result when no reviewed by-right option has positive base profit, without generating a hypothetical rebuild to fill the page. Before publication the system still recomputes all evidence checks, including lawful occupancy, operative zoning, verified constraints and as-is sales support. No live municipality automatically supplies the reviewed option records yet.

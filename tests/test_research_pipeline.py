@@ -144,12 +144,21 @@ def test_report_is_released_only_after_every_required_stage_is_supported():
         "rebuild": {"status": "by_right", "acquisition_basis": 1_100_000,
                     "evidence": {"legal": reviewed("by_right"), "physical": reviewed("fits"),
                                  "finished_value": reviewed("supported"), "costs": reviewed("supported")},
-                    "pro_forma": {"base": case(2_200_000, 1_500_000), "downside": case(2_000_000, 1_800_000)}},
+                    "pro_forma": {"base": case(2_200_000, 1_500_000), "downside": case(2_000_000, 1_800_000)},
+                    "cost_lines": [{"name": "As-is acquisition basis", "base": 1_100_000, "downside": 1_100_000},
+                                   {"name": "All other modeled costs", "base": 400_000, "downside": 700_000}]},
     }
     released = public_report(guard_report(complete))
     assert released["ready"] is True
     assert released["address"] == complete["address"]
-    assert "reviewed_options" not in released["redevelopment"]
+    assert "redevelopment" not in released
+    comparison = released["developer_comparison"]
+    assert comparison["selected_use"] == "rebuild"
+    assert len(comparison["paths"]) == 4 and comparison["paths"][-1]["pro_forma"]["base"]["profit"] == 700_000
+    assert "evidence" not in str(comparison)
+    complete["redevelopment"]["reviewed_options"]["rebuild"]["cost_lines"][1]["base"] -= 1
+    assert not public_report(complete)["ready"]
+    complete["redevelopment"]["reviewed_options"]["rebuild"]["cost_lines"][1]["base"] += 1
     complete["redevelopment"]["highest_and_best_use"] = "no_project"
     assert public_report(guard_report(complete))["ready"] is False
     complete["redevelopment"]["comparison_status"] = "incomplete"
@@ -159,6 +168,19 @@ def test_report_is_released_only_after_every_required_stage_is_supported():
     assert "Verify the highest-and-best-use comparison" in withheld["remaining_checks"]
     assert "redevelopment" not in withheld
     complete["redevelopment"].update(comparison_status="verified", highest_and_best_use="rebuild")
+
+    # The no-project branch is publishable without inventing a redevelopment.
+    from copy import deepcopy
+    no_project = deepcopy(complete)
+    no_project["redevelopment"]["highest_and_best_use"] = "no_project"
+    del no_project["redevelopment"]["best"]
+    no_project["redevelopment"]["reviewed_options"]["rebuild"] = {
+        "status": "not_feasible", "evidence": {"legal": reviewed("prohibited")}}
+    released = public_report(no_project)
+    assert released["ready"] and released["developer_comparison"]["selected_use"] == "no_project"
+    assert all("pro_forma" not in row for row in released["developer_comparison"]["paths"])
+    no_project["zoning_potential"]["rule_basis_verified"] = False
+    assert not public_report(no_project)["ready"]
 
     # An otherwise-ready report must not infer existing legal units from the
     # assessor or a permit unrelated to occupancy.

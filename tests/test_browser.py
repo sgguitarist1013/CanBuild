@@ -565,3 +565,30 @@ def test_somerville_paths_show_specific_checkpoints_but_do_not_claim_feasibility
     expect(page.locator("#partialDevelopmentList")).to_contain_text("tenant history")
     expect(page.locator("#partialDevelopmentList")).to_contain_text("No additional unit is confirmed here")
     expect(page.locator("#results")).to_be_hidden()
+
+
+def test_verified_developer_comparison_can_show_no_project_and_reviewed_losses(page, app_url, property_record):
+    property_record["developer_comparison"] = {
+        "selected_use": "no_project", "as_is_basis": 1100000,
+        "paths": [{"use":"no_project","status":"baseline","incremental_profit":0},
+                  {"use":"retain_renovate","status":"by_right","pro_forma":{
+                       "base":{"profit":-50000,"return_on_cost":-.04,"gross_sellout":1200000,
+                               "total_cost":1250000,"break_even_sellout":1255000},
+                       "downside":{"profit":-130000,"return_on_cost":-.10,"gross_sellout":1170000,
+                                   "total_cost":1300000,"break_even_sellout":1310000}},
+                   "cost_lines":[{"name":"Construction costs","base":150000,"downside":200000}]},
+                  {"use":"add_convert","status":"discretionary"},
+                  {"use":"rebuild","status":"not_feasible"}],
+    }
+    page.route("**/api/property?*", lambda route: route.fulfill(json=property_record))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("95 Magazine St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    expect(page.get_by_role("heading", name="Developer pro forma comparison")).to_be_visible()
+    expect(page.locator("#verifiedDecision")).to_contain_text("Keep as-is")
+    expect(page.locator("#verifiedPaths")).to_contain_text("−$50,000")
+    expect(page.locator("#verifiedPaths")).to_contain_text("Needs discretionary approval")
+    page.get_by_text("Itemized cost assumptions").click()
+    expect(page.get_by_text("Construction costs: $150,000 base / $200,000 downside.")).to_be_visible()
+    expect(page.locator("#valueComparison")).to_be_hidden()

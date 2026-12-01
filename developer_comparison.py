@@ -97,3 +97,40 @@ def compare_uses(parcel_number, market_range, reviewed_options):
     eligible.sort(key=lambda item: item[0], reverse=True)
     result.update(status="verified", selected_use=eligible[0][1] if eligible else "no_project")
     return result
+
+
+def publish_comparison(parcel_number, market_range, redevelopment):
+    """Expose only reviewed outcomes and reconciled line items, not internal records."""
+    options = redevelopment.get("reviewed_options")
+    result = compare_uses(parcel_number, market_range, options)
+    if (result["status"] != "verified" or redevelopment.get("comparison_status") != "verified"
+            or redevelopment.get("highest_and_best_use") != result["selected_use"]):
+        return None
+    basis = (market_range["low"] + market_range["high"]) / 2
+    paths = [{"use": "no_project", "status": "baseline", "incremental_profit": 0}]
+    for use in USES:
+        row = options[use]
+        path = {"use": use, "status": row["status"]}
+        if row["status"] == "by_right":
+            lines = row.get("cost_lines")
+            if not isinstance(lines, list) or not lines:
+                return None
+            clean, names = [], set()
+            for line in lines:
+                if not isinstance(line, dict):
+                    return None
+                name = line.get("name")
+                if (not isinstance(name, str) or not name.strip() or len(name) > 120
+                        or name.strip().casefold() in names or any(
+                        not _number(line.get(key)) or line[key] < 0 for key in ("base", "downside"))):
+                    return None
+                names.add(name.strip().casefold())
+                clean.append({key: line[key] for key in ("name", "base", "downside")})
+            inputs = ("gross_sellout", "total_cost", "break_even_sellout", "profit", "return_on_cost")
+            cases = {k: {field: case[field] for field in inputs} for k, case in row["pro_forma"].items()}
+            if any(not isclose(sum(line[k] for line in clean), cases[k]["total_cost"], rel_tol=0, abs_tol=.01)
+                   for k in cases):
+                return None
+            path.update(pro_forma=cases, cost_lines=clean)
+        paths.append(path)
+    return {"selected_use": result["selected_use"], "as_is_basis": basis, "paths": paths}

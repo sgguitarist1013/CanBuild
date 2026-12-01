@@ -7,7 +7,7 @@ UI and tests can make unsupported conclusions visible.
 from math import isfinite
 from urllib.parse import urlparse
 
-from developer_comparison import compare_uses
+from developer_comparison import publish_comparison
 from construction_references import somerville_new_construction_reference
 from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
 from somerville import ADU_FAQ, CONDO_PROCESS, DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS
@@ -87,7 +87,12 @@ def inspect_report(report):
     else:
         checks.append(_check("as_is_comps", "unavailable", "A current market range is unavailable."))
 
-    if best:
+    comparison_complete = _verified_comparison(report)
+    rule_basis = (report.get("zoning_potential") or {}).get("rule_basis_verified") is True
+    if comparison_complete and rule_basis:
+        checks.append(_check("buildout", "supported", "Each development path has a reviewed fit or exclusion."))
+        checks.append(_check("economics", "supported", "The as-is baseline and any supported project costs reconcile."))
+    elif best:
         envelope_ok = (type(best.get("gross_area_sqft")) in (int, float)
                        and best.get("gross_area_sqft", 0) > 0
                        and (report.get("zoning_potential") or {}).get("rule_basis_verified") is True)
@@ -117,7 +122,6 @@ def inspect_report(report):
         checks.append(_check("buildout", "unavailable", "A parcel-specific redevelopment scenario is unavailable."))
         checks.append(_check("economics", "unavailable", "Financial estimates require a supported building scenario and pricing evidence."))
 
-    comparison_complete = _verified_comparison(report)
     checks.append(_check("developer_comparison", "supported" if comparison_complete else "review",
         "A verified developer comparison supports the selected use." if comparison_complete
         else "Compare the no-project baseline against legally and physically feasible development options using verified inputs."))
@@ -154,31 +158,16 @@ def _verified_comparison(report):
     parcel_number = (report.get("parcel") or {}).get("parcel_number")
     market = (report.get("current_valuation") or {}).get("market_range")
     redevelopment = report.get("redevelopment") or {}
-    comparison = compare_uses(parcel_number, market, redevelopment.get("reviewed_options"))
-    return (comparison["status"] == "verified" and redevelopment.get("comparison_status") == "verified"
-            and redevelopment.get("highest_and_best_use") == comparison["selected_use"])
-
+    return publish_comparison(parcel_number, market, redevelopment)
 
 def report_is_publishable(report):
     """Return true only when every required research stage is verified and generated."""
-    quality = (report or {}).get("research_quality") or inspect_report(report)
+    quality = inspect_report(report)
     if quality.get("status") != "ready":
         return False
     checks = {row.get("key"): row.get("state") for row in quality.get("checks", [])}
     required = {"parcel_identity", "existing_use", "zoning", "site_constraints", "as_is_comps", "buildout", "economics", "developer_comparison"}
-    if not required <= checks.keys() or any(checks[key] != "supported" for key in required):
-        return False
-    valuation = (report.get("current_valuation") or {}).get("market_range") or {}
-    best = ((report.get("redevelopment") or {}).get("best") or {})
-    return bool(
-        verified_existing_use(report.get("lawful_existing_use"), (report.get("parcel") or {}).get("parcel_number"))
-        and _verified_comparison(report)
-        and valuation.get("comp_count", 0) >= 3
-        and best.get("sellout_low") is not None and best.get("sellout_high") is not None
-        and best.get("cost_low") is not None and best.get("cost_high") is not None
-        and best.get("cost_lines")
-    )
-
+    return required <= checks.keys() and all(checks[key] == "supported" for key in required)
 
 _PUBLIC_STAGE_LABELS = {
     "parcel_identity": "Confirm the parcel",
@@ -199,10 +188,10 @@ def public_report(report):
     figures, or unmatched ownership claims are copied from the research report.
     """
     if report_is_publishable(report):
-        # Internal reviewer records may contain fields not intended for publication.
-        redevelopment = {**report["redevelopment"]}
-        redevelopment.pop("reviewed_options", None)
-        return {**report, "redevelopment": redevelopment, "ready": True}
+        comparison = _verified_comparison(report)
+        result = {key: value for key, value in report.items() if key != "redevelopment"}
+        return {**result, "developer_comparison": comparison,
+                "research_quality": inspect_report(report), "ready": True}
     quality = report.get("research_quality") or inspect_report(report)
     checks = {row["key"]: row["state"] for row in quality.get("checks", [])}
     result = {

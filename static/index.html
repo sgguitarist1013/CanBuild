@@ -87,6 +87,10 @@
 <p id="potentialLimit" class="small muted" hidden></p>
 <button type="button" class="primary no-print" id="resultAction"></button>
 </article>
+<section class="card" id="verifiedComparison" aria-labelledby="verifiedComparisonTitle" hidden>
+<h3 id="verifiedComparisonTitle">Developer pro forma comparison</h3>
+<p id="verifiedDecision"></p><div class="details" id="verifiedPaths"></div>
+</section>
 <section class="card value-card" id="valueComparison" aria-labelledby="valueTitle" hidden>
 <h3 id="valueTitle">Current value &amp; development potential</h3>
 <div class="grid estimate-summary value-summary">
@@ -403,6 +407,44 @@ function renderRedevelopment(d){
   }
 }
 
+function renderVerifiedComparison(comparison){
+  const host=$('verifiedComparison'), paths=$('verifiedPaths');
+  host.hidden=!comparison;
+  paths.replaceChildren();
+  if(!comparison)return;
+  const labels={no_project:'Keep as-is',retain_renovate:'Retain and renovate',add_convert:'Add or convert units',rebuild:'Rebuild'};
+  const verdict=comparison.selected_use==='no_project'
+    ? 'Keep as-is: no reviewed by-right project has positive base-case profit.'
+    : 'Highest and best supported use: '+labels[comparison.selected_use]+'.';
+  $('verifiedDecision').textContent=verdict+' Shared as-is value basis: '+money(comparison.as_is_basis)+'.';
+  $('potentialAnswer').textContent=verdict;
+  $('valueComparison').hidden=true;
+  $('potentialLimit').hidden=true;
+  $('resultAction').textContent='View the developer pro forma';
+  $('resultAction').onclick=()=>host.scrollIntoView({block:'start'});
+  for(const path of comparison.paths){
+    const card=document.createElement('div');card.className='item';
+    const title=document.createElement('strong');title.textContent=labels[path.use];card.append(title);
+    function line(where,value){
+      const p=document.createElement('p');p.className='small';p.textContent=value;where.append(p);
+    }
+    if(path.status==='baseline')line(card,'No project baseline: '+money(path.incremental_profit)+' incremental development profit.');
+    else if(path.status==='discretionary')line(card,'Needs discretionary approval. Not ranked as by-right.');
+    else if(path.status==='not_feasible')line(card,'Ruled out by reviewed legal or physical evidence.');
+    else {
+      for(const [key,label] of [['base','Base case'],['downside','Downside']]){
+        const c=path.pro_forma[key];
+        line(card,label+': '+money(c.profit)+' profit · '+(c.return_on_cost*100).toFixed(1)+'% return on cost.');
+        line(card,'Gross sellout '+money(c.gross_sellout)+' · Total cost '+money(c.total_cost)+' · Break-even '+money(c.break_even_sellout)+'.');
+      }
+      const costs=document.createElement('details');
+      const s=document.createElement('summary');s.textContent='Itemized cost assumptions';costs.append(s);
+      for(const item of path.cost_lines)line(costs,item.name+': '+money(item.base)+' base / '+money(item.downside)+' downside.');
+      card.append(costs);
+    }
+    paths.append(card);
+  }
+}
 function render(d) {
   last=d;
   document.body.classList.add('has-results');
@@ -436,6 +478,7 @@ function render(d) {
   renderOpportunity(d);
   renderRedevelopment(d);
   renderValues(d);
+  renderVerifiedComparison(d.developer_comparison);
   $('warnings').replaceChildren();
   for(const warning of d.warnings||[]){
     const li=document.createElement('li');
