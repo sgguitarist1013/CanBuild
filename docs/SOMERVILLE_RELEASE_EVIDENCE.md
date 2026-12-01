@@ -188,3 +188,38 @@ for this exact parcel and does not automatically use them for buildability.
 - [File 23-1198](https://somervillema.legistar.com/LegislationDetail.aspx?GUID=EA73CB27-5E5D-41C9-B862-53E1E2FA3F43&ID=6366045) records the November 21, 2023 Council vote and November 30 mayoral approval. Its title and [adopted redline](https://somervillema.legistar.com/View.ashx?GUID=92451B2E-15F8-4E7E-BC43-4AF8FC152038&ID=12473641&M=F#page=21) concern the listed house and triple-decker building types and repeal of specified minimum lot-depth, per-lot dwelling count and development-benefit requirements. The crossed-out dimensions can appear in PDF text extraction. Neither the old table nor the 2023 vote alone establishes the parcel's current buildable envelope or approved use.
 - [File 26-1259](https://somervillema.legistar.com/LegislationDetail.aspx?GUID=D494A63F-C86E-4366-8CF8-8D260B88F26C&ID=8203321) concerns removal of ground-story elevation requirements; it records a November 24, 2026 Council vote and still showed mayoral review pending when rechecked December 1. Do not assume ground-story elevation limits have been removed based on the Council vote or use it as a basement conversion allowance.
 - Both files are checked on demand as procedural evidence. Neither clears the current-rules, legal existing use, or dimensional fit verification gates.
+
+### Independent check of the recent two-house pool (December 1, 2026)
+
+To avoid losing properties before checking all their buildings, query the
+[City ZoningByParcel assessor join](https://cos-geoportal.somervillema.gov/server/rest/services/enCodePlus/ZoningByParcel/MapServer/0)
+for current assessor class 1090, qualified transfers since December 1, 2023,
+price at least $10,000, and whole-parcel rows (MBL equals TaxParMBL). Do not
+pre-filter on the single GIS row’s living area or room count. This snapshot
+returned one row without a transfer-limit warning: 156 Albion, about 0.919
+straight-line miles from 9 Gorham. Its [exact assessor card](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=6534)
+shows 4,050 and 614 living sq ft across two buildings, reported occupancies 3
+and 1, versus 2 and 1 at the subject. Its 4,664 sq ft are 20.7% larger than the
+subject, so it fails the area limit before reaching deed or condition review.
+The assessor transfer reference 85568/85 is a locator, not a reviewed deed.
+
+Cross-check other nearby sales rather than assuming no similar sales exist:
+
+- [27 Gorham](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=3926), 17-A-11:
+  June 5, 2026 qualified transfer, assessor book/page 85700/305. One 1,710 sq ft
+  residential section; it is on the same street but 55.7% smaller.
+- [45 Francesca](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=4397), 20-C-15:
+  June 22, 2026 qualified transfer, assessor book/page 85769/88. The 3,847 sq ft
+  are close, but the card describes one residential section with 8 beds,
+  2 full baths and occupancy 2. Not a direct whole-property match.
+- [21–23 Francesca](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=4391), 20-C-9:
+  January 27, 2021 qualified transfer, assessor book/page 76807/48. A listing
+  lead mentions a carriage house, but the current City card labels civic 21
+  and describes one residential section. It is outside the recent window.
+  Do not infer the second structure’s status, sold condition, or value.
+
+The joined feed gives its parcel snapshot, not a complete transaction
+history or a record of what buildings or units were included on each sale
+date. The examples are rejected leads, not exhaustive records of sales
+near the subject, and not substitutes for deed, permit, and condition
+review. No valuation is published from this check.
