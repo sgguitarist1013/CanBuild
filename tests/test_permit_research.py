@@ -72,3 +72,25 @@ async def test_somerville_keeps_successful_source_when_other_is_unavailable():
         result = await permits.search(client, "Somerville", "9 Gorham St, Somerville", "17-A-6")
     assert result["status"] == "partial"
     assert [row["status"] for row in result["coverage_sources"]] == ["unavailable", "no_matches"]
+
+
+@pytest.mark.anyio
+async def test_targeted_occupancy_lookup_requires_both_ids_and_real_issuance():
+    common = {"application_type": "Certificate of Occupancy", "status": "Issued",
+              "issue_date": "2026-10-30", "application_address": "1004 Broadway, Somerville",
+              "parcel_number": "012-C-00001-000000"}
+    def handler(request):
+        where = request.url.params["$where"]
+        assert "012-C-00001-%" in where and "application_type='Certificate of Occupancy'" in where
+        return httpx.Response(200, json=[
+            dict(common, application_number="CO26-000032"),
+            dict(common, application_number="CO26-000034", status="Approved/Waiting for Payment"),
+            dict(common, application_number="CO26-000035", issue_date=None),
+            dict(common, application_number="CO26-000033", application_address="1006 Broadway, Somerville"),
+            dict(common, application_number="CO26-000036", parcel_number="012-C-00002-000000"),
+        ])
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        report = await permits.somerville_occupancy_index(client, "1004 Broadway", "12-C-1")
+    assert [r["id"] for r in report["entries"]] == ["CO26-000032", "CO26-000034", "CO26-000035"]
+    assert [r["classification"] for r in report["entries"]] == ["issued_index_entry", "not_confirmed_issued", "not_confirmed_issued"]
+    assert "lawful_existing_use" not in report

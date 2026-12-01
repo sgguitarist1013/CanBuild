@@ -134,7 +134,7 @@ def somerville_parcel_prefix(parcel):
 
 async def somerville_applications(client, address, parcel):
     street = street_tokens(address.split(",", 1)[0])
-    if len(street) < 3 or not re.fullmatch(r"[0-9]+[A-Z]?", street[0]):
+    if len(street) < 2 or not re.fullmatch(r"[0-9]+[A-Z]?", street[0]):
         return None
     parcel_prefix = somerville_parcel_prefix(parcel)
     street_prefix = " ".join(street[:2]).replace("'", "''")
@@ -163,9 +163,42 @@ async def somerville_applications(client, address, parcel):
     return found, len(data) >= 51
 
 
+async def somerville_occupancy_index(client, address, parcel):
+    """Search certificate entries directly rather than rely on the recent permit slice."""
+    prefix = somerville_parcel_prefix(parcel)
+    street = street_tokens(address.split(",", 1)[0])
+    if not prefix or len(street) < 2 or not re.fullmatch(r"[0-9]+[A-Z]?", street[0]):
+        return {"status": "needs_identity", "entries": []}
+    data = await rows(client, SOMERVILLE_CURRENT_API, {
+        "$select": "application_number,application_type,status,issue_date,application_address,parcel_number",
+        "$where": f"upper(parcel_number) like '{prefix}-%' AND application_type='Certificate of Occupancy'",
+        "$order": "issue_date DESC NULL LAST,application_number DESC", "$limit": 51,
+    })
+    unique = {}
+    for r in data:
+        addr = compact(r.get("application_address"), 180)
+        if (r.get("application_type") != "Certificate of Occupancy"
+                or not compact(r.get("parcel_number"), 40).upper().startswith(prefix + "-")
+                or street_tokens(addr.split(",", 1)[0]) != street):
+            continue
+        identifier = compact(r.get("application_number"), 80)
+        if not re.fullmatch(r"CO[0-9]{2}-[0-9]+", identifier):
+            continue
+        status = compact(r.get("status"), 80)
+        issued = permit_date(r.get("issue_date"))
+        unique.setdefault(identifier, {"id": identifier, "status": status, "date": issued,
+            "classification": "issued_index_entry" if status.casefold() == "issued" and issued else "not_confirmed_issued"})
+    return {"status": "limited" if len(data) >= 51 else "found" if unique else "no_matches",
+            "entries": list(unique.values())[:8]}
+
+
 async def somerville_history(client, report, address, parcel):
-    indexes = await asyncio.gather(somerville_applications(client, address, parcel),
-                                   somerville_permits(client, address), return_exceptions=True)
+    indexes = list(await asyncio.gather(somerville_applications(client, address, parcel),
+                                   somerville_permits(client, address),
+                                   somerville_occupancy_index(client, address, parcel), return_exceptions=True))
+    occupancy = indexes.pop()
+    if isinstance(occupancy, Exception):
+        occupancy = {"status": "unavailable", "entries": []}
     source_states = []
     combined = []
     for title, source, result in zip(("Current application index", "Historical permit index"),
@@ -186,8 +219,11 @@ async def somerville_history(client, report, address, parcel):
     status = ("found" if unique else "unavailable" if states == {"unavailable"}
               else "needs_identity" if states == {"needs_identity"}
               else "partial" if states & {"limited", "unavailable", "needs_identity"} else "no_matches")
+    if status in {"unavailable", "no_matches"} and occupancy["entries"]:
+        status = "partial"
     return {**report, "status": status, "records": prioritize(list(unique.values())),
-            "coverage_sources": source_states, "checked_on": date.today().isoformat(),
+            "coverage_sources": source_states, "occupancy_index": {**occupancy, "source_url": SOMERVILLE_CURRENT},
+            "checked_on": date.today().isoformat(),
             "match_note": "Street address checked; parcel IDs cross-checked in the current index when available."}
 
 

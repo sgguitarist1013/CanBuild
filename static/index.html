@@ -106,6 +106,7 @@
 <div id="fullPermitSlot"></div><details id="permitDetails" hidden>
 <summary>Building permits and applications</summary>
 <p id="permitStatus" class="small muted" role="status"></p>
+<div id="permitOccupancy" class="small"></div>
 <div id="permitRecords"></div>
 <div id="permitSources" class="links"></div>
 <p class="small muted">A permit record does not establish completion, legal occupancy, or approval for a future project.</p>
@@ -524,6 +525,7 @@ function resetPermits(report) {
   $('permitDetails').open=false;
   $('permitDetails').hidden=!coverage;
   $('permitRecords').replaceChildren();
+  $('permitOccupancy').replaceChildren();
   $('permitSources').replaceChildren();
   $('retryPermits').hidden=true;
   $('permitStatus').textContent=coverage?.coverage_note||'';
@@ -550,13 +552,29 @@ async function loadPermits() {
     report.permitLookup='done';
     const message=data.status==='found' ? data.records.length+' permit record(s) shown.'
       : data.status==='no_matches' ? 'No matching records returned by the checked sources.'
-      : data.status==='partial' ? 'No matches in completed checks; some source coverage is incomplete.'
+      : data.status==='partial' ? 'General permit coverage is incomplete. See individual searches below.'
       : 'A reliable permit match is unavailable for this property.';
     $('permitStatus').textContent=[message,data.match_note,data.coverage_note].filter(Boolean).join(' ');
     if(data.coverage_sources?.length){
       $('permitSources').replaceChildren();
       for(const source of data.coverage_sources) permitLink($('permitSources'),source.name+': '+source.status.replaceAll('_',' '),source.source_url);
       permitLink($('permitSources'),'City permit lookup',data.official_lookup_url);
+    }
+    if(data.occupancy_index){
+      const index=data.occupancy_index, section=$('permitOccupancy');
+      const heading=document.createElement('strong');heading.textContent='Certificate of occupancy index';section.append(heading);
+      const note=document.createElement('p');
+      const statuses={no_matches:'No exact address and parcel matches in this index.',unavailable:'The index is unavailable.',
+        limited:'The index returned a limited set.',needs_identity:'A confirmed address and parcel ID are needed.'};
+      note.textContent=(statuses[index.status]||'City index entries are listed below.')+' The underlying certificate is needed to verify legal occupancy.';
+      section.append(note);
+      for(const entry of index.entries){
+        const line=document.createElement('p');
+        line.textContent=entry.id+' · '+(entry.classification==='issued_index_entry'?'City index records issuance '+entry.date:
+          'Not verified issued'+(entry.status?' (city status: '+entry.status+')':''))+'.';
+        section.append(line);
+      }
+      permitLink(section,'City application index ↗',index.source_url);
     }
     for(const entry of data.records){
       const row=document.createElement('div');
