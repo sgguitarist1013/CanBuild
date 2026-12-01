@@ -162,3 +162,22 @@ residential structures.
 
 These leads do not qualify as an as-is price cohort. Do not infer a subject
 valuation or the finished condition of the later condo projects from them.
+
+### Frontage evidence is not a survey or zoning envelope
+
+On [City Assessor Map 17, July 1, 2023](https://somervillema-live.s3.us-east-1.amazonaws.com/s3fs-public/storage/assessing/parcel-tax-map-017.pdf)
+the frontage label touching civic 9 and Block A Lot 6 is 43.5 ft; the
+two labeled side segments are 91.61 and 99 ft, and the map area label is
+4,994 sq ft. The back of the parcel jogs. The assessor extract shows
+4,997 sq ft and the app's parcel polygon gives approximately 4,996 sq ft;
+these are distinct sources and are not corrected to a common number.
+
+Under the [published §2.4.2 reference text](https://online.encodeplus.com/regs/somerville-ma/ereader/20231004somervillemazoningordinance/files/basic-html/page41.html),
+lot depth is not interchangeable with either side segment. Front lot line
+classification and flag, corner, and through lots need separate checks.
+The [published NR detached triple-decker table](https://online.encodeplus.com/regs/somerville-ma/doclibrary.aspx?id=54c1d76f-b48d-42db-9be8-52ea59fb9341#page=21)
+has driveway-dependent minimum width. These older section sources are leads
+for checking current operative text and not a parcel compliance finding.
+Do not substitute map frontage for surveyed zoning width or run setbacks
+from an assumed rectangle. The preview labels the numbers as map evidence
+for this exact parcel and does not automatically use them for buildability.

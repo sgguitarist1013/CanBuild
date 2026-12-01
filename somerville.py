@@ -30,6 +30,32 @@ MINIMUM_COMPS = 3
 MAX_CANDIDATES_FOR_REVIEW = 24
 
 
+# Manually reviewed city map labels; do not derive frontage from a parcel's
+# longest edge or from a street point, and do not feed this into legal fit.
+_ASSESSOR_MAPS = {
+    "17-A-6": ("9 GORHAM ST", 17, "2023-07-01", 43.5, (91.61, 99.0), 4994),
+}
+
+
+def assessor_map_dimensions(parcel_number, address):
+    from parcel_engine import street_tokens
+
+    entry = _ASSESSOR_MAPS.get(parcel_number)
+    if entry is None:
+        return None
+    expected, page, issued, frontage, sides, area = entry
+    if street_tokens(str(address or "").split(",", 1)[0]) != street_tokens(expected):
+        return None
+    pdf = ("https://somervillema-live.s3.us-east-1.amazonaws.com/s3fs-public/"
+           f"storage/assessing/parcel-tax-map-{page:03d}.pdf")
+    return {
+        "source_url": pdf, "source_name": f"City assessor map {page}", "map_date": issued,
+        "frontage_label_ft": frontage, "side_labels_ft": list(sides), "map_area_label_sqft": area,
+        "shape_note": "The rear lot line is irregular.",
+        "source_basis": "reviewed_assessor_map_labels_not_survey",
+    }
+
+
 def assessor_class(building):
     use = str((building or {}).get("use_description") or "").lower()
     if "multiple houses" in use or "multi hses" in use:

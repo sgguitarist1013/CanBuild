@@ -56,6 +56,7 @@
 </details>
 <details id="partialDevelopmentChecks" class="small" hidden><summary>Checks before converting or rebuilding</summary>
 <ul id="partialDevelopmentList"></ul></details>
+<p id="partialLotDimensions" class="small" hidden><span></span> <a target="_blank" rel="noopener noreferrer"></a></p>
 <p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
 <details id="partialAssessorBuildings" class="small" hidden><summary>Assessor's building details</summary>
 <p>These are tax assessment records. They do not establish approved units, zoning floor area, or permission to replace a building.</p>
@@ -895,6 +896,15 @@ function renderPartial(report) {
     'Affordable housing: the city parcel layer flags the overlay separately from its overlay polygon layer. Section 8.1 is for projects with all dwelling units affordable; it does not add units or height to a market-rate proposal. Check the applicable text and project eligibility separately from ordinary inclusionary requirements.',
     [['City parcel layer ↗',affordable.map_url],['Overlay ordinance ↗',affordable.ordinance_url],['2026 amendment ↗',affordable.amendment_url]]);
   development.hidden=!developmentList.childElementCount;
+  const dimensions=report.assessor_map_dimensions, dimensionsLine=$('partialLotDimensions');
+  dimensionsLine.hidden=!dimensions;
+  if(dimensions){
+    const feet=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+    dimensionsLine.querySelector('span').textContent='Assessor map labels: '+feet.format(dimensions.frontage_label_ft)+' ft street frontage · '+dimensions.side_labels_ft.map(n=>feet.format(n)).join(' and ')+' ft labeled side segments · '+fmt(dimensions.map_area_label_sqft)+' sq ft lot. '+dimensions.shape_note+' These are map labels, not a survey or a verified zoning width, depth, or setback.';
+    const mapLink=dimensionsLine.querySelector('a');
+    mapLink.href=dimensions.source_url;
+    mapLink.textContent=dimensions.source_name+' ↗';
+  }
   const footprints=report.mapped_building_footprints, footprintLine=$('partialFootprints');
   footprintLine.hidden=!footprints;
   if(footprints){

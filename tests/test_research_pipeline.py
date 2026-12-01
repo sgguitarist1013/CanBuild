@@ -395,3 +395,25 @@ def test_somerville_nr_affordable_overlay_flag_is_distinct_from_no_polygon_hits(
     assert not result["ready"] and "redevelopment" not in result
     raw["affordable_overlay_map_flag"] = "No"
     assert "affordable_overlay_screen" not in public_report(raw)
+
+
+def test_reviewed_assessor_map_labels_require_exact_parcel_address_and_municipality():
+    from research_pipeline import public_report
+
+    raw = {
+        "municipality_match": {"municipality": "Somerville"},
+        "verification": {"parcel": "Somerville municipal parcel GIS; not a legal survey"},
+        "parcel": {"parcel_number": "17-A-6", "assessor_site_address": "9 Gorham Street, Somerville, MA"},
+    }
+    result = public_report(raw)
+    facts = result["assessor_map_dimensions"]
+    assert facts["source_basis"] == "reviewed_assessor_map_labels_not_survey"
+    assert facts["frontage_label_ft"] == 43.5
+    assert facts["side_labels_ft"] == [91.61, 99.0] and facts["map_area_label_sqft"] == 4994
+    assert facts["source_url"].endswith("parcel-tax-map-017.pdf")
+    assert "redevelopment" not in result and not result["ready"]
+    raw["parcel"]["assessor_site_address"] = "19 Gorham Street, Somerville, MA"
+    assert "assessor_map_dimensions" not in public_report(raw)
+    raw["parcel"]["assessor_site_address"] = "9 Gorham Street, Cambridge, MA"
+    raw["municipality_match"]["municipality"] = "Cambridge"
+    assert "assessor_map_dimensions" not in public_report(raw)

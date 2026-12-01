@@ -632,3 +632,22 @@ def test_somerville_assessor_card_separates_structures_from_approved_units(page,
     expect(page.locator("#partialAssessorBuildingTotals")).to_contain_text("3,863 sq ft living area, 6 bedrooms, 4 full and 0 half baths")
     expect(page.locator("#partialAssessorBuildings")).to_contain_text("do not establish approved units")
     expect(page.locator("#results")).to_be_hidden()
+
+
+def test_somerville_frontage_is_a_map_label_not_a_legal_building_envelope(page, app_url):
+    from somerville import assessor_map_dimensions
+
+    dimensions = assessor_map_dimensions("17-A-6", "9 Gorham Street")
+    payload = {"ready": False, "parcel_record": {
+        "match": "verified_address", "assessor_site_address": "9 GORHAM ST", "parcel_number": "17-A-6",
+    }, "assessor_map_dimensions": dimensions}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("9 Gorham Street, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    expect(page.locator("#partialLotDimensions")).to_contain_text("43.5 ft street frontage")
+    expect(page.locator("#partialLotDimensions")).to_contain_text("91.61 and 99 ft")
+    expect(page.locator("#partialLotDimensions")).to_contain_text("not a survey or a verified zoning width")
+    expect(page.get_by_role("link", name="City assessor map 17")).to_have_attribute("href", dimensions["source_url"])
+    expect(page.locator("#results")).to_be_hidden()
