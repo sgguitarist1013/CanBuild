@@ -254,6 +254,8 @@ def public_report(report):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
         municipality = str((report.get("municipality_match") or {}).get("municipality")).strip().upper()
         district = str((result.get("mapped_zoning") or {}).get("district", "")).strip().upper()
+        if municipality == "CAMBRIDGE" and district and zoning.get("map_feed") in {"city_arcgis", "city_socrata"}:
+            result["mapped_zoning"]["map_feed"] = zoning["map_feed"]
         if verified and municipality == "CAMBRIDGE" and district in {"C-1", "RESIDENCE C-1"}:
             # A geometry fallback must not be counted as an independent assessor observation.
             assessor_area = parcel.get("assessor_lot_area_sqft_unrounded") if parcel.get("area_source") in {"MassGIS assessor LOT_SIZE", cambridge_parcels.AREA_SOURCE} else None

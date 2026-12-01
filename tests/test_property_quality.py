@@ -104,12 +104,15 @@ def test_unknown_district_has_no_invented_rules():
 async def test_cambridge_matches_the_whole_parcel():
     parcel = box(0, 0, 100, 100)
     def handler(request):
+        if request.url.host == "services1.arcgis.com":
+            return httpx.Response(503)
         assert 'POLYGON' in request.url.params['$where']
         assert 'POINT' not in request.url.params['$where']
         return httpx.Response(200,json=[{'zone_type':'C-1','the_geom':mapping(lonlat_geometry(parcel,42))}])
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         result = await cambridge_lookup(client,parcel,42)
     assert result['district'] == 'C-1'
+    assert result['map_feed'] == 'city_socrata'
     assert result['current_amendments_verified'] is False
 
 
@@ -399,3 +402,33 @@ def test_mapped_buildings_count_only_complete_gis_footprints_on_parcel():
     assert "dwelling_unit_count" not in result
     assert mapped_building_footprints(rows + [rows[0]], parcel, lat) is None
     assert mapped_building_footprints(rows, parcel, lat, "unavailable") is None
+
+
+@pytest.mark.anyio
+async def test_cambridge_arcgis_clips_actual_polygons_and_does_not_override_ambiguity():
+    from municipal_zoning import cambridge_lookup, to_ground
+
+    parcel = to_ground(box(0, 0, 100, 100), 42)
+    feeds = []
+
+    def feature(code, bounds):
+        return {"attributes": {"ZONE_TYPE": code},
+                "geometry": {"rings": [list(box(*bounds).exterior.coords)]}}
+
+    rows = [feature("C-1", (-10, -10, 110, 110)), feature("C-2", (110, -10, 200, 110))]
+
+    def handler(request):
+        feeds.append(request.url.host)
+        assert request.url.host == "services1.arcgis.com"
+        assert request.url.params["geometryType"] == "esriGeometryEnvelope"
+        assert request.url.params["returnGeometry"] == "true"
+        assert "maxAllowableOffset" not in request.url.params
+        return httpx.Response(200, json={"spatialReference": {"wkid": 102100, "latestWkid": 3857},
+                                        "features": rows})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await cambridge_lookup(client, parcel, 42)
+        assert result["district"] == "C-1" and result["map_feed"] == "city_arcgis"
+        rows[:] = [feature("C-1", (0, 0, 51, 100)), feature("C-2", (51, 0, 100, 100))]
+        assert await cambridge_lookup(client, parcel, 42) is None
+    assert feeds == ["services1.arcgis.com", "services1.arcgis.com"]

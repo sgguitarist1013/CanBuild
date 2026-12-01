@@ -16,6 +16,8 @@ from shapely.geometry import Polygon, shape
 from shapely.ops import transform, unary_union
 from shapely.strtree import STRtree
 
+CAMBRIDGE_ZONING_ARCGIS = "https://services1.arcgis.com/WnzC35krSYGuYov4/arcgis/rest/services/Zoning_Districts/FeatureServer/0/query"
+CAMBRIDGE_ZONING_SOCRATA = "https://data.cambridgema.gov/resource/yc3q-q3hf.json"
 CHICOPEE = "https://hostingdata3.tighebond.com/arcgis/rest/services/ChicopeeMA/ChicopeeDynamic/MapServer"
 BOSTON = "https://gis.boston.gov/arcgis/rest/services/Basemaps/basemap_IPS/MapServer"
 SOMERVILLE = "https://cos-geoportal.somervillema.gov/server/rest/services/enCodePlus"
@@ -297,17 +299,71 @@ def lonlat_geometry(parcel, latitude):
     return transform(lambda x, y: (math.degrees(x / scale / radius), math.degrees(2 * math.atan(math.exp(y / scale / radius)) - math.pi / 2)), parcel)
 
 
+async def cambridge_arcgis_rows(client, parcel, latitude):
+    # Query a small envelope (bounded URL) but use the complete, unsimplified
+    # returned geometry to determine the district across the exact selected lot.
+    scale = 3.280839895 * math.cos(math.radians(latitude))
+    envelope = ",".join(f"{position / scale:.3f}" for position in parcel.buffer(1).bounds)
+    async with client.stream("GET", CAMBRIDGE_ZONING_ARCGIS, params={
+        "f": "json", "where": "1=1", "geometry": envelope,
+        "geometryType": "esriGeometryEnvelope", "inSR": 3857, "outSR": 3857,
+        "spatialRel": "esriSpatialRelIntersects", "outFields": "ZONE_TYPE",
+        "returnGeometry": "true", "resultRecordCount": 60,
+    }, timeout=httpx.Timeout(8, connect=4)) as response:
+        response.raise_for_status()
+        payload = bytearray()
+        async for block in response.aiter_bytes():
+            if len(payload) + len(block) > 2_000_000:
+                raise ValueError("Cambridge zoning exceeds bounded geometry response")
+            payload.extend(block)
+    data = await asyncio.to_thread(json.loads, payload)
+    if not isinstance(data, dict) or data.get("error") or data.get("exceededTransferLimit"):
+        raise ValueError("Cambridge zoning ArcGIS response unavailable")
+    rows = data.get("features")
+    if not isinstance(rows, list) or len(rows) >= 60:
+        raise ValueError("Cambridge zoning ArcGIS response incomplete")
+    sr = data.get("spatialReference") or {}
+    if rows and (sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100, 102113}
+                 or any(not isinstance(row.get("attributes", {}).get("ZONE_TYPE"), str)
+                        or not row["attributes"]["ZONE_TYPE"].strip()
+                        or not (row.get("geometry") or {}).get("rings") for row in rows)):
+        raise ValueError("Cambridge zoning ArcGIS geometry or district is missing")
+    return rows
+
+
+def cambridge_arcgis_match(rows, parcel, latitude):
+    matches = overlap_features(rows, parcel, latitude, local_rings_only=True)
+    clipped = [(attrs, geometry.intersection(parcel), area) for attrs, geometry, area in matches]
+    return cambridge_zoning_result(district_match(clipped, "ZONE_TYPE", parcel.area), "city_arcgis")
+
+
 async def cambridge_lookup(client, parcel, latitude):
-    if parcel is None:
+    if parcel is None or not parcel.is_valid or parcel.area <= 0:
         return None
+    try:
+        rows = await cambridge_arcgis_rows(client, parcel, latitude)
+        return await asyncio.to_thread(cambridge_arcgis_match, rows, parcel, latitude)
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError, GEOSException):
+        # Only switch sources on a transport/format/geometry failure. A valid
+        # ambiguous or split-lot result is not a reason to try for a single label.
+        pass
     wkt = lonlat_geometry(parcel, latitude).wkt
-    response = await client.get("https://data.cambridgema.gov/resource/yc3q-q3hf.json", params={
-        "$where": f"intersects(the_geom, '{wkt}')", "$select": "zone_type,pud_type,the_geom", "$limit": 100}, timeout=httpx.Timeout(18, connect=4))
+    response = await client.get(CAMBRIDGE_ZONING_SOCRATA, params={
+        "$where": f"intersects(the_geom, '{wkt}')", "$select": "zone_type,pud_type,the_geom", "$limit": 100},
+        timeout=httpx.Timeout(11, connect=4))
     response.raise_for_status()
     rows = await asyncio.to_thread(response.json)
     if not isinstance(rows, list) or len(rows) >= 100:
         raise ValueError("Incomplete Cambridge zoning response")
     return await asyncio.to_thread(cambridge_match, rows, parcel, latitude)
+
+
+def cambridge_zoning_result(district, feed):
+    if not district:
+        return None
+    return {"district": district, "source_url": REGISTRY['CAMBRIDGE']['map_url'], "map_feed": feed,
+        "source_checked_at": datetime.now(timezone.utc).isoformat(), "match_method": "At least 98% selected-parcel polygon coverage",
+        "current_amendments_verified": False, "snapshot_note": "Municipal zoning GIS; overlays and amendments require separate review."}
 
 
 def cambridge_match(rows, parcel, latitude):
@@ -321,12 +377,7 @@ def cambridge_match(rows, parcel, latitude):
         clipped = projected.intersection(parcel)
         if clipped.area > max(1, parcel.area * .001):
             matches.append((row, clipped, clipped.area))
-    district = district_match(matches, 'zone_type', parcel.area)
-    if not district:
-        return None
-    return {"district": district, "source_url": REGISTRY['CAMBRIDGE']['map_url'],
-        "source_checked_at": datetime.now(timezone.utc).isoformat(), "match_method": "At least 98% selected-parcel polygon coverage",
-        "current_amendments_verified": False, "snapshot_note": "Municipal zoning GIS; overlays and amendments require separate review."}
+    return cambridge_zoning_result(district_match(matches, 'zone_type', parcel.area), "city_socrata")
 
 
 def overlap_features(features, parcel, latitude, *, repair_ring=False, local_rings_only=False):
