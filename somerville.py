@@ -17,6 +17,9 @@ DEMOLITION = "https://www.somervillema.gov/citizenserve"
 DEMO_RULE = "https://online.encodeplus.com/regs/somerville-ma-coo/doc-viewer.aspx?tocid=001.004.007"
 DEMO_MAP = "https://www.somervillema.gov/content/demolition-review-ordinance-exempt-areas-map"
 CONDO_PROCESS = "https://www.somervillema.gov/condo-conversion-process"
+AFFORDABLE_OVERLAY_ORDINANCE = "https://mcclibraryfunctions.azurewebsites.us/api/ordinanceDownload/14682/1059787/pdf"
+AFFORDABLE_OVERLAY_ACTION = ("https://somervillema.legistar.com/LegislationDetail.aspx"
+                             "?GUID=A062D641-4702-434B-9AFC-B00169E9E478&ID=7927982")
 ADU_FAQ = "https://www.mass.gov/info-details/accessory-dwelling-unit-adu-faqs"
 CLASSES = {"1010": "Single-family", "1040": "Two-family", "1050": "Three-family",
            "1090": "Multiple houses on one parcel"}
@@ -90,7 +93,7 @@ async def query(client, params):
 async def subject_building(client, parcel_number):
     code = str(parcel_number).replace("'", "''")
     data = await query(client, {"where": f"MBL = '{code}' AND PolyType = 'PARCEL'",
-        "outFields": "MBL,TaxParMBL,PCC,LIVING_AREA,GROSS_AREA,YEAR,STORIES,BEDROOM,BATH,DEMOREVEXMPT,AV_PID,BOOK_PAGE,SALE_DATE,SALE_PRICE",
+        "outFields": "MBL,TaxParMBL,PCC,LIVING_AREA,GROSS_AREA,YEAR,STORIES,BEDROOM,BATH,DEMOREVEXMPT,AV_PID,BOOK_PAGE,SALE_DATE,SALE_PRICE,AHOVERLAY",
         "returnGeometry": "false", "resultRecordCount": 2})
     rows = [row["attributes"] for row in data["features"] if row.get("attributes", {}).get("MBL") == parcel_number]
     if len(rows) != 1 or rows[0].get("TaxParMBL") != parcel_number or data.get("exceededTransferLimit"):
@@ -100,6 +103,7 @@ async def subject_building(client, parcel_number):
             "use_description": CLASSES.get(row.get("PCC")), "year_built": row.get("YEAR"), "stories": row.get("STORIES"),
             "bedrooms_reported": row.get("BEDROOM"), "bathrooms_reported": row.get("BATH"),
             "demolition_map_flag": row.get("DEMOREVEXMPT"), "card_pid": row.get("AV_PID"),
+            "affordable_overlay_map_flag": row.get("AHOVERLAY"),
             "municipal_transfer": municipal_transfer(row)}
 
 

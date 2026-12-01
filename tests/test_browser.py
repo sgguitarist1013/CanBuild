@@ -560,12 +560,15 @@ def test_somerville_amendments_disclose_council_status_without_granting_rights(p
 
 
 def test_somerville_paths_show_specific_checkpoints_but_do_not_claim_feasibility(page, app_url):
-    from somerville import ADU_FAQ, CONDO_PROCESS, demolition_screen
+    from somerville import ADU_FAQ, AFFORDABLE_OVERLAY_ACTION, AFFORDABLE_OVERLAY_ORDINANCE, CONDO_PROCESS, GIS, demolition_screen
 
     payload = {"ready": False, "parcel_record": {
         "match": "verified_address", "assessor_site_address": "9 GORHAM ST", "parcel_number": "17-A-6",
     }, "demolition_review_screen": demolition_screen({"year_built": 1910, "demolition_map_flag": "No"}),
-        "protected_adu_rules_url": ADU_FAQ, "condo_conversion_rules_url": CONDO_PROCESS}
+        "protected_adu_rules_url": ADU_FAQ, "condo_conversion_rules_url": CONDO_PROCESS,
+        "affordable_overlay_screen": {"status": "parcel_layer_flag", "map_url": GIS,
+                                      "ordinance_url": AFFORDABLE_OVERLAY_ORDINANCE,
+                                      "amendment_url": AFFORDABLE_OVERLAY_ACTION}}
     page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
     page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
     page.goto(app_url)
@@ -577,6 +580,8 @@ def test_somerville_paths_show_specific_checkpoints_but_do_not_claim_feasibility
     expect(page.locator("#partialDevelopmentList")).to_contain_text("does not flag a demolition-review exemption")
     expect(page.locator("#partialDevelopmentList")).to_contain_text("tenant history")
     expect(page.locator("#partialDevelopmentList")).to_contain_text("No additional unit is confirmed here")
+    expect(page.locator("#partialDevelopmentList")).to_contain_text("does not add units or height to a market-rate proposal")
+    expect(page.get_by_role("link", name="Overlay ordinance")).to_have_attribute("href", AFFORDABLE_OVERLAY_ORDINANCE)
     expect(page.locator("#results")).to_be_hidden()
 
 

@@ -61,3 +61,12 @@ def test_only_verified_mapped_somerville_nr_offers_amendment_check():
     assert not public_report(report)["ready"]
     report["zoning"]["district"] = "UR"
     assert "municipal_amendments_available" not in public_report(report)
+
+
+def test_generic_approved_requires_both_ordered_actions():
+    rows = [("05/14/2026", "City Council", "Ordinance ordained")]
+    assert parse_status(ledger("Approved", rows, "26-0204"), "26-0204")["status"] == "Procedural status requires review"
+    premature = rows + [("05/13/2026", "City Council", "Mayoral Approval")]
+    assert parse_status(ledger("Approved", premature, "26-0204"), "26-0204")["status"] == "Procedural status requires review"
+    approved = rows + [("05/20/2026", "City Council", "Mayoral Approval")]
+    assert parse_status(ledger("Approved", approved, "26-0204"), "26-0204")["status"] == "Council and mayoral approval recorded"

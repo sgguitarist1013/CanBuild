@@ -21,7 +21,7 @@ BOSTON = "https://gis.boston.gov/arcgis/rest/services/Basemaps/basemap_IPS/MapSe
 SOMERVILLE = "https://cos-geoportal.somervillema.gov/server/rest/services/enCodePlus"
 SOMERVILLE_BUILDINGS = SOMERVILLE + "/Buildings/MapServer/0"
 SOMERVILLE_PARCEL_SCREENS = (
-    ("Zoning overlays", SOMERVILLE + "/OverlayDistricts/MapServer/0", "District"),
+    ("Zoning overlay polygon layer", SOMERVILLE + "/OverlayDistricts/MapServer/0", "District"),
     ("Local historic districts", SOMERVILLE + "/LocalHistoricDistricts/MapServer/0", "LHD"),
     ("National Register properties", SOMERVILLE + "/NationalRegisterProperties/MapServer/0", None),
     ("Mapped wetlands", SOMERVILLE + "/DEPWetlands/MapServer/0", None),

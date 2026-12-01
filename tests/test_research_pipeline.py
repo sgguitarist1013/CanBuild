@@ -372,3 +372,26 @@ def test_somerville_multi_building_card_does_not_confirm_use_or_release_old_esti
     assert "Verify existing buildings and lawful dwelling units" in public["remaining_checks"]
     raw["assessor_building_card"]["parcel_number"] = "17-A-60"
     assert "assessor_building_card" not in public_report(raw)
+
+
+def test_somerville_nr_affordable_overlay_flag_is_distinct_from_no_polygon_hits():
+    from research_pipeline import public_report
+    from municipal_zoning import SOMERVILLE_PARCEL_SCREENS
+
+    raw = {
+        "municipality_match": {"municipality": "Somerville"},
+        "verification": {"parcel": "Somerville municipal parcel GIS; not a legal survey"},
+        "parcel": {"parcel_number": "17-A-6", "assessor_site_address": "9 GORHAM ST"},
+        "zoning": {"district": "NR", "source_url": "https://example.test/",
+                   "match_method": "At least 98% selected-parcel polygon coverage"},
+        "affordable_overlay_map_flag": "Yes",
+        "constraints": [{"source_url": SOMERVILLE_PARCEL_SCREENS[0][1],
+                         "status": "no mapped intersection"}],
+    }
+    result = public_report(raw)
+    assert result["mapped_site_checks"][0]["name"] == "Zoning overlay polygon layer"
+    assert result["affordable_overlay_screen"]["status"] == "parcel_layer_flag"
+    assert "ID=7927982" in result["affordable_overlay_screen"]["amendment_url"]
+    assert not result["ready"] and "redevelopment" not in result
+    raw["affordable_overlay_map_flag"] = "No"
+    assert "affordable_overlay_screen" not in public_report(raw)

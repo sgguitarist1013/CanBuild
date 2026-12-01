@@ -890,6 +890,10 @@ function renderPartial(report) {
   if(report.protected_adu_rules_url)pathCheck(
     'Accessory dwelling: a duplex or triple-decker is not automatically disqualified under state rules. Verify the qualifying principal dwelling, its gross floor area, any existing accessory unit and the proposed work. No additional unit is confirmed here.',
     [['State accessory dwelling rules ↗',report.protected_adu_rules_url]]);
+  const affordable=report.affordable_overlay_screen;
+  if(affordable?.status==='parcel_layer_flag')pathCheck(
+    'Affordable housing: the city parcel layer flags the overlay separately from its overlay polygon layer. Section 8.1 is for projects with all dwelling units affordable; it does not add units or height to a market-rate proposal. Check the applicable text and project eligibility separately from ordinary inclusionary requirements.',
+    [['City parcel layer ↗',affordable.map_url],['Overlay ordinance ↗',affordable.ordinance_url],['2026 amendment ↗',affordable.amendment_url]]);
   development.hidden=!developmentList.childElementCount;
   const footprints=report.mapped_building_footprints, footprintLine=$('partialFootprints');
   footprintLine.hidden=!footprints;

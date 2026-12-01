@@ -14,7 +14,10 @@ from construction_references import (
 )
 from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
 from somerville_assessor import CARD
-from somerville import ADU_FAQ, CONDO_PROCESS, DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS
+from somerville import (
+    ADU_FAQ, AFFORDABLE_OVERLAY_ACTION, AFFORDABLE_OVERLAY_ORDINANCE, CONDO_PROCESS,
+    DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS,
+)
 
 
 def _check(key, state, message):
@@ -253,6 +256,13 @@ def public_report(report):
             if (result.get("mapped_zoning") or {}).get("district", "").strip().upper() in {"NR", "NEIGHBORHOOD RESIDENCE"}:
                 result["municipal_amendments_available"] = True
                 result["protected_adu_rules_url"] = ADU_FAQ
+                if report.get("affordable_overlay_map_flag") == "Yes":
+                    result["affordable_overlay_screen"] = {
+                        "status": "parcel_layer_flag",
+                        "map_url": SOMERVILLE_GIS,
+                        "ordinance_url": AFFORDABLE_OVERLAY_ORDINANCE,
+                        "amendment_url": AFFORDABLE_OVERLAY_ACTION,
+                    }
             result["condo_conversion_rules_url"] = CONDO_PROCESS
             demolition = report.get("demolition_review_screen") or {}
             if demolition.get("source_url") == SOMERVILLE_GIS:

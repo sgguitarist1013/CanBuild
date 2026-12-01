@@ -8,6 +8,7 @@ import httpx
 BASE = "https://somervillema.legistar.com/LegislationDetail.aspx"
 STATE_ADU = "https://www.mass.gov/regulations/760-CMR-7100-protected-use-accessory-dwelling-units"
 CASES = (
+    ("26-0204", "Affordable Housing Overlay amendment (mid-rise standards)", "A062D641-4702-434B-9AFC-B00169E9E478", 7927982),
     ("26-0287", "Dormers and building components", "E3F222E6-F150-46A6-891A-4A037E048555", 7928004),
     ("26-1336", "Local protected accessory dwelling unit amendment", "BDA4EB37-6E30-4D74-8E67-D22F87187690", 8203334),
     ("26-1337", "Principal entrance standards", "83ECCEC9-20F6-4498-A7A4-1ED17C1D085D", 8203335),
@@ -41,15 +42,16 @@ def parse_status(content, file_number):
     if not actions:
         raise ValueError("No validated legislative history")
     latest_day, body, action, result = max(actions, key=lambda row: row[0])
-    approval = any(a == "Ordinance ordained" and b == "City Council" and r == "Pass"
-                   for _, b, a, r in actions)
-    mayor = any(a == "Mayoral Approval" for _, _, a, _ in actions)
-    if header == "Ordained" and approval and mayor:
+    council_dates = [d for d, b, a, r in actions
+                     if a == "Ordinance ordained" and b == "City Council" and r == "Pass"]
+    mayor_dates = [d for d, b, a, _ in actions if a == "Mayoral Approval" and b == "City Council"]
+    mayor = bool(mayor_dates)
+    if header in {"Ordained", "Approved"} and council_dates and mayor_dates and max(mayor_dates) >= max(council_dates):
         state = "Council and mayoral approval recorded"
     elif header == "Tabled" and any(a == "Laid on the table" and b == "City Council"
                                     for _, b, a, _ in actions):
         state = "Tabled by City Council"
-    elif header == "Approved, Awaiting Mayoral Review" and approval and not mayor:
+    elif header == "Approved, Awaiting Mayoral Review" and council_dates and not mayor:
         state = "Council approved; mayoral review not confirmed"
     elif header == "Referred for Recommendation" and action == "Referred for recommendation":
         state = "Referred; no adoption verified"

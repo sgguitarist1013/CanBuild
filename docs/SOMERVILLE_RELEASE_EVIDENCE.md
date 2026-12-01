@@ -125,3 +125,17 @@ The same city's card and joined tax map both identify the subject's prior sale a
 $1.65M with July 29, 2022 assessor sale date and Book 80505, Page 62. This is an
 exact record locator, not a deed read or title opinion. The separate listing
 closing date is not interchangeable with an assessor or Registry date.
+
+### Affordable Housing Overlay is separate from the overlay polygon search
+
+9 Gorham's exact parcel row has `AHOVERLAY=Yes`. The separate overlay polygon
+layer returned no polygon intersections; that does not negate the parcel field
+or the scope established by §8.1. [Ordinance 2020-27](https://mcclibraryfunctions.azurewebsites.us/api/ordinanceDownload/14682/1059787/pdf)
+establishes a path for entirely affordable development in specified districts,
+with its own Neighborhood Residence and transit-area provisions. This is not a
+market-rate entitlement, a finding of project eligibility, or a reason to
+apply mid-rise standards to NR. Keep §12.1 inclusionary requirements separate.
+[City file 26-0204](https://somervillema.legistar.com/LegislationDetail.aspx?GUID=A062D641-4702-434B-9AFC-B00169E9E478&ID=7927982)
+records the May 14, 2026 Council ordinance vote and May 20 mayoral approval.
+Its ordinance attachment changes §8.1.6 mid-rise standards and does not replace
+the NR-specific §8.1.4. Recheck the current operative text before any scenario.

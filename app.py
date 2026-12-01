@@ -331,6 +331,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 municipal_building = None
             if municipal_building:
                 result["demolition_review_screen"] = somerville.demolition_screen(municipal_building)
+                result["affordable_overlay_map_flag"] = municipal_building.get("affordable_overlay_map_flag")
                 somerville_multi_house = somerville.assessor_class(municipal_building) == "1090"
                 if somerville_multi_house:
                     p = result["parcel"]
