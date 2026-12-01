@@ -327,6 +327,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             except (httpx.HTTPError, ValueError, TypeError):
                 municipal_building = None
             if municipal_building:
+                result["demolition_review_screen"] = somerville.demolition_screen(municipal_building)
                 existing = result.get("existing_building")
                 if existing:
                     existing.update({key: municipal_building[key] for key in ("bedrooms_reported", "bathrooms_reported")})

@@ -66,3 +66,17 @@ async def test_sales_expand_only_until_three_deed_verified_matches(verified_clos
     assert len(result["candidates"]) >= 4  # Verified rows plus leads for follow-up.
     assert result["expanded"] == (expected_queries > 1)
     assert (result["radius_miles"] > .25) == (expected_queries > 1)
+
+
+def test_demolition_screen_keeps_age_and_map_flag_separate_from_clearance():
+    from datetime import date
+    from somerville import demolition_screen
+
+    now = date(2026, 12, 1)
+    older = demolition_screen({"year_built": 1910, "demolition_map_flag": "No"}, now)
+    assert older["reported_build_year"] == 1910
+    assert older["age_screen"] == "check" and older["mapped_exemption"] == "not_mapped_exempt"
+    assert "clearance" not in older
+    assert demolition_screen({"year_built": 1910, "demolition_map_flag": "Yes"}, now)["age_screen"] == "check"
+    assert demolition_screen({"year_built": 1990}, now)["mapped_exemption"] == "unresolved"
+    assert demolition_screen({"year_built": "1910", "demolition_map_flag": None}, now) is None

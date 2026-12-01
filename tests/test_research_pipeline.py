@@ -297,3 +297,27 @@ def test_somerville_cost_reference_is_context_not_parcel_economics():
     report["verification"] = {"parcel": "MassGIS address-verified parcel record; not a legal survey"}
     report["municipality_match"] = {"municipality": "Cambridge"}
     assert "market_cost_reference" not in public_report(report)
+
+
+def test_somerville_development_checkpoints_cannot_release_an_option():
+    from research_pipeline import public_report
+    from somerville import demolition_screen
+
+    raw = {
+        "municipality_match": {"municipality": "Somerville"},
+        "verification": {"parcel": "Somerville municipal parcel GIS; not a legal survey"},
+        "parcel": {"parcel_number": "17-A-6", "assessor_site_address": "9 GORHAM ST"},
+        "zoning": {"district": "NR", "source_url": "https://example.gov",
+                   "match_method": "At least 98% selected-parcel polygon coverage"},
+        "demolition_review_screen": demolition_screen({"year_built": 1910, "demolition_map_flag": "No"}),
+    }
+    result = public_report(raw)
+    assert result["demolition_review_screen"]["mapped_exemption"] == "not_mapped_exempt"
+    assert result["protected_adu_rules_url"].startswith("https://www.mass.gov/")
+    assert "condo_conversion_rules_url" in result
+    assert not result["ready"] and "redevelopment" not in result
+    raw["verification"] = {}
+    assert "demolition_review_screen" not in public_report(raw)
+    raw["verification"] = {"parcel": "Exact Boston municipal street and house-number match"}
+    raw["municipality_match"] = {"municipality": "Boston"}
+    assert "protected_adu_rules_url" not in public_report(raw)

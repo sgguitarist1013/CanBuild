@@ -544,3 +544,24 @@ def test_somerville_amendments_disclose_council_status_without_granting_rights(p
     expect(page.locator("#partialAmendmentList")).to_contain_text("Tabled by City Council")
     expect(page.locator("#partialAmendmentStatus")).to_contain_text("do not establish")
     expect(page.locator("#results")).to_be_hidden()
+
+
+def test_somerville_paths_show_specific_checkpoints_but_do_not_claim_feasibility(page, app_url):
+    from somerville import ADU_FAQ, CONDO_PROCESS, demolition_screen
+
+    payload = {"ready": False, "parcel_record": {
+        "match": "verified_address", "assessor_site_address": "9 GORHAM ST", "parcel_number": "17-A-6",
+    }, "demolition_review_screen": demolition_screen({"year_built": 1910, "demolition_map_flag": "No"}),
+        "protected_adu_rules_url": ADU_FAQ, "condo_conversion_rules_url": CONDO_PROCESS}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("9 Gorham Street, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    expect(page.locator("#partialDevelopmentList")).to_be_hidden()
+    page.get_by_text("Checks before converting or rebuilding").click()
+    expect(page.locator("#partialDevelopmentList")).to_contain_text("1910")
+    expect(page.locator("#partialDevelopmentList")).to_contain_text("does not flag a demolition-review exemption")
+    expect(page.locator("#partialDevelopmentList")).to_contain_text("tenant history")
+    expect(page.locator("#partialDevelopmentList")).to_contain_text("No additional unit is confirmed here")
+    expect(page.locator("#results")).to_be_hidden()

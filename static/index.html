@@ -54,6 +54,8 @@
 <details id="partialAmendments" class="small" hidden><summary>Recent zoning actions to verify</summary>
 <p id="partialAmendmentStatus" role="status"></p><ul id="partialAmendmentList"></ul><p id="partialAmendmentState"></p>
 </details>
+<details id="partialDevelopmentChecks" class="small" hidden><summary>Checks before converting or rebuilding</summary>
+<ul id="partialDevelopmentList"></ul></details>
 <p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
 <p id="partialValue" hidden></p>
 <details id="partialCostReference" class="small" hidden><summary>Local construction cost reference</summary>
@@ -795,6 +797,33 @@ function renderPartial(report) {
     permitLink(item,'City map layer ↗',check.source_url);
     mapList.append(item);
   }
+  const development=$('partialDevelopmentChecks'), developmentList=$('partialDevelopmentList');
+  const demolition=report.demolition_review_screen;
+  developmentList.replaceChildren();
+  development.open=false;
+  function pathCheck(note, links){
+    const li=document.createElement('li');
+    li.textContent=note+' ';
+    for(const [label,url] of links)permitLink(li,label,url);
+    developmentList.append(li);
+  }
+  if(demolition){
+    const year=demolition.reported_build_year;
+    const mapped=demolition.mapped_exemption;
+    pathCheck('Rebuild: '+(year?'the city reports a '+year+' construction year. ':'Confirm the building age. ')+
+      (mapped==='not_mapped_exempt'?'The city parcel map does not flag a demolition-review exemption. ':
+      mapped==='mapped_exempt'?'The city parcel map flags an exemption. ':'The city map exemption status is unresolved. ')+
+      (demolition.age_screen==='check'?'Check the city’s 75-year review rule against the actual work. ':'')+
+      'This is not permission to demolish, and the reported age may not apply to every structure.',
+      [['City parcel layer ↗',demolition.source_url],['Exemption map ↗',demolition.map_url],['Demolition ordinance ↗',demolition.rule_url]]);
+  }
+  if(report.condo_conversion_rules_url)pathCheck(
+    'Condo conversion: check each unit’s lawful use and tenant history before counting on a sale date. City requirements differ for prior rentals, non-rentals and entirely new units.',
+    [['City conversion process ↗',report.condo_conversion_rules_url]]);
+  if(report.protected_adu_rules_url)pathCheck(
+    'Accessory dwelling: a duplex or triple-decker is not automatically disqualified under state rules. Verify the qualifying principal dwelling, its gross floor area, any existing accessory unit and the proposed work. No additional unit is confirmed here.',
+    [['State accessory dwelling rules ↗',report.protected_adu_rules_url]]);
+  development.hidden=!developmentList.childElementCount;
   const footprints=report.mapped_building_footprints, footprintLine=$('partialFootprints');
   footprintLine.hidden=!footprints;
   if(footprints){

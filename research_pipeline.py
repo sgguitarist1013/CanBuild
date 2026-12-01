@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from developer_comparison import compare_uses
 from construction_references import somerville_new_construction_reference
 from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
+from somerville import ADU_FAQ, CONDO_PROCESS, DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS
 
 
 def _check(key, state, message):
@@ -250,6 +251,17 @@ def public_report(report):
             result["market_cost_reference"] = somerville_new_construction_reference()
             if (result.get("mapped_zoning") or {}).get("district", "").strip().upper() in {"NR", "NEIGHBORHOOD RESIDENCE"}:
                 result["municipal_amendments_available"] = True
+                result["protected_adu_rules_url"] = ADU_FAQ
+            result["condo_conversion_rules_url"] = CONDO_PROCESS
+            demolition = report.get("demolition_review_screen") or {}
+            if demolition.get("source_url") == SOMERVILLE_GIS:
+                flag = demolition.get("mapped_exemption")
+                result["demolition_review_screen"] = {
+                    "reported_build_year": demolition.get("reported_build_year"),
+                    "age_screen": "check" if demolition.get("age_screen") == "check" else "unresolved",
+                    "mapped_exemption": flag if flag in {"mapped_exempt", "not_mapped_exempt"} else "unresolved",
+                    "source_url": SOMERVILLE_GIS, "map_url": DEMO_MAP, "rule_url": DEMO_RULE,
+                }
             allowed = {source: name for name, source, _ in SOMERVILLE_PARCEL_SCREENS}
             mapped = []
             seen = set()
