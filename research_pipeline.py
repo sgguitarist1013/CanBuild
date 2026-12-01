@@ -8,6 +8,7 @@ from math import isfinite
 from urllib.parse import urlparse
 
 from developer_comparison import compare_uses
+from construction_references import somerville_new_construction_reference
 from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
 
 
@@ -246,6 +247,7 @@ def public_report(report):
                 and url.scheme == "https" and url.hostname and not url.username):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
         if verified and str((report.get("municipality_match") or {}).get("municipality")).upper() == "SOMERVILLE":
+            result["market_cost_reference"] = somerville_new_construction_reference()
             allowed = {source: name for name, source, _ in SOMERVILLE_PARCEL_SCREENS}
             mapped = []
             seen = set()

@@ -500,3 +500,22 @@ def test_partial_somerville_permit_indexes_load_only_when_opened(page, app_url):
     expect(page.locator("#permitSources")).to_contain_text("Current application index: no matches")
     assert len(seen) == 1 and "parcel=17-A-6" in seen[0]
     expect(page.locator("#partialChecks")).to_contain_text("Verify existing buildings and lawful dwelling units")
+
+
+def test_somerville_cost_reference_is_collapsed_and_distinct_from_a_budget(page, app_url):
+    from construction_references import somerville_new_construction_reference
+
+    payload = {"ready": False, "parcel_record": {
+        "match": "verified_address", "assessor_site_address": "9 GORHAM ST", "parcel_number": "17-A-6",
+    }, "market_cost_reference": somerville_new_construction_reference()}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("9 Gorham Street, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    expect(page.locator("#partialCostRates")).to_be_hidden()
+    page.get_by_text("Local construction cost reference").click()
+    expect(page.locator("#partialCostRates")).to_contain_text("Wood frame (ownership prototype): $250")
+    expect(page.locator("#partialCostContext")).to_contain_text("not a range, a current bid, or a budget")
+    expect(page.locator("#partialCostSource a")).to_have_attribute("href", payload["market_cost_reference"]["source_url"])
+    expect(page.locator("#results")).to_be_hidden()

@@ -274,3 +274,26 @@ def test_partial_map_checks_only_publish_allowlisted_successful_somerville_queri
     assert out["ready"] is False
     report["verification"]["parcel"] = "unverified"
     assert "mapped_site_checks" not in public_report(report)
+
+
+def test_somerville_cost_reference_is_context_not_parcel_economics():
+    from research_pipeline import public_report
+
+    report = {
+        "municipality_match": {"municipality": "Somerville"},
+        "verification": {"parcel": "Somerville municipal parcel GIS; not a legal survey"},
+        "parcel": {"parcel_number": "17-A-6", "assessor_site_address": "9 GORHAM ST"},
+        "market_cost_reference": {"hard_cost_per_sqft": [{"usd": 1}]},
+    }
+    result = public_report(report)
+    reference = result["market_cost_reference"]
+    assert reference["published"] == "June 2025"
+    assert reference["applies_to"] == "new construction prototypes only"
+    assert [row["usd"] for row in reference["hard_cost_per_sqft"]] == [250, 293, 411, 558]
+    assert reference["soft_cost_pct_of_hard"] == 20
+    assert not result["ready"] and "redevelopment" not in result
+    report["verification"] = {}
+    assert "market_cost_reference" not in public_report(report)
+    report["verification"] = {"parcel": "MassGIS address-verified parcel record; not a legal survey"}
+    report["municipality_match"] = {"municipality": "Cambridge"}
+    assert "market_cost_reference" not in public_report(report)

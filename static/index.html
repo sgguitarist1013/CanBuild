@@ -53,6 +53,9 @@
 <details id="partialMappedChecks" class="small" hidden><summary>Municipal map checks</summary><p>These are mapped intersections, not legal clearance. Maps can omit later changes and site-specific restrictions.</p><ul id="partialMappedList"></ul></details>
 <p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
 <p id="partialValue" hidden></p>
+<details id="partialCostReference" class="small" hidden><summary>Local construction cost reference</summary>
+<p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostSource"></p>
+</details>
 <details id="partialSales" class="small" hidden><summary>Deed-verified comparable sales</summary><ul id="partialSaleList"></ul>
 <a href="https://www.masslandrecords.com/" target="_blank" rel="noopener noreferrer">Massachusetts Registry of Deeds ↗</a></details>
 <div id="partialCandidates"></div><div id="partialPermitSlot"></div>
@@ -759,6 +762,22 @@ function renderPartial(report) {
     footprintLine.querySelector('span').textContent=(count?'City map: '+count+' building footprint(s) mostly within the parcel, approx. '+fmt(footprints.approximate_footprint_sqft)+' sq ft total. ':'')+
       (footprints.crossing_footprints?'The map also shows outlines crossing the parcel boundary. ':'')+'This does not verify lawful buildings, dwelling units, or floor area.';
     footprintLine.querySelector('a').href=footprints.source_url;
+  }
+  const cost=report.market_cost_reference, costCard=$('partialCostReference'), costRates=$('partialCostRates');
+  costCard.hidden=!cost;
+  costCard.open=false;
+  costRates.replaceChildren();
+  $('partialCostSource').replaceChildren();
+  if(cost){
+    $('partialCostContext').textContent='Citywide new-construction study published '+cost.published+
+      ' (developer interviews '+cost.interview_period+'). These are separate prototypes, not a range, a current bid, or a budget for this property. Do not use them for a gut renovation.';
+    for(const rate of cost.hard_cost_per_sqft){
+      const li=document.createElement('li');
+      li.textContent=rate.type+': '+money(rate.usd)+' per sq ft in hard costs.';
+      costRates.append(li);
+    }
+    $('partialCostSoft').textContent='Study assumption for soft costs: '+cost.soft_cost_pct_of_hard+'% of hard costs.';
+    permitLink($('partialCostSource'),cost.source_name,cost.source_url);
   }
   const market=report.as_is_market_range, value=$('partialValue');
   value.hidden=!market;
