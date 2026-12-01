@@ -59,7 +59,10 @@
 <p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
 <p id="partialValue" hidden></p>
 <details id="partialCostReference" class="small" hidden><summary>Local construction cost reference</summary>
-<p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostSource"></p>
+<div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostSource"></p></div>
+<div id="partialRenovationReference" hidden><h3>Historical renovation permit examples</h3>
+<p>These are approximate values from selected city permit records, not final costs, a current bid, or a budget for this property. Each covers a different scope; the permitted work area and all-in costs are not shown here.</p>
+<ul id="partialRenovationList"></ul><p id="partialRenovationSource"></p></div>
 </details>
 <details id="partialSales" class="small" hidden><summary>Deed-verified comparable sales</summary><ul id="partialSaleList"></ul>
 <a href="https://www.masslandrecords.com/" target="_blank" rel="noopener noreferrer">Massachusetts Registry of Deeds ↗</a></details>
@@ -894,10 +897,12 @@ function renderPartial(report) {
     footprintLine.querySelector('a').href=footprints.source_url;
   }
   const cost=report.market_cost_reference, costCard=$('partialCostReference'), costRates=$('partialCostRates');
-  costCard.hidden=!cost;
+  const renovation=report.renovation_permit_reference;
+  costCard.hidden=!cost&&!renovation;
   costCard.open=false;
   costRates.replaceChildren();
   $('partialCostSource').replaceChildren();
+  $('partialNewConstruction').hidden=!cost;
   if(cost){
     $('partialCostContext').textContent='Citywide new-construction study published '+cost.published+
       ' (developer interviews '+cost.interview_period+'). These are separate prototypes, not a range, a current bid, or a budget for this property. Do not use them for a gut renovation.';
@@ -908,6 +913,18 @@ function renderPartial(report) {
     }
     $('partialCostSoft').textContent='Study assumption for soft costs: '+cost.soft_cost_pct_of_hard+'% of hard costs.';
     permitLink($('partialCostSource'),cost.source_name,cost.source_url);
+  }
+  $('partialRenovationReference').hidden=!renovation;
+  const renovationList=$('partialRenovationList'), renovationSource=$('partialRenovationSource');
+  renovationList.replaceChildren();
+  renovationSource.replaceChildren();
+  if(renovation){
+    for(const project of renovation.projects){
+      const li=document.createElement('li');
+      li.textContent=project.address+' ('+project.year+'): '+money(project.usd)+' · '+project.scope+'.';
+      renovationList.append(li);
+    }
+    permitLink(renovationSource,renovation.source_name,renovation.source_url);
   }
   const market=report.as_is_market_range, value=$('partialValue');
   value.hidden=!market;

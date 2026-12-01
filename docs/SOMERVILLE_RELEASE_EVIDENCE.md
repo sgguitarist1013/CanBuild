@@ -94,3 +94,16 @@ Refurbishing existing units does not automatically make them legally sellable as
 The condo board minutes confirm a February 23, 2026 final conversion vote for both units at [58–60 Elmwood](https://s3.amazonaws.com/somervillema-live/s3fs-public/2026-04/condo-review-20260223-minutes.pdf), following a [November 24, 2025 preliminary non-rental vote](https://s3.amazonaws.com/somervillema-live/s3fs-public/2026-03/condo-review-20251124-minutes.pdf). Match the unit numbers in the master deed to the street numbers in the listings and verify the specific unit sale. At [12 Foskett](https://s3.amazonaws.com/somervillema-live/s3fs-public/2026-11/condo-review-20260928-minutes.pdf), the board voted for final conversion permits for Units 1 and 2 and a courtesy permit for Unit 3. Do not assign the same finished condition to every unit from the parent project. The city's application index still labels the property-wide occupancy case CO26-000178 Under Review; this is not necessarily current because the city disclosed a November 3 data cutoff.
 
 The targeted certificate search queries by city parcel and matches the normalized full civic address separately. For example, the city indexes CO26-000032 as issued October 30 for 1004 Broadway, and CO26-000033 and CO26-000035 as issued for other civic addresses on the same parent parcel. Never treat these entries as proof of the subject's lot-wide lawful use. At 9 Gorham, a missing exact entry is still not evidence of a missing certificate. Obtain and review the underlying record.
+
+### Renovation permit value is not renovation cost
+
+The City's [official bond statement](https://s3.amazonaws.com/somervillema-live/s3fs-public/official-bond-statement.pdf)
+shows 2023 approximate permit values of $763,712 for the second- and third-floor
+renovation and dormer addition at 20 Gorham, $514,300 for a three-family gut
+renovation at 557 Somerville Ave, and $573,000 for a two-family conversion at
+63 Putnam. The 2021 record for 207 Morrison shows $610,700 for a two-unit gut
+renovation including lowering the basement floor. These are selected permit
+values, not a sample of comparable all-in costs. The source does not establish
+the actual amount paid, full work areas or current costs. Do not apply the
+new-build study's per-square-foot figures or soft-cost percentage to these
+projects or use either source alone to release a subject-specific pro forma.

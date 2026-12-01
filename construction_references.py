@@ -1,4 +1,4 @@
-"""Source-backed municipal prototypes, not parcel-level cost evidence."""
+"""Source-backed municipal references, not parcel-level cost evidence."""
 
 from copy import deepcopy
 
@@ -20,3 +20,24 @@ _SOMERVILLE = {
 
 def somerville_new_construction_reference():
     return deepcopy(_SOMERVILLE)
+
+
+_SOMERVILLE_RENOVATION = {
+    "source_url": "https://s3.amazonaws.com/somervillema-live/s3fs-public/official-bond-statement.pdf",
+    "source_name": "City of Somerville bond statement: Major Building Permits",
+    "basis": "historical_approximate_permit_value",
+    "projects": [
+        {"address": "20 Gorham St", "year": 2023, "usd": 763712,
+         "scope": "Second- and third-floor renovation with dormer addition"},
+        {"address": "557 Somerville Ave", "year": 2023, "usd": 514300,
+         "scope": "Gut renovation of a three-family home"},
+        {"address": "63 Putnam St", "year": 2023, "usd": 573000,
+         "scope": "Rehabilitation of a two-family home into two duplex condos"},
+        {"address": "207 Morrison Ave", "year": 2021, "usd": 610700,
+         "scope": "Gut renovation of two units including basement excavation"},
+    ],
+}
+
+
+def somerville_renovation_permit_reference():
+    return deepcopy(_SOMERVILLE_RENOVATION)

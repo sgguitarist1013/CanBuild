@@ -8,7 +8,10 @@ from math import isfinite
 from urllib.parse import urlparse
 
 from developer_comparison import publish_comparison
-from construction_references import somerville_new_construction_reference
+from construction_references import (
+    somerville_new_construction_reference,
+    somerville_renovation_permit_reference,
+)
 from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
 from somerville import ADU_FAQ, CONDO_PROCESS, DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS
 
@@ -238,6 +241,7 @@ def public_report(report):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
         if verified and str((report.get("municipality_match") or {}).get("municipality")).upper() == "SOMERVILLE":
             result["market_cost_reference"] = somerville_new_construction_reference()
+            result["renovation_permit_reference"] = somerville_renovation_permit_reference()
             if (result.get("mapped_zoning") or {}).get("district", "").strip().upper() in {"NR", "NEIGHBORHOOD RESIDENCE"}:
                 result["municipal_amendments_available"] = True
                 result["protected_adu_rules_url"] = ADU_FAQ

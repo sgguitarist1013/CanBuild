@@ -306,6 +306,7 @@ def test_somerville_cost_reference_is_context_not_parcel_economics():
         "verification": {"parcel": "Somerville municipal parcel GIS; not a legal survey"},
         "parcel": {"parcel_number": "17-A-6", "assessor_site_address": "9 GORHAM ST"},
         "market_cost_reference": {"hard_cost_per_sqft": [{"usd": 1}]},
+        "renovation_permit_reference": {"projects": [{"usd": 1}]},
     }
     result = public_report(report)
     reference = result["market_cost_reference"]
@@ -313,12 +314,18 @@ def test_somerville_cost_reference_is_context_not_parcel_economics():
     assert reference["applies_to"] == "new construction prototypes only"
     assert [row["usd"] for row in reference["hard_cost_per_sqft"]] == [250, 293, 411, 558]
     assert reference["soft_cost_pct_of_hard"] == 20
+    renovation = result["renovation_permit_reference"]
+    assert renovation["basis"] == "historical_approximate_permit_value"
+    assert [(row["address"], row["year"], row["usd"]) for row in renovation["projects"]] == [
+        ("20 Gorham St", 2023, 763712), ("557 Somerville Ave", 2023, 514300),
+        ("63 Putnam St", 2023, 573000), ("207 Morrison Ave", 2021, 610700),
+    ]
     assert not result["ready"] and "redevelopment" not in result
     report["verification"] = {}
-    assert "market_cost_reference" not in public_report(report)
+    assert {"market_cost_reference", "renovation_permit_reference"}.isdisjoint(public_report(report))
     report["verification"] = {"parcel": "MassGIS address-verified parcel record; not a legal survey"}
     report["municipality_match"] = {"municipality": "Cambridge"}
-    assert "market_cost_reference" not in public_report(report)
+    assert {"market_cost_reference", "renovation_permit_reference"}.isdisjoint(public_report(report))
 
 
 def test_somerville_development_checkpoints_cannot_release_an_option():
