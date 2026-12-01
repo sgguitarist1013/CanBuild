@@ -893,12 +893,22 @@ function renderPartial(report) {
   }
   const unitRule=report.base_zoning_unit_rule, units=$('partialUnitRule');
   units.replaceChildren();
-  units.hidden=unitRule?.basis!=='principal_building_type';
-  if(!units.hidden){
+  units.hidden=!['principal_building_type','no_base_residential_lot_area_per_unit'].includes(unitRule?.basis);
+  if(unitRule?.basis==='principal_building_type'){
     units.textContent='Base zoning: '+unitRule.building_type+' allows up to '+unitRule.maximum_units_in_this_building_type+
       ' units in that building type, not a lot-area-per-unit calculation. This is not a parcel-wide unit count; site fit and accessory or overlay rules need separate checks. ';
     permitLink(units,unitRule.section+' adopted text',unitRule.source_url);
     permitLink(units,'City list of base building types',unitRule.type_list_url);
+  } else if(unitRule?.basis==='no_base_residential_lot_area_per_unit'){
+    units.textContent='Residence C-1 base rules do not set a residential lot-area-per-unit limit. The '+fmt(unitRule.inclusionary_min_lot_sqft)+' sf minimum is for the separate six-story inclusionary path, not a unit calculation. Site fit and overlays still need review. ';
+    const screenText={
+      below_threshold:' Both approximate area sources are below that minimum.',
+      at_or_above_threshold:' Both approximate area sources meet that minimum; this does not establish eligibility.',
+      sources_disagree:' The approximate area sources disagree on whether this parcel meets that minimum.',
+      unresolved:' The lot area minimum could not be checked against two area sources.'
+    }[unitRule.approximate_lot_area_screen];
+    if(screenText) units.append(screenText+' ');
+    permitLink(units,'Cambridge multifamily zoning',unitRule.source_url);
   }
   const mapped=report.mapped_site_checks||[], mapList=$('partialMappedList');
   mapList.replaceChildren();

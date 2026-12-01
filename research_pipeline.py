@@ -14,6 +14,7 @@ from construction_references import (
 )
 from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
 from somerville_assessor import CARD, comparison_profile
+from zoning_density import cambridge_c1_base_reference
 from somerville import (
     ADU_FAQ, AFFORDABLE_OVERLAY_ACTION, AFFORDABLE_OVERLAY_ORDINANCE, CONDO_PROCESS,
     DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS, assessor_map_dimensions, nr_base_unit_rule,
@@ -243,7 +244,14 @@ def public_report(report):
                 and zoning.get("match_method") == "At least 98% selected-parcel polygon coverage"
                 and url.scheme == "https" and url.hostname and not url.username):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
-        if verified and str((report.get("municipality_match") or {}).get("municipality")).upper() == "SOMERVILLE":
+        municipality = str((report.get("municipality_match") or {}).get("municipality")).strip().upper()
+        district = str((result.get("mapped_zoning") or {}).get("district", "")).strip().upper()
+        if verified and municipality == "CAMBRIDGE" and district in {"C-1", "RESIDENCE C-1"}:
+            # A geometry fallback must not be counted as an independent assessor observation.
+            assessor_area = parcel.get("assessor_lot_area_sqft_unrounded") if parcel.get("area_source") == "MassGIS assessor LOT_SIZE" else None
+            result["base_zoning_unit_rule"] = cambridge_c1_base_reference(
+                assessor_area, parcel.get("polygon_area_sqft_unrounded"))
+        if verified and municipality == "SOMERVILLE":
             card = report.get("assessor_building_card") or {}
             source = card.get("source_url") or ""
             if (card.get("parcel_number") == parcel["parcel_number"] and source.startswith(CARD + "?pid=")

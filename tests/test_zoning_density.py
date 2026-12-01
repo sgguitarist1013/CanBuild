@@ -1,0 +1,71 @@
+import pytest
+from shapely.geometry import box
+
+from parcel_engine import conceptual_massing, lot_area_sqft
+from research_pipeline import public_report
+from zoning_density import AreaPerUnitRule, CAMBRIDGE_C1_SOURCE, minimum_lot_area_screen
+
+
+def test_area_only_base_plus_increment_reference():
+    # Historic Boston Article 51 Table D example, not an active district config.
+    rule = AreaPerUnitRule("lot_area", 2500, base_units=2, base_area_sqft=5000)
+    assert rule.area_only_ceiling(4999, measured_basis="lot_area") == 0
+    assert rule.area_only_ceiling(5000, measured_basis="lot_area") == 2
+    assert rule.area_only_ceiling("7499.999", measured_basis="lot_area") == 2
+    assert rule.area_only_ceiling(7500, measured_basis="lot_area") == 3
+
+
+def test_area_only_simple_divisor_with_separate_minimum():
+    # Published Arlington B5 dimensional example, not active on parcels.
+    rule = AreaPerUnitRule("lot_area", 550, minimum_site_area_sqft=20000)
+    assert rule.area_only_ceiling(19999, measured_basis="lot_area") == 0
+    assert rule.area_only_ceiling(20000, measured_basis="lot_area") == 36
+
+
+def test_explicit_area_basis_and_invalid_measurement():
+    rule = AreaPerUnitRule("zoning_gfa", 900)
+    assert rule.area_only_ceiling(5000, measured_basis="lot_area") is None
+    assert rule.area_only_ceiling("2699.99", measured_basis="zoning_gfa") == 2
+    assert rule.area_only_ceiling(2700, measured_basis="zoning_gfa") == 3
+    for invalid in (None, True, 0, -1, "NaN", float("inf"), "5000 sf"):
+        assert rule.area_only_ceiling(invalid, measured_basis="zoning_gfa") is None
+    with pytest.raises(ValueError):
+        AreaPerUnitRule("zoning_gfa", 900, minimum_site_area_sqft=5000)
+
+
+def test_cambridge_threshold_is_not_a_divisor_and_cannot_round_up():
+    assert minimum_lot_area_screen(5000, 5000, 5000) == "at_or_above_threshold"
+    assert minimum_lot_area_screen(5000, 5000, 4999.99) == "sources_disagree"
+    assert minimum_lot_area_screen(5000, 4999.9, 4999) == "below_threshold"
+    assert minimum_lot_area_screen(5000, 5010, None) == "unresolved"
+    assert lot_area_sqft({"LOT_SIZE": 4999.8, "LOT_UNITS": "SF"}, rounded=False) == 4999.8
+    plot = box(0, 0, 100, 60)
+    assert "inclusionary_scenario" not in conceptual_massing(plot, {
+        "gis_area_sqft_approx": 5000, "assessor_lot_area_sqft_unrounded": 4999.8,
+    }, None, "CAMBRIDGE", "C-1")
+    assert "inclusionary_scenario" not in conceptual_massing(plot, {
+        "gis_area_sqft_approx": 6000, "area_source": "GIS polygon area, approximate",
+    }, None, "CAMBRIDGE", "C-1")
+
+
+def test_partial_report_limits_cambridge_reference_to_exact_verified_map():
+    raw = {
+        "municipality_match": {"municipality": "Cambridge"},
+        "parcel": {"parcel_number": "1-1", "assessor_site_address": "TEST ST",
+                   "gis_area_sqft_approx": 5000, "area_source": "MassGIS assessor LOT_SIZE",
+                   "polygon_area_sqft_unrounded": 5200, "assessor_lot_area_sqft_unrounded": 4999.8},
+        "zoning": {"district": "C-1", "source_url": CAMBRIDGE_C1_SOURCE,
+                   "match_method": "At least 98% selected-parcel polygon coverage"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+    }
+    result = public_report(raw)
+    assert result["ready"] is False
+    assert result["base_zoning_unit_rule"] == {
+        "basis": "no_base_residential_lot_area_per_unit", "source_url": CAMBRIDGE_C1_SOURCE,
+        "inclusionary_min_lot_sqft": 5000, "approximate_lot_area_screen": "sources_disagree",
+    }
+    assert "existing_building" not in result
+    assert "developer_comparison" not in result
+    assert "base_zoning_unit_rule" not in public_report(dict(raw, zoning=dict(raw["zoning"], historical_reference=True)))
+    assert "base_zoning_unit_rule" not in public_report(dict(raw, verification={}))
+    assert "base_zoning_unit_rule" not in public_report(dict(raw, municipality_match={"municipality": "Worcester"}))

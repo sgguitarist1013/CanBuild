@@ -9,6 +9,8 @@ import re
 import httpx
 from shapely.geometry import Polygon
 from shapely.ops import unary_union, transform
+from zoning_density import (CAMBRIDGE_C1_INCLUSIONARY_MIN_LOT_SQFT, CAMBRIDGE_C1_SOURCE,
+                            minimum_lot_area_screen)
 
 SERVICE = "https://services1.arcgis.com/hGdibHYSPO59RG1h/ArcGIS/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0/query"
 FIELDS = "OBJECTID,MAP_PAR_ID,LOC_ID,POLY_TYPE,PROP_ID,SITE_ADDR,ADDR_NUM,FULL_STR,CITY,FY,LOT_SIZE,LOT_UNITS,BLD_AREA,RES_AREA,UNITS,YEAR_BUILT,STORIES,USE_DESC,ZONING,TOTAL_VAL,LAST_EDIT,OWNER1,USE_CODE,LS_DATE,LS_PRICE,LS_BOOK,LS_PAGE,REG_ID"
@@ -17,11 +19,11 @@ FIELDS = "OBJECTID,MAP_PAR_ID,LOC_ID,POLY_TYPE,PROP_ID,SITE_ADDR,ADDR_NUM,FULL_S
 SUPPORTED_RULES = {
     ("CAMBRIDGE", "C-1"): {
         "stories": 4, "height_ft": 45, "inclusionary_stories": 6,
-        "inclusionary_height_ft": 74, "inclusionary_min_lot_sqft": 5000,
+        "inclusionary_height_ft": 74, "inclusionary_min_lot_sqft": CAMBRIDGE_C1_INCLUSIONARY_MIN_LOT_SQFT,
         "inclusionary_affordable_fraction": 0.20,
         "front_setback_ft": 10, "side_rear_setback_ft": 5,
         "open_space_fraction": 0.30,
-        "source": "https://www.cambridgema.gov/cdd/projects/zoning/multifamilyhousing",
+        "source": CAMBRIDGE_C1_SOURCE,
     },
 }
 
@@ -112,15 +114,16 @@ def exact_address_match(feature, house, street, city, postal_city=None):
         actual_street = qualifier[1]
     return same_street(actual_street,street)
 
-def lot_area_sqft(feature):
+def lot_area_sqft(feature, *, rounded=True):
     value = feature.get("LOT_SIZE")
-    if not isinstance(value, (float, int)) or value <= 0:
+    if not isinstance(value, (float, int)) or isinstance(value, bool) or not 0 < value <= 1_000_000_000:
         return None
     units = clean(feature.get("LOT_UNITS"))
     if units in ("A", "AC", "ACRE", "ACRES"):
-        return round(value * 43560)
+        value *= 43560
+        return (round(value) if rounded else value) if value <= 1_000_000_000 else None
     if units in ("S", "SF", "SQFT", "SQ FT", "SQUARE FEET", "SQUARE FOOT"):
-        return round(value)
+        return round(value) if rounded else value
     return None
 
 async def query(client, params, timeout=12.0):
@@ -256,6 +259,7 @@ async def resolve_parcel(client, lon, lat, components, warnings, requested_addre
     parcel={"parcel_number":x.get("MAP_PAR_ID") or x.get("LOC_ID"),
             "full_number":x.get("MAP_PAR_ID"),"loc_id":x.get("LOC_ID"),
             "type":x.get("POLY_TYPE"),"gis_area_sqft_approx":lot_area_sqft(x),
+            "assessor_lot_area_sqft_unrounded":lot_area_sqft(x, rounded=False),
             "assessor_site_address":x.get("SITE_ADDR"),"fiscal_year":x.get("FY"),
             "last_edit":x.get("LAST_EDIT"),"assessor_account_count":len(records),"recorded_owners":list(dict.fromkeys(r["OWNER1"] for r in records if r.get("OWNER1"))),
             "ownership_source":"https://www.mass.gov/info-details/massgis-data-property-tax-parcels","area_source":"MassGIS assessor LOT_SIZE"}
@@ -276,6 +280,7 @@ async def resolve_parcel(client, lon, lat, components, warnings, requested_addre
     if polygon is not None:
         area=round(polygon.area)
         parcel["polygon_area_sqft_approx"]=area
+        parcel["polygon_area_sqft_unrounded"]=polygon.area
         if not parcel.get("gis_area_sqft_approx"):
             parcel["gis_area_sqft_approx"]=area
             parcel["area_source"]="GIS polygon area, approximate"
@@ -307,8 +312,10 @@ def conceptual_massing(polygon, parcel, building, city, district):
             "source":rules["source"],
             "limitations":"Conceptual envelope only. Confirm front, side and rear setbacks, qualifying open space, overlays, historic limits, Green Factor and zoning GFA. Cambridge also requires neighborhood outreach for buildings over three stories and 35 feet when Planning Board advisory consultation or special-permit review does not apply."}
     threshold = rules["inclusionary_min_lot_sqft"]
-    assessor_area = parcel.get("gis_area_sqft_approx")
-    if area >= threshold and (not assessor_area or assessor_area >= threshold):
+    assessor_area = parcel.get("assessor_lot_area_sqft_unrounded", parcel.get("gis_area_sqft_approx"))
+    if parcel.get("area_source") == "GIS polygon area, approximate":
+        assessor_area = None
+    if minimum_lot_area_screen(threshold, area, assessor_area) == "at_or_above_threshold":
         result["inclusionary_scenario"]={
             "stories":rules["inclusionary_stories"],
             "height_ft":rules["inclusionary_height_ft"],

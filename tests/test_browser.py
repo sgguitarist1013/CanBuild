@@ -668,3 +668,24 @@ def test_somerville_frontage_is_a_map_label_not_a_legal_building_envelope(page, 
     expect(page.locator("#partialLotDimensions")).to_contain_text("not a survey or a verified zoning width")
     expect(page.get_by_role("link", name="City assessor map 17")).to_have_attribute("href", dimensions["source_url"])
     expect(page.locator("#results")).to_be_hidden()
+
+
+def test_cambridge_zoning_shows_inclusionary_threshold_without_unit_count(page, app_url):
+    from zoning_density import cambridge_c1_base_reference
+
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "status": "incomplete",
+        "base_zoning_unit_rule": cambridge_c1_base_reference(4999.8, 5200),
+        "parcel_record": {"parcel_number": "test-95", "assessor_site_address": "95 MAGAZINE ST",
+                          "match": "verified_address", "source": "MassGIS assessor extract"},
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("95 Magazine St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    rule = page.locator("#partialUnitRule")
+    expect(rule).to_contain_text("do not set a residential lot-area-per-unit limit")
+    expect(rule).to_contain_text("5,000 sf minimum")
+    expect(rule).to_contain_text("area sources disagree")
+    expect(rule.get_by_role("link", name="Cambridge multifamily zoning")).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
