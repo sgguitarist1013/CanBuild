@@ -885,6 +885,9 @@ function renderPartial(report) {
     record.recorded_owners?.length?'Assessor-listed owner: '+record.recorded_owners.join(', '):'',
     record.match==='selected_record'?'This record is not a verified match for the address entered.':''
   ].filter(Boolean).join('. ')+(record.match==='selected_record'?'':'.') : '';
+  if(record?.address_source_url) permitLink($('partialSource'),' City address register',record.address_source_url);
+  if(record?.source_url) permitLink($('partialSource'),' City parcel map',record.source_url);
+  if(record?.area_source_url) permitLink($('partialSource'),' Assessor lot area',record.area_source_url);
   const zone=report.mapped_zoning, zoningLine=$('partialZoning');
   zoningLine.hidden=!zone;
   if(zone){

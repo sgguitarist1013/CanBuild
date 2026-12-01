@@ -8,6 +8,7 @@ from math import isfinite
 from urllib.parse import urlparse
 
 from developer_comparison import publish_comparison
+import cambridge_parcels
 from construction_references import (
     somerville_new_construction_reference,
     somerville_renovation_permit_reference,
@@ -214,6 +215,7 @@ def public_report(report):
     verified = match in {
         "MassGIS address-verified parcel record; not a legal survey",
         "Somerville municipal parcel GIS; not a legal survey",
+        cambridge_parcels.VERIFICATION,
         "Exact Boston municipal street and house-number match",
     }
     selected = match == "User-selected Boston assessor record; address alias not verified"
@@ -224,11 +226,17 @@ def public_report(report):
         record["source"] = (
             "Boston municipal assessor" if selected or match.startswith("Exact Boston")
             else "Somerville municipal GIS" if match.startswith("Somerville")
+            else "Cambridge municipal address and parcel GIS" if match == cambridge_parcels.VERIFICATION
             else "MassGIS assessor extract"
         )
         if selected or (verified and match != "Somerville municipal parcel GIS; not a legal survey"
                         and parcel.get("assessor_account_count", 1) == 1):
             record["recorded_owners"] = parcel.get("recorded_owners") or []
+        if match == cambridge_parcels.VERIFICATION:
+            record["source_url"] = cambridge_parcels.PARCEL_SOURCE
+            record["address_source_url"] = cambridge_parcels.ADDR_SOURCE
+            if parcel.get("area_source") == cambridge_parcels.AREA_SOURCE:
+                record["area_source_url"] = cambridge_parcels.ASSESSOR_SOURCE
         result["parcel_record"] = record
         if verified and checks.get("existing_use") != "supported":
             permit_url = urlparse((report.get("permit_coverage") or {}).get("official_lookup_url") or "")
@@ -248,7 +256,7 @@ def public_report(report):
         district = str((result.get("mapped_zoning") or {}).get("district", "")).strip().upper()
         if verified and municipality == "CAMBRIDGE" and district in {"C-1", "RESIDENCE C-1"}:
             # A geometry fallback must not be counted as an independent assessor observation.
-            assessor_area = parcel.get("assessor_lot_area_sqft_unrounded") if parcel.get("area_source") == "MassGIS assessor LOT_SIZE" else None
+            assessor_area = parcel.get("assessor_lot_area_sqft_unrounded") if parcel.get("area_source") in {"MassGIS assessor LOT_SIZE", cambridge_parcels.AREA_SOURCE} else None
             result["base_zoning_unit_rule"] = cambridge_c1_base_reference(
                 assessor_area, parcel.get("polygon_area_sqft_unrounded"))
         if verified and municipality == "SOMERVILLE":

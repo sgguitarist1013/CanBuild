@@ -1,0 +1,80 @@
+import asyncio
+
+from fastapi.testclient import TestClient
+import httpx
+
+import app as server
+import cambridge_parcels as city
+
+
+def address(n, parcel="36-13", street="Hunting St", coordinates=(-71.0911, 42.3734)):
+    return {"stnm":n, "full_addr":f"{n} {street}", "ml":parcel,
+            "the_geom":{"type":"Point","coordinates":list(coordinates)}}
+
+
+def geometry(point, parcel="36-13"):
+    x,y=point.x,point.y
+    ring=[[x-20,y-18],[x-20,y+18],[x+20,y+18],[x+20,y-18],[x-20,y-18]]
+    return {"spatialReference":{"wkid":102100,"latestWkid":3857}, "features":[{
+        "attributes":{"ML":parcel,"LOC_ID":"exact-lot", "POLY_TYPE":None},
+        "geometry":{"rings":[ring]}}]}
+
+
+def test_range_requires_exact_endpoints_and_one_map_lot():
+    rows=[address("21"),address("23"),address("21","wrong","Hunting Ave")]
+    assert city.select_identity(rows,"21-23",["HUNTING","STREET"])[0]=="36-13"
+    assert city.select_identity(rows[:1],"21-23",["HUNTING","STREET"]) is None
+    assert city.select_identity([address("21"),address("23","36-14")],
+                                "21-23",["HUNTING","STREET"]) is None
+    assert city.select_identity([address("21-23")],"21-23",["HUNTING","STREET"])[0]=="36-13"
+    assert city.select_identity([address("21-23"),address("23","36-14")],
+                                "21-23",["HUNTING","STREET"]) is None
+
+
+def test_geometry_must_match_and_be_close_to_registered_address():
+    def respond(req):
+        if req.url.path.endswith("4ftb-8ne5.json"):
+            return httpx.Response(200,json=[address("21")])
+        if req.url.path.endswith("/query"):
+            elsewhere=city.point_for(address("21",coordinates=(-71.09,42.374)))
+            return httpx.Response(200,json=geometry(elsewhere))
+        return httpx.Response(503,json={})
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            assert await city.lookup(client,"21 Hunting St, Cambridge, MA") is None
+    asyncio.run(check())
+
+
+def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(monkeypatch):
+    seen=[]
+    pt=city.point_for(address("21"))
+    def respond(req):
+        seen.append(req.url.path)
+        if req.url.path.endswith("4ftb-8ne5.json"):
+            assert "upper(stname) like 'HUNTING%'" in req.url.params["$where"]
+            return httpx.Response(200,json=[address("21"),address("23"),address("21","55-1","Hunting Ave")])
+        if req.url.path.endswith("/query"):
+            assert req.url.params["where"]=="ML='36-13'"
+            return httpx.Response(200,json=geometry(pt))
+        if req.url.path.endswith("4xjz-zvc9.json"):
+            return httpx.Response(200,json=[{"yearofassessment":"2027","map_lot":"36-13","landarea":"4410"}])
+        raise AssertionError(req.url)
+    factory=httpx.AsyncClient
+    monkeypatch.setattr(server.httpx,"AsyncClient",lambda **kwargs:factory(transport=httpx.MockTransport(respond),**kwargs))
+    async def zoning(*args,**kwargs):
+        return {"district":"C-1","source_url":"https://www.cambridgema.gov/zoning",
+                "match_method":"At least 98% selected-parcel polygon coverage"}
+    async def overlays(*args,**kwargs):
+        return {}
+    monkeypatch.setattr(server.municipal_zoning,"cambridge_lookup",zoning)
+    monkeypatch.setattr(server.municipal_zoning,"multifamily_screen",overlays)
+    result=TestClient(server.app).get("/api/property",params={"address":"21–23 Hunting Street, Cambridge, MA"}).json()
+    assert len(seen)==3
+    assert result["parcel_record"]["parcel_number"]=="36-13"
+    assert result["parcel_record"]["approximate_lot_sqft"]==4410
+    assert result["parcel_record"]["address_source_url"]==city.ADDR_SOURCE
+    assert result["ready"] is False
+    assert result["mapped_zoning"]["district"]=="C-1"
+    assert result["base_zoning_unit_rule"]["basis"]=="no_base_residential_lot_area_per_unit"
+    assert any("lawful" in label.lower() for label in result["remaining_checks"])
+    assert not any(k in result for k in ("existing_building","current_valuation","developer_comparison"))

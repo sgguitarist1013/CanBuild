@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from parcel_engine import resolve_parcel, conceptual_massing, normalize_address, same_street
 import boston
+import cambridge_parcels
 import ma_sales
 import municipal_zoning
 from data_quality import review_building
@@ -239,68 +240,94 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
     result={"query":address,"checked_at":now(),"parcel_candidates":[],"sales_research":{"status":"Sales connector not configured for this municipality","candidates":[]},"address":None,"coordinates":None,"parcel":None,"zoning":None,"existing_building":None,"zoning_potential":None,"recommendations":[],"constraints":[],"zoning_review":None,"verification":{"address":"unverified","parcel":"unverified","assessor":"not matched","zoning":"unverified","amendments":"not checked"},"warnings":[],"sources":[SOURCES[0].copy()]}
     async with httpx.AsyncClient(timeout=13,follow_redirects=True) as client:
         somerville_street = municipal_zoning.somerville_street(address)
-        geocoding_failed = False
-        try:
-            resp=await client.get(CENSUS,params={"address":address,"benchmark":"Public_AR_Current","vintage":"Current_Current","format":"json","layers":"County Subdivisions"})
-            resp.raise_for_status()
-            matches=resp.json().get("result",{}).get("addressMatches",[])
-        except (httpx.HTTPError, ValueError):
-            geocoding_failed = True
-            matches = []
-        if not matches and not somerville_street:
-            raise HTTPException(503 if geocoding_failed else 404,
-                "Census geocoding is temporarily unavailable." if geocoding_failed else
-                "Address not matched. Check the street number and name.")
-        m = matches[0] if matches else {}
-        city, jurisdiction_source = municipality_for_match(m)
-        other_cities = {municipality_for_match(match)[0] for match in matches[1:]}
-        if city and other_cities - {"", city}:
-            raise HTTPException(409, "The address matches multiple municipalities. Include the city or town and ZIP code.")
-        parts = dict(m.get("addressComponents") or {})
-        postal_city = parts.get("city")
-        parts["city"] = city
-        parts["postal_city"] = postal_city
-        if m and parts.get("state", "").upper() != "MA":
-            raise HTTPException(422, "PlotDocket currently supports Massachusetts addresses.")
-        c = m.get("coordinates") or {}
-        lon, lat = c.get("x"), c.get("y")
-        geocoded = isinstance(lat, (int, float)) and isinstance(lon, (int, float))
-        if somerville_street:
-            matched_street = (m.get("matchedAddress") or "").split(",")[0].split(maxsplit=1)
-            requested_street = somerville_street.split(maxsplit=1)
-            geocoded = (geocoded and parts.get("city", "").upper() == "SOMERVILLE"
-                        and len(matched_street) == len(requested_street) == 2
-                        and same_street(matched_street[1], requested_street[1]))
-            if not geocoded:
-                parts = {"city": "Somerville", "state": "MA"}
-                jurisdiction_source = "Somerville address request"
-        elif not geocoded:
-            raise HTTPException(502, "Geocoder returned no coordinates.")
-        result["address"] = m.get("matchedAddress") if geocoded else address
-        if jurisdiction_source == "Census municipal boundary":
-            result["sources"].append({"name": "Census municipality boundary lookup", "url": CENSUS_GEOGRAPHIES})
-        if not parts["city"]:
-            result["warnings"].append("Could not identify a Massachusetts city or town from the geocoder. Check the address and ZIP code.")
-        if geocoded:
+        cambridge_match = None
+        if cambridge_parcels.requested_street(address):
+            try:
+                cambridge_match = await cambridge_parcels.lookup(client, address)
+            except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+                result["warnings"].append("Cambridge municipal address or parcel source temporarily unavailable.")
+        if cambridge_match:
+            parcel, polygon, label, lon, lat = cambridge_match
+            parts = {"city": "Cambridge", "state": "MA", "postal_city": "Cambridge"}
+            postal_city = "Cambridge"
+            jurisdiction_source = "Cambridge municipal address and map-lot match"
+            result["parcel"] = parcel
+            result["address"] = label
             result["coordinates"] = {"lat": lat, "lon": lon}
-            result["verification"]["address"] = "Census geocoded (not Google-confirmed)"
-        polygon=None
-        try:
-            parcel,building,polygon=(None,None,None) if not geocoded or parts.get("city","").upper()=="BOSTON" else await resolve_parcel(client,lon,lat,parts,result["warnings"],address)
-            if parcel:
-                result["parcel"]=parcel
-                result["existing_building"]=building
-                result["verification"]["parcel"]="MassGIS address-verified parcel record; not a legal survey"
-                if building:
-                    result["verification"]["assessor"]="MassGIS assessor data, fiscal year "+str(parcel.get("fiscal_year") or "not specified")
+            result["verification"]["address"] = "Exact Cambridge municipal civic address"
+            result["verification"]["parcel"] = cambridge_parcels.VERIFICATION
+            result["verification"]["assessor"] = "Cambridge FY2027 lot area only" if parcel.get("fiscal_year") else "Assessor record unconfirmed"
+            result["sources"].extend([
+                {"name": "Cambridge municipal address points", "url": cambridge_parcels.ADDR_SOURCE},
+                {"name": "Cambridge municipal parcel geometry", "url": cambridge_parcels.PARCEL_SOURCE},
+            ])
+            if parcel.get("fiscal_year"):
+                result["sources"].append({"name": "Cambridge FY2027 assessor lot area", "url": cambridge_parcels.ASSESSOR_SOURCE})
+        else:
+            geocoding_failed = False
+            try:
+                resp=await client.get(CENSUS,params={"address":address,"benchmark":"Public_AR_Current","vintage":"Current_Current","format":"json","layers":"County Subdivisions"})
+                resp.raise_for_status()
+                matches=resp.json().get("result",{}).get("addressMatches",[])
+            except (httpx.HTTPError, ValueError):
+                geocoding_failed = True
+                matches = []
+            if not matches and not somerville_street:
+                raise HTTPException(503 if geocoding_failed else 404,
+                    "Census geocoding is temporarily unavailable." if geocoding_failed else
+                    "Address not matched. Check the street number and name.")
+            m = matches[0] if matches else {}
+            city, jurisdiction_source = municipality_for_match(m)
+            other_cities = {municipality_for_match(match)[0] for match in matches[1:]}
+            if city and cambridge_parcels.requested_street(address) and city.upper() != "CAMBRIDGE":
+                raise HTTPException(409, "The requested Cambridge address could not be confirmed.")
+            if city and other_cities - {"", city}:
+                raise HTTPException(409, "The address matches multiple municipalities. Include the city or town and ZIP code.")
+            parts = dict(m.get("addressComponents") or {})
+            postal_city = parts.get("city")
+            parts["city"] = city
+            parts["postal_city"] = postal_city
+            if m and parts.get("state", "").upper() != "MA":
+                raise HTTPException(422, "PlotDocket currently supports Massachusetts addresses.")
+            c = m.get("coordinates") or {}
+            lon, lat = c.get("x"), c.get("y")
+            geocoded = isinstance(lat, (int, float)) and isinstance(lon, (int, float))
+            if somerville_street:
+                matched_street = (m.get("matchedAddress") or "").split(",")[0].split(maxsplit=1)
+                requested_street = somerville_street.split(maxsplit=1)
+                geocoded = (geocoded and parts.get("city", "").upper() == "SOMERVILLE"
+                            and len(matched_street) == len(requested_street) == 2
+                            and same_street(matched_street[1], requested_street[1]))
+                if not geocoded:
+                    parts = {"city": "Somerville", "state": "MA"}
+                    jurisdiction_source = "Somerville address request"
+            elif not geocoded:
+                raise HTTPException(502, "Geocoder returned no coordinates.")
+            result["address"] = m.get("matchedAddress") if geocoded else address
+            if jurisdiction_source == "Census municipal boundary":
+                result["sources"].append({"name": "Census municipality boundary lookup", "url": CENSUS_GEOGRAPHIES})
+            if not parts["city"]:
+                result["warnings"].append("Could not identify a Massachusetts city or town from the geocoder. Check the address and ZIP code.")
+            if geocoded:
+                result["coordinates"] = {"lat": lat, "lon": lon}
+                result["verification"]["address"] = "Census geocoded (not Google-confirmed)"
+            polygon=None
+            try:
+                parcel,building,polygon=(None,None,None) if not geocoded or parts.get("city","").upper()=="BOSTON" else await resolve_parcel(client,lon,lat,parts,result["warnings"],address)
+                if parcel:
+                    result["parcel"]=parcel
+                    result["existing_building"]=building
+                    result["verification"]["parcel"]="MassGIS address-verified parcel record; not a legal survey"
+                    if building:
+                        result["verification"]["assessor"]="MassGIS assessor data, fiscal year "+str(parcel.get("fiscal_year") or "not specified")
+                    else:
+                        result["verification"]["assessor"]="Multiple assessor records; totals withheld"
+                    print("Parcel match:",parcel.get("parcel_number"),"polygon:",polygon is not None,flush=True)
                 else:
-                    result["verification"]["assessor"]="Multiple assessor records; totals withheld"
-                print("Parcel match:",parcel.get("parcel_number"),"polygon:",polygon is not None,flush=True)
-            else:
-                print("Parcel match unavailable for",parts.get("city","MA"),flush=True)
-        except Exception as exc:
-            result["warnings"].append("Statewide parcel matcher unavailable: "+type(exc).__name__+".")
-            print("Statewide parcel lookup failed:",type(exc).__name__,str(exc)[:200],flush=True)
+                    print("Parcel match unavailable for",parts.get("city","MA"),flush=True)
+            except Exception as exc:
+                result["warnings"].append("Statewide parcel matcher unavailable: "+type(exc).__name__+".")
+                print("Statewide parcel lookup failed:",type(exc).__name__,str(exc)[:200],flush=True)
         if somerville_street and polygon is None:
             try:
                 city_match = await municipal_zoning.somerville_parcel(client, address)
@@ -378,7 +405,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             sales_task = asyncio.create_task(somerville.sales(
                 client, lon, lat, result["parcel"], result["existing_building"],
             ))
-        elif result.get("parcel") and result["verification"]["assessor"] != "Assessor record unconfirmed":
+        elif result.get("parcel") and result.get("existing_building") and result["verification"]["assessor"] != "Assessor record unconfirmed":
             sales_task = asyncio.create_task(ma_sales.search(
                 client, lon, lat, parts.get("city"), result["parcel"], result.get("existing_building"),
             ))
@@ -540,7 +567,9 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
     else:
         result["recommendations"].append({"title":"Review the preliminary zoning scenario","reason":"A district-specific scenario is available, subject to its stated assumptions and limitations.","next_step":"Have the city review a current survey and proposed footprint before paying for design work.","confidence":result["zoning_potential"].get("confidence")})
     market_range = (result.get("current_valuation") or {}).get("market_range")
-    result["redevelopment"] = analyze_redevelopment(result.get("zoning_potential"), result.get("existing_building"))
+    result["redevelopment"] = analyze_redevelopment(
+        None if cambridge_match else result.get("zoning_potential"), result.get("existing_building")
+    )
     if result["redevelopment"].get("best"):
         references = None
         try:
