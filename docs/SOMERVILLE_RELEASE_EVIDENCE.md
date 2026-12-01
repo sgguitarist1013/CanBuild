@@ -223,3 +223,18 @@ history or a record of what buildings or units were included on each sale
 date. The examples are rejected leads, not exhaustive records of sales
 near the subject, and not substitutes for deed, permit, and condition
 review. No valuation is published from this check.
+
+### Dormer scope: adopted attachment differs from the original petition
+
+[File 26-0287](https://somervillema.legistar.com/LegislationDetail.aspx?From=RSS&GUID=E3F222E6-F150-46A6-891A-4A037E048555&ID=7928004)
+records Council approval June 25 and mayoral approval June 29, 2026. The
+[Council building-components redline](https://somervillema.legistar.com/View.ashx?M=F&ID=15487493&GUID=B0CC163C-062E-4A93-AB6E-8D88005D84C3)
+changes §§3.1.13 and 3.2.12, not the listed building-type story caps in the
+original petition. Visually reading NR table 3.1.13, gable and shed dormers
+are marked not permitted for detached triple-deckers; for backyard cottages
+the former permitted mark is struck and replaced with not permitted. For
+allowed types the redline substitutes a fenestration requirement for the
+previous face width maximum and retains new conditions on projections. Do
+not infer an extra story, buildable area, or approval for a particular
+carriage house. The preview displays this adopted-text scope only if the live
+approval history and exact attachment still match.

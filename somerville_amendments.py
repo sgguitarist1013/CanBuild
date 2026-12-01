@@ -1,11 +1,17 @@
 """Live procedural evidence for selected Somerville Neighborhood Residence files."""
 import asyncio
 from datetime import datetime
+from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
 import httpx
 
 BASE = "https://somervillema.legistar.com/LegislationDetail.aspx"
+APPROVAL_RECORDED = "Council and mayoral approval recorded"
+DORMER_TEXT = (
+    "https://somervillema.legistar.com/View.ashx"
+    "?M=F&ID=15487493&GUID=B0CC163C-062E-4A93-AB6E-8D88005D84C3"
+)
 STATE_ADU = "https://www.mass.gov/regulations/760-CMR-7100-protected-use-accessory-dwelling-units"
 CASES = (
     ("23-1198", "2023 house and triple-decker standards; specified lot-depth, unit-count and benefit requirements", "EA73CB27-5E5D-41C9-B862-53E1E2FA3F43", 6366045),
@@ -49,7 +55,7 @@ def parse_status(content, file_number):
     mayor_dates = [d for d, b, a, _ in actions if a == "Mayoral Approval" and b == "City Council"]
     mayor = bool(mayor_dates)
     if header in {"Ordained", "Approved"} and council_dates and mayor_dates and max(mayor_dates) >= max(council_dates):
-        state = "Council and mayoral approval recorded"
+        state = APPROVAL_RECORDED
     elif header == "Tabled" and any(a == "Laid on the table" and b == "City Council"
                                     for _, b, a, _ in actions):
         state = "Tabled by City Council"
@@ -59,7 +65,36 @@ def parse_status(content, file_number):
         state = "Referred; no adoption verified"
     else:
         state = "Procedural status requires review"
-    return {"status": state, "last_action": action, "last_action_date": latest_day.isoformat(), "body": body}
+    result = {"status": state, "last_action": action, "last_action_date": latest_day.isoformat(), "body": body}
+    if (file_number == "26-0287" and state == APPROVAL_RECORDED
+            and result["last_action_date"] == "2026-06-29" and action == "Mayoral Approval"
+            and _has_reviewed_dormer_attachment(soup)):
+        result["reviewed_text"] = {
+            "source_url": DORMER_TEXT,
+            "summary": (
+                "The adopted redline changes dormer components, not permitted story counts. "
+                "Its Neighborhood Residence table bars gable and shed dormers on detached "
+                "triple-deckers and backyard cottages. Other building types have separate limits."
+            ),
+        }
+    return result
+
+
+def _has_reviewed_dormer_attachment(soup):
+    expected = urlsplit(DORMER_TEXT)
+    for anchor in soup.select("a[href]"):
+        href = anchor["href"]
+        if "15487493" not in href:
+            continue
+        try:
+            linked = urlsplit(href)
+        except ValueError:
+            continue
+        if (not linked.netloc or (linked.scheme == "https" and linked.netloc == expected.netloc)):
+            if (linked.path in {"View.ashx", "/View.ashx"}
+                    and parse_qs(linked.query) == parse_qs(expected.query)):
+                return True
+    return False
 
 
 async def _lookup(client, case):

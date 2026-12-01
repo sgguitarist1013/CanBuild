@@ -103,3 +103,20 @@ async def test_tracks_2023_baseline_separately_from_pending_elevation_change():
     assert pending["last_action_date"] == "2026-11-24"
     assert "do not establish effective zoning or parcel rights" in report["notice"]
     assert not any("effective_date" in row for row in cases.values())
+
+
+def test_dormer_scope_requires_adoption_and_the_exact_reviewed_attachment():
+    from somerville_amendments import DORMER_TEXT
+
+    votes = [("06/25/2026", "City Council", "Ordinance ordained"),
+             ("06/29/2026", "City Council", "Mayoral Approval")]
+    link = b'<a href="View.ashx?M=F&ID=15487493&GUID=B0CC163C-062E-4A93-AB6E-8D88005D84C3">Redline</a>'
+    recorded = ledger("Ordained", votes, "26-0287")
+    reviewed = parse_status(recorded + link, "26-0287")["reviewed_text"]
+    assert reviewed["source_url"] == DORMER_TEXT
+    assert "not permitted story counts" in reviewed["summary"]
+    assert "backyard cottages" in reviewed["summary"]
+    assert "reviewed_text" not in parse_status(recorded, "26-0287")
+    assert "reviewed_text" not in parse_status(recorded + link.replace(b"15487493", b"15487494"), "26-0287")
+    assert "reviewed_text" not in parse_status(
+        ledger("Approved, Awaiting Mayoral Review", votes[:1], "26-0287") + link, "26-0287")

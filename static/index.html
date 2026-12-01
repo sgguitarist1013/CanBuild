@@ -820,7 +820,13 @@ function resetAmendments(report){
         const item=document.createElement('li');
         item.textContent=row.subject+': '+row.status+
           (row.last_action_date?' · '+row.last_action_date+' · '+row.last_action:'')+'. ';
-        permitLink(item,'City file '+row.file_number+' ↗',row.source_url);
+        permitLink(item,'City file '+row.file_number,row.source_url);
+        if(row.reviewed_text?.summary){
+          const reviewed=document.createElement('div');
+          reviewed.textContent=row.reviewed_text.summary+' ';
+          permitLink(reviewed,'Adopted ordinance text',row.reviewed_text.source_url);
+          item.append(reviewed);
+        }
         list.append(item);
       }
       permitLink(state,'State protected accessory dwelling unit rules ↗',data.state_adu_url);

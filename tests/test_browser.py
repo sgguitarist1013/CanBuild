@@ -544,7 +544,11 @@ def test_somerville_amendments_disclose_council_status_without_granting_rights(p
         route.fulfill(json={"notice": "Actions do not establish effective zoning or parcel rights.",
             "cases": [{"file_number":"26-1336","subject":"Local accessory dwelling amendment",
                        "status":"Tabled by City Council","last_action_date":"2026-11-24",
-                       "last_action":"Laid on the table","source_url":"https://somervillema.legistar.com/"}]})
+                       "last_action":"Laid on the table","source_url":"https://somervillema.legistar.com/"},
+                      {"file_number":"26-0287","subject":"Dormers and building components",
+                       "status":"Council and mayoral approval recorded","source_url":"https://somervillema.legistar.com/",
+                       "reviewed_text":{"summary":"Changes dormer components, not permitted story counts.",
+                                        "source_url":"https://somervillema.legistar.com/View.ashx?M=F&ID=15487493"}}]})
     page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
     page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
     page.route("**/api/somerville/nr-amendments", response)
@@ -556,6 +560,10 @@ def test_somerville_amendments_disclose_council_status_without_granting_rights(p
     page.get_by_text("Recent zoning actions to verify").click()
     expect(page.locator("#partialAmendmentList")).to_contain_text("Tabled by City Council")
     expect(page.locator("#partialAmendmentStatus")).to_contain_text("do not establish")
+    expect(page.locator("#partialAmendmentList")).to_contain_text("not permitted story counts")
+    expect(page.get_by_role("link", name="Adopted ordinance text")).to_have_attribute(
+        "href", "https://somervillema.legistar.com/View.ashx?M=F&ID=15487493",
+    )
     expect(page.locator("#results")).to_be_hidden()
 
 
