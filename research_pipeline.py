@@ -13,7 +13,7 @@ from construction_references import (
     somerville_renovation_permit_reference,
 )
 from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
-from somerville_assessor import CARD
+from somerville_assessor import CARD, comparison_profile
 from somerville import (
     ADU_FAQ, AFFORDABLE_OVERLAY_ACTION, AFFORDABLE_OVERLAY_ORDINANCE, CONDO_PROCESS,
     DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS,
@@ -249,6 +249,9 @@ def public_report(report):
             if (card.get("parcel_number") == parcel["parcel_number"] and source.startswith(CARD + "?pid=")
                     and source.removeprefix(CARD + "?pid=").isascii() and source.removeprefix(CARD + "?pid=").isdigit()):
                 result["assessor_building_card"] = {"source_url": source, "buildings": card["buildings"]}
+                profile = comparison_profile(card)
+                if profile is not None:
+                    result["assessor_building_card"]["reported_totals"] = profile
             if report.get("whole_parcel_sales_review_needed") is True:
                 result["whole_parcel_sales_review_needed"] = True
             result["market_cost_reference"] = somerville_new_construction_reference()

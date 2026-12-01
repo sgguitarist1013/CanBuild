@@ -39,13 +39,36 @@ def parse_card(html, parcel_number, address, pid):
             return int(value) if re.fullmatch(r"[0-9]{1,7}", value) and int(value) > 0 else None
         area = integer(container.select_one("span[id$='_lblBldArea']"))
         year = integer(container.select_one("span[id$='_lblYearBuilt']"))
-        occupancy = [integer(cells[1]) for row in container.find_all("tr")
-                     if len(cells := row.find_all("td", recursive=False)) == 2
-                     and cells[0].get_text(strip=True) == "Occupancy"]
-        if not area or len(occupancy) != 1 or not occupancy[0]:
+        reported = {}
+        for row in container.find_all("tr"):
+            cells = row.find_all("td", recursive=False)
+            if len(cells) == 2:
+                field = cells[0].get_text(strip=True)
+                reported.setdefault(field, []).append(cells[1].get_text(strip=True))
+
+        def count(field, suffix=""):
+            values = reported.get(field, [])
+            if len(values) != 1:
+                return None
+            raw = re.fullmatch(r"([0-9]{1,2})" + suffix, values[0])
+            return int(raw[1]) if raw else None
+
+        occupancy = count("Occupancy")
+        if not area or not occupancy:
             return None
-        buildings.append({"number": int(match[1]), "living_sqft": area,
-                          "reported_occupancy": occupancy[0], "reported_year": year})
+        building = {"number": int(match[1]), "living_sqft": area,
+                    "reported_occupancy": occupancy, "reported_year": year}
+        # Room counts are descriptive and optional. Reject top-coded values
+        # (e.g. "9+ Bedrooms") rather than presenting them as exact counts.
+        for key, field, suffix in (
+            ("reported_beds", "Total Bedrooms:", r" Bedrooms?"),
+            ("reported_full_baths", "Total Bthrms:", ""),
+            ("reported_half_baths", "Total Half Baths:", ""),
+        ):
+            value = count(field, suffix)
+            if value is not None:
+                building[key] = value
+        buildings.append(building)
     if not 1 < len(buildings) <= 12 or [b["number"] for b in buildings] != list(range(1, len(buildings) + 1)):
         return None
     return {"source_url": source, "parcel_number": parcel_number, "buildings": buildings}
@@ -64,3 +87,14 @@ async def retrieve_card(client, parcel_number, address, pid):
             if len(raw) > MAX_CARD_BYTES:
                 return None
     return parse_card(bytes(raw), parcel_number, address, pid)
+
+
+
+def comparison_profile(card):
+    """Whole-property descriptive profile only if every building reports each input."""
+    buildings = (card or {}).get("buildings") or []
+    fields = ("living_sqft", "reported_beds", "reported_full_baths", "reported_half_baths")
+    if not buildings or any(type(b.get(field)) is not int or b[field] < 0
+                            for b in buildings for field in fields):
+        return None
+    return {field: sum(b[field] for b in buildings) for field in fields}

@@ -139,3 +139,26 @@ apply mid-rise standards to NR. Keep §12.1 inclusionary requirements separate.
 records the May 14, 2026 Council ordinance vote and May 20 mayoral approval.
 Its ordinance attachment changes §8.1.6 mid-rise standards and does not replace
 the NR-specific §8.1.4. Recheck the current operative text before any scenario.
+
+### Broader as-is leads are not direct multi-building comparables
+
+The 9 Gorham assessor card's per-building room fields total six bedrooms and
+four full baths. The comparison inputs cannot use the primary-building
+fields alone (five bedrooms, two baths and 2,722 living square feet).
+A new query of the City's assessor feed screened three-family and multi-house
+qualified sales since December 2023, with rings centered on exact parcel
+17-A-6. The following checks are on assessor descriptions, not deed or
+occupancy verification. Exact property cards override the single GIS row;
+a reported building number of 2 in the GIS extract is not evidence of two
+residential structures.
+
+| Sale lead | Distance | Whole-card check |
+| --- | ---: | --- |
+| [53 Paulina](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=3313) | 0.166 mi | One 3,345 sf residential section, 5 bedrooms and 3 full baths; not a separately habitable second building. |
+| [71 Chandler](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=3828) | 0.271 mi | One 3,521 sf section, four bedrooms (two fewer), four full baths. Map civic range is 69–71; exact recorded conveyance still needed. |
+| [11 Endicott](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=2832) | 0.369 mi | One 3,153 sf section, 18.4% smaller (fails ±15%). |
+| [163 Morrison](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=4348) | 0.441 mi | One 3,912 sf section, eight bedrooms, 6,655 sf assessed lot (more than 30% larger than 9 Gorham's approximately 4,996 sf). |
+| [156 Albion](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=6534) | 0.918 mi | Two sections but 4,664 sf combined (20.7% more area, fails ±15%). |
+
+These leads do not qualify as an as-is price cohort. Do not infer a subject
+valuation or the finished condition of the later condo projects from them.

@@ -56,3 +56,23 @@ def test_card_uses_only_fixed_municipal_portal_and_rejects_redirect():
             assert await retrieve_card(client, *ARGS[:2], "3921?override=yes") is None
 
     asyncio.run(run())
+
+
+def test_whole_property_rooms_require_each_building_to_report_an_exact_count():
+    from somerville_assessor import comparison_profile
+
+    def card_section(n, sf, occ, built, beds, baths):
+        return section(n, sf, occ, built).replace("</table>", f"""
+          <tr><td>Total Bedrooms:</td><td>{beds}</td></tr>
+          <tr><td>Total Bthrms:</td><td>{baths}</td></tr>
+          <tr><td>Total Half Baths:</td><td>0</td></tr>
+          </table>""")
+
+    first = card_section(1, "2722", 2, 1910, "5 Bedrooms", 2)
+    second = card_section(2, "1141", 1, 1990, "1 Bedroom", 2)
+    card = parse_card(HEAD + first + second, *ARGS)
+    assert comparison_profile(card) == {"living_sqft": 3863, "reported_beds": 6,
+                                       "reported_full_baths": 4, "reported_half_baths": 0}
+    invalid = parse_card(HEAD + first + second.replace("1 Bedroom", "9+ Bedrooms"), *ARGS)
+    assert len(invalid["buildings"]) == 2 and comparison_profile(invalid) is None
+    assert comparison_profile(parse_card(BODY, *ARGS)) is None

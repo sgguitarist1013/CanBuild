@@ -59,7 +59,7 @@
 <p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
 <details id="partialAssessorBuildings" class="small" hidden><summary>Assessor's building details</summary>
 <p>These are tax assessment records. They do not establish approved units, zoning floor area, or permission to replace a building.</p>
-<ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
+<p id="partialAssessorBuildingTotals" hidden></p><ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
 <p id="partialValue" hidden></p>
 <details id="partialCostReference" class="small" hidden><summary>Local construction cost reference</summary>
 <div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostSource"></p></div>
@@ -939,6 +939,9 @@ function renderPartial(report) {
   $('partialAssessorBuildings').open=false;
   assessList.replaceChildren();
   assessSource.replaceChildren();
+  const totals=buildingCard?.reported_totals, totalLine=$('partialAssessorBuildingTotals');
+  totalLine.hidden=!totals;
+  totalLine.textContent=totals?'Tax card totals across all buildings: '+fmt(totals.living_sqft)+' sq ft living area, '+fmt(totals.reported_beds)+' bedrooms, '+fmt(totals.reported_full_baths)+' full and '+fmt(totals.reported_half_baths)+' half baths.':'';
   if(buildingCard){
     for(const b of buildingCard.buildings){
       const li=document.createElement('li');
