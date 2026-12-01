@@ -1,5 +1,6 @@
 """Preliminary, automatically populated Cambridge C-1 redevelopment scenarios."""
-from math import ceil
+from datetime import date
+from math import ceil, isfinite
 from statistics import quantiles
 
 from valuation import positive_number
@@ -43,20 +44,36 @@ def reserve_affordable(counts, required_area):
 
 
 def matching_condos(references, beds, baths, area):
-    """Select nearby finished-condo proxies without relaxing the unit match."""
-    ranked = sorted((
-        row for row in references
-        if row.get("project_key") and row.get("distance_miles") is not None
+    """Use the tightest local ring with three distinct projects and matched layouts."""
+    def valid_distance(value):
+        return type(value) in (float, int) and isfinite(value) and 0 <= value <= 1
+
+    def transaction_day(row):
+        # Some historical imports lack a sale date. An undated row cannot
+        # outrank a dated transaction within the same distance tier.
+        try:
+            return date.fromisoformat(row.get("sale_date") or "").toordinal()
+        except (ValueError, TypeError):
+            return 0
+
+    eligible = [
+        row for row in references if row.get("project_key")
+        and valid_distance(row.get("distance_miles"))
+        and positive_number(row.get("living_area_sqft"))
         and abs(row["living_area_sqft"] - area) <= .15 * area
         and row.get("bedrooms_reported") == beds and row.get("bathrooms_reported") == baths
-    ), key=lambda row: (row["distance_miles"], abs(row["living_area_sqft"] - area)))
+    ]
+    ranked = sorted(eligible, key=lambda row: (-transaction_day(row), row["distance_miles"],
+                    abs(row["living_area_sqft"] - area)))
     projects = {}
-    for row in ranked:
-        projects.setdefault(row["project_key"], row)
-    ranked = list(projects.values())
-    nearby = [row for row in ranked if row["distance_miles"] <= .5]
-    return nearby[:4] if len(nearby) >= 3 else ranked[:3]
-
+    for radius in (.25, .5, .75, 1):
+        projects = {}
+        for row in ranked:
+            if row["distance_miles"] <= radius:
+                projects.setdefault(row["project_key"], row)
+        if len(projects) >= 3:
+            return list(projects.values())[:4]
+    return list(projects.values())
 
 def pricing(references):
     rates = []

@@ -130,7 +130,7 @@ def test_city_assessor_sales_use_shared_parcel_and_keep_unit_bedrooms():
     ]
 
 
-def test_finished_condos_expand_only_distance_to_third_distinct_project():
+def test_finished_condos_widen_only_until_three_distinct_projects_fit():
     from redevelopment import matching_condos
     base = {"living_area_sqft": 1050, "bedrooms_reported": 2, "bathrooms_reported": 2}
     rows = [
@@ -143,4 +143,22 @@ def test_finished_condos_expand_only_distance_to_third_distinct_project():
         dict(base, project_key="three", distance_miles=.55),
         dict(base, project_key="four", distance_miles=.7),
     ]
-    assert [r["project_key"] for r in matching_condos(rows, 2, 2, 1050)] == ["one", "two", "three"]
+    assert [r["project_key"] for r in matching_condos(rows, 2, 2, 1050)] == ["one", "two", "three", "four"]
+
+
+def test_finished_condos_use_tightest_ring_then_newest_and_never_go_beyond_one_mile():
+    from redevelopment import matching_condos
+    base = {"living_area_sqft": 1050, "bedrooms_reported": 2, "bathrooms_reported": 2}
+    rows = [
+        dict(base, project_key="same", distance_miles=.1, sale_date="2025-01-02"),
+        dict(base, project_key="same", distance_miles=.1, sale_date="2026-11-02"),
+        dict(base, project_key="b", distance_miles=.22, sale_date="2026-09-20"),
+        dict(base, project_key="c", distance_miles=.25, sale_date="2026-06-20"),
+        dict(base, project_key="d", distance_miles=.26, sale_date="2026-11-25"),
+        dict(base, project_key="out", distance_miles=1.02, sale_date="2026-11-30"),
+        dict(base, project_key="invalid", distance_miles=-.2, sale_date="2026-11-30"),
+    ]
+    matches = matching_condos(rows, 2, 2, 1050)
+    assert [x["project_key"] for x in matches] == ["same", "b", "c"]
+    assert matches[0]["sale_date"] == "2026-11-02"
+    assert [x["project_key"] for x in matching_condos(rows[:3] + rows[-2:], 2, 2, 1050)] == ["same", "b"]
