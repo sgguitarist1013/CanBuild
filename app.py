@@ -37,6 +37,7 @@ configure_monitoring()
 
 ROOT=Path(__file__).parent
 VERSION = "0.16.13"
+PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
 app.mount("/static",StaticFiles(directory=ROOT/"static"),name="static")
 CENSUS="https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress"
@@ -124,7 +125,13 @@ def decide_zoning_review(revision: int, decision: ZoningReviewDecision, authoriz
 
 async def search_zoning_sources(city, district, registered_url, section_urls=()):
     try:
-        return await zoning_research.cache().search(city, district, registered_url, section_urls)
+        # This is source discovery, not the parcel's verified zoning decision.
+        # Keep warming the shared cache, but never queue the address report
+        # behind an optional ordinance crawl for its full timeout.
+        return await zoning_research.cache().search(
+            city, district, registered_url, section_urls,
+            wait_seconds=PROPERTY_ZONING_RESEARCH_WAIT_SECONDS,
+        )
     except (OSError, sqlite3.Error):
         return None
 

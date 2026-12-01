@@ -2,6 +2,7 @@ import asyncio
 
 from fastapi.testclient import TestClient
 import httpx
+import pytest
 
 import app as server
 import cambridge_parcels as city
@@ -45,7 +46,8 @@ def test_geometry_must_match_and_be_close_to_registered_address():
     asyncio.run(check())
 
 
-def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(monkeypatch):
+@pytest.mark.parametrize("slow_ordinance_source", [False, True])
+def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(monkeypatch, tmp_path, slow_ordinance_source):
     seen=[]
     pt=city.point_for(address("21"))
     def respond(req):
@@ -68,7 +70,15 @@ def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(mo
         return {}
     monkeypatch.setattr(server.municipal_zoning,"cambridge_lookup",zoning)
     monkeypatch.setattr(server.municipal_zoning,"multifamily_screen",overlays)
-    monkeypatch.setattr(server,"search_zoning_sources",overlays)
+    if slow_ordinance_source:
+        cache = server.zoning_research.ResearchCache(tmp_path / "zoning.sqlite")
+        async def slow_discovery(*args):
+            await asyncio.Event().wait()
+        monkeypatch.setattr(server.zoning_research, "cache", lambda: cache)
+        monkeypatch.setattr(server.zoning_research, "discover", slow_discovery)
+        monkeypatch.setattr(server, "PROPERTY_ZONING_RESEARCH_WAIT_SECONDS", 0.01)
+    else:
+        monkeypatch.setattr(server,"search_zoning_sources",overlays)
     result=TestClient(server.app).get("/api/property",params={"address":"21–23 Hunting Street, Cambridge, MA"}).json()
     assert len(seen)==3
     assert result["parcel_record"]["parcel_number"]=="36-13"

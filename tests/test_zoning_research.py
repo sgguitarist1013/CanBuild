@@ -87,6 +87,41 @@ def test_failed_refresh_preserves_reviewed_sources_and_records_status(tmp_path):
     assert "incomplete" in zr.public_report(refreshed, "cache")["status"]
 
 
+def test_address_report_can_stop_waiting_without_cancelling_shared_refresh(tmp_path, monkeypatch):
+    import app as server
+    cache = zr.ResearchCache(tmp_path / "research.sqlite")
+    monkeypatch.setattr(zr, "cache", lambda: cache)
+    monkeypatch.setattr(server, "PROPERTY_ZONING_RESEARCH_WAIT_SECONDS", 0.01)
+
+    async def run():
+        started, release = asyncio.Event(), asyncio.Event()
+        count = 0
+
+        async def discover(city, district, registered):
+            nonlocal count
+            count += 1
+            started.set()
+            await release.wait()
+            return {"sources": [{"url": zr.WEBSITES[city], "title": "Ordinance", "digest": "new"}],
+                    "candidates": []}
+
+        monkeypatch.setattr(zr, "discover", discover)
+        first = asyncio.create_task(server.search_zoning_sources("Somerville", "NR", None))
+        await asyncio.wait_for(started.wait(), 1)
+        interim = await asyncio.wait_for(first, 1)
+        assert "in progress" in interim["status"]
+        assert "rule_candidates" not in interim
+        assert cache.current("SOMERVILLE", "NR") is None
+        assert not cache.inflight[("SOMERVILLE", "NR")].done()
+        other = await asyncio.wait_for(server.search_zoning_sources("Somerville", "NR", None), 1)
+        assert other == interim and count == 1
+        release.set()
+        refreshed = await asyncio.wait_for(cache.inflight[("SOMERVILLE", "NR")], 1)
+        assert refreshed and (await server.search_zoning_sources("Somerville", "NR", None))["lookup"] == "cache"
+
+    asyncio.run(run())
+
+
 def test_review_endpoint_requires_configured_secret(tmp_path, monkeypatch):
     cache = zr.ResearchCache(tmp_path / "research.sqlite")
     monkeypatch.setattr(zr, "cache", lambda: cache)
