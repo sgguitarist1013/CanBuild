@@ -141,3 +141,41 @@ async def test_exact_somerville_permits_keep_estimated_costs_and_cottage_scope_s
     assert "B26-001179" not in permits_by_id
     assert all("construction_evidence" not in permits_by_id[id] for id in
                ("B26-001177", "B26-001178", "B26-001180", "B26-001181"))
+
+
+@pytest.mark.anyio
+async def test_somerville_forward_foundation_link_requires_unambiguous_same_parcel():
+    common = {"application_address": "37 Kingston St, Somerville", "application_type": "Building Permit",
+              "parcel_number": "017-J-00009-000000", "status": "Issued", "issue_date": "2026-09-04"}
+
+    def row(id, description, cost=20000, **changes):
+        return {**common, **changes, "application_number": id,
+                "project_description_or_business_name": description, "estimated_construction_cost": cost}
+
+    def handler(request):
+        return httpx.Response(200, json=[
+            row("B24-002311", "Foundation permit only: New cottage at the rear of the main building/lot."),
+            row("B25-001494", "New construction of cottage, see B24-002311 for Foundation", 350000),
+            row("B25-001467", "SEE B25-001494. New cottage.", 350000, status="Withdrawn"),
+            row("B25-001500", "Construct main building, see B24-002311 for Foundation", 550000,
+                parcel_number="017-J-00009-000001"),
+            row("B25-001501", "Backyard cottage foundation only. See B25-001502."),
+            row("B25-001502", "New cottage"),
+            row("B25-001503", "New cottage, see B25-001501 for the Foundation"),
+            row("B25-001504", "Foundation: Main structure"),
+            row("B25-001505", "Addition. Unrelated record: B25-001504."),
+        ])
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        records, _ = await permits.somerville_applications(client, "37 Kingston Street", "17-J-9")
+    by_id = {r["permit_id"]: r for r in records}
+    def evidence(id):
+        return by_id[id]["construction_evidence"]
+    assert evidence("B24-002311")["related_construction_application"] == "B25-001494"
+    assert evidence("B25-001494")["scope"] == "reported_work"
+    assert evidence("B25-001494")["declared_estimate"] == 350000
+    assert "construction_evidence" not in by_id["B25-001467"]
+    assert evidence("B25-001501")["scope"] == "foundation_only"
+    assert "related_construction_application" not in evidence("B25-001501")
+    assert evidence("B25-001504")["scope"] == "foundation_only"
+    assert "related_construction_application" not in evidence("B25-001504")

@@ -178,11 +178,13 @@ async def somerville_applications(client, address, parcel):
 def attach_somerville_construction_evidence(construction, duplicates):
     """Report declared scope, not costs paid, sums, or dwelling counts."""
     scopes = {}
+    descriptions = {}
     for pid, (item, row) in construction.items():
-        if pid in duplicates:
+        if pid in duplicates or compact(row.get("status"), 80).casefold().startswith("withdrawn"):
             continue
         description = compact(row.get("project_description_or_business_name"), 2400)
-        if re.match(r"^(?:foundation\s+only\b|foundation\s+permit\b)", description, re.I):
+        descriptions[pid] = description.upper()
+        if re.match(r"^(?:(?:back\s?yard cottage )?foundation\s+only\b|foundation\s+permit\b|foundation\s*:)", description, re.I):
             scope = "foundation_only"
         elif re.match(r"^(?:interior )?(?:gut )?demo(?:lition)? only\b", description, re.I):
             scope = "demolition_only"
@@ -195,18 +197,41 @@ def attach_somerville_construction_evidence(construction, duplicates):
             evidence["declared_estimate"] = float(raw)
         if "declared_estimate" in evidence or scope != "reported_work":
             item["construction_evidence"] = evidence
-    for pid, scope in scopes.items():
+
+    def refs_for(pid):
+        return set(re.findall(r"\bB\d{2}-\d{6}\b", descriptions[pid])) - {pid}
+
+    def full_parcel(pid):
+        return compact(construction[pid][1].get("parcel_number"), 40).upper()
+
+    forward = {}
+    for parent, scope in scopes.items():
+        if scope != "reported_work":
+            continue
+        refs = refs_for(parent)
+        if len(refs) != 1:
+            continue
+        child = next(iter(refs))
+        if scopes.get(child) != "foundation_only" or full_parcel(child) != full_parcel(parent):
+            continue
+        # A reference from the main application must expressly identify the
+        # other application as foundation work, not merely mention its ID.
+        token = re.escape(child)
+        if re.search(rf"\bFOUNDATION(?:[- ]ONLY)? (?:PERMIT )?{token}\b|"
+                     rf"\b{token} FOR (?:THE )?FOUNDATION\b", descriptions[parent]):
+            forward.setdefault(child, set()).add(parent)
+
+    for child, scope in scopes.items():
         if scope != "foundation_only":
             continue
-        item, row = construction[pid]
-        text = compact(row.get("project_description_or_business_name"), 2400).upper()
-        refs = set(re.findall(r"\bB\d{2}-\d{6}\b", text)) - {pid}
-        # Withhold the link if text is ambiguous or the matching parent row is
-        # missing. A linked application may be unissued; this is not approval.
-        if len(refs) == 1:
-            parent = refs.pop()
-            if scopes.get(parent) == "reported_work":
-                item["construction_evidence"]["related_construction_application"] = parent
+        refs = refs_for(child)
+        if len(refs) > 1:
+            continue
+        candidates = forward.get(child, set()) | refs
+        if len(candidates) == 1:
+            parent = next(iter(candidates))
+            if scopes.get(parent) == "reported_work" and full_parcel(child) == full_parcel(parent):
+                construction[child][0]["construction_evidence"]["related_construction_application"] = parent
 
 
 async def somerville_occupancy_index(client, address, parcel):
