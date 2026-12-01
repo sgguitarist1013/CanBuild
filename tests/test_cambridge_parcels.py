@@ -68,6 +68,7 @@ def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(mo
         return {}
     monkeypatch.setattr(server.municipal_zoning,"cambridge_lookup",zoning)
     monkeypatch.setattr(server.municipal_zoning,"multifamily_screen",overlays)
+    monkeypatch.setattr(server,"search_zoning_sources",overlays)
     result=TestClient(server.app).get("/api/property",params={"address":"21–23 Hunting Street, Cambridge, MA"}).json()
     assert len(seen)==3
     assert result["parcel_record"]["parcel_number"]=="36-13"
