@@ -2,6 +2,8 @@
 import asyncio
 from datetime import date, datetime
 from io import BytesIO
+import json
+from pathlib import Path
 import re
 from time import monotonic
 from urllib.parse import unquote, urljoin, urlsplit
@@ -17,6 +19,8 @@ CITY = "https://www.somervillema.gov/departments/ospcd/planning-and-zoning/repor
 ARCHIVE = "https://somervillema-live.s3.us-east-1.amazonaws.com/s3fs-public/d6archive/reports-decisions-2000-2016.html"
 MAX_PAGES = 3
 ARCHIVE_TTL = 86400
+CERT_LINKS = Path(__file__).parent / "static_data" / "somerville_certificate_links.json"
+CERT_LINKS_MAX_AGE_DAYS = 14
 _archive_cache = None
 
 
@@ -79,6 +83,10 @@ def current_page(soup, query, subject):
         control = view.select_one(f'input[name="{field}"]')
         if control is None or control.get("value", "") != value:
             raise ValueError("City decision search did not preserve filters")
+    return current_rows(view, subject), bool(view.select_one('.pager__item--next, .pager-next, a[rel="next"]'))
+
+
+def current_rows(view, subject=None):
     rows = []
     for tr in view.select("tbody tr"):
         street = tr.select_one(".views-field-field-street-name")
@@ -87,13 +95,13 @@ def current_page(soup, query, subject):
         if not street or not number or not identifier:
             continue
         st, n = (node.get_text(" ", strip=True) for node in (street, number))
-        if street_tokens(f"{n} {st}") == subject:
+        if subject is None or street_tokens(f"{n} {st}") == subject:
             row = case(st, n, identifier.get_text(" ", strip=True),
                        tr.select_one(".views-field-field-decision-file"), CITY,
                        tr.select_one(".views-field-field-attachments"))
             if row:
                 rows.append(row)
-    return rows, bool(view.select_one('.pager__item--next, .pager-next, a[rel="next"]'))
+    return rows
 
 
 async def current_lookup(client, subject):
@@ -210,6 +218,35 @@ async def add_certificate_fields(client, doc, subject, parcel):
         return
 
 
+def fallback_certificate_links(subject, today=None):
+    """A small positive-only snapshot; absence is not evidence about an address."""
+    today = today or date.today()
+    try:
+        with CERT_LINKS.open(encoding="utf-8") as fh:
+            data = json.loads(fh.read(128_000))
+        captured = date.fromisoformat(data["captured_on"])
+        rows = data["cases"]
+        if (data["source_url"] != CITY or data["scope"] != "explicit_certificate_links_only"
+                or not isinstance(rows, list) or not 0 <= (today - captured).days <= CERT_LINKS_MAX_AGE_DAYS):
+            return None, []
+        matches = []
+        for row in rows:
+            address, identifier = row["address"], row["case_id"]
+            if (not isinstance(address, str) or street_tokens(address) != subject
+                    or not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9& /-]{3,40}", identifier)):
+                continue
+            certificates = list(dict.fromkeys(
+                url for doc in row["certificate_documents"] if (url := decision_url(doc["source_url"], CITY))
+            ))[:2]
+            if certificates:
+                matches.append({"address": address, "case_id": identifier,
+                                "certificate_documents": [{"source_url": u} for u in certificates],
+                                "decision_urls": [u for x in row["decision_urls"] if (u := decision_url(x, CITY))][:4]})
+        return captured.isoformat(), matches
+    except (OSError, TypeError, ValueError, KeyError, AttributeError):
+        return None, []
+
+
 async def lookup(client, address, parcel=None):
     subject = street_tokens(address.split(",", 1)[0])
     if len(subject) < 2 or not re.fullmatch(r"[0-9]+[A-Z]?(?:-[0-9]+[A-Z]?)?", subject[0]):
@@ -217,7 +254,13 @@ async def lookup(client, address, parcel=None):
     results = await asyncio.gather(current_lookup(client, subject), archive_lookup(client, subject),
                                    return_exceptions=True)
     sources, cases = [], {}
-    for result, name, url in zip(results, ("City zoning decision index", "City legacy zoning archive"), (CITY, ARCHIVE)):
+    lookups = [(results[0], "City zoning decision index", CITY, None),
+               (results[1], "City legacy zoning archive", ARCHIVE, None)]
+    if isinstance(results[0], Exception):
+        captured, matches = fallback_certificate_links(subject)
+        if matches:
+            lookups.append(((matches, False), "City certificate links (dated fallback)", CITY, captured))
+    for result, name, url, captured in lookups:
         if isinstance(result, Exception):
             status = "unavailable"
         else:
@@ -235,7 +278,10 @@ async def lookup(client, address, parcel=None):
                 existing["certificate_documents"].extend(dict(doc) for doc in row["certificate_documents"]
                                                          if doc["source_url"] not in known)
                 existing["certificate_documents"] = existing["certificate_documents"][:2]
-        sources.append({"name": name, "status": status, "source_url": url})
+        source = {"name": name, "status": status, "source_url": url}
+        if captured:
+            source["captured_on"] = captured
+        sources.append(source)
     if re.fullmatch(r"\d{1,3}-[A-Z]-\d{1,5}", (parcel or "").upper()):
         docs = [doc for row in cases.values() for doc in row["certificate_documents"]]
         await asyncio.gather(*(add_certificate_fields(client, doc, subject, parcel) for doc in docs[:2]),

@@ -285,3 +285,20 @@ for this building type. This does not establish a total on the parcel,
 eligibility of a cottage/ADU, building placement, or existing lawful use.
 A density formula elsewhere must use the district's adopted denominator
 and its defined area basis, not automatically assume lot area.
+
+### Hosted-index outage fallback
+
+The upstream city decision page is queried first. If it fails, the
+preview can consult a dated snapshot of explicitly labeled certificate
+links obtained from the same public index. It contains no applicant or
+owner names, no copied PDF, and no extracted approval data. This is a
+positive-only reference: a missing fallback row says nothing about a
+property. The City index remains marked unavailable, and a successful
+live no-match supersedes the snapshot. When a link is present, the app
+still reads the official PDF with the same exact address-and-parcel
+check and labels any number as a dated statement, not current approval.
+A snapshot older than two weeks is ignored. To refresh, run
+`python scripts/refresh_somerville_certificate_links.py` from an
+authorized environment that can normally reach the publicly documented
+index. The command respects the City's robots policy and fails without
+overwriting the preceding snapshot if a page fails or pagination changes.

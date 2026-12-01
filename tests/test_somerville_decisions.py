@@ -106,3 +106,51 @@ async def test_extracted_fields_do_not_cross_parcel_identity_through_archive_cac
     assert good["cases"][0]["certificate_documents"][0]["residential_units_on_certificate"] == 7
     assert bad["cases"][0]["certificate_documents"] == [{"source_url": url}]
     assert not any("legal" in k or "approved" in k for k in good["cases"][0]["certificate_documents"][0])
+
+
+@pytest.mark.anyio
+async def test_city_outage_uses_fresh_exact_positive_links_only(tmp_path, monkeypatch):
+    import json
+    from datetime import date, timedelta
+    from parcel_engine import street_tokens
+
+    path = tmp_path / "cached-links.json"
+    monkeypatch.setattr(s, "CERT_LINKS", path)
+    url = "https://s3.amazonaws.com/somervillema-live/s3fs-public/test.pdf"
+    data = {"source_url": s.CITY, "scope": "explicit_certificate_links_only",
+            "captured_on": date.today().isoformat(), "cases": [
+                {"address": "118 College Avenue", "case_id": "ZP23-000032", "decision_urls": [],
+                 "certificate_documents": [{"source_url": url}]},
+                {"address": "118 College Place", "case_id": "Bad 018", "decision_urls": [],
+                 "certificate_documents": [{"source_url": url}]},
+            ]}
+    path.write_text(json.dumps(data))
+
+    async def unavailable(*args):
+        raise ValueError("source unavailable")
+
+    async def empty(*args):
+        return [], False
+
+    async def read(client, doc, subject, parcel):
+        if fields := s.certificate_fields(_CERT_TEXT, subject, parcel):
+            doc.update(fields)
+
+    monkeypatch.setattr(s, "current_lookup", unavailable)
+    monkeypatch.setattr(s, "archive_lookup", empty)
+    monkeypatch.setattr(s, "add_certificate_fields", read)
+    positive = await s.lookup(None, "118 College Avenue", "15-E-10")
+    assert positive["sources"][0]["status"] == "unavailable"
+    assert positive["sources"][2]["captured_on"] == data["captured_on"]
+    assert [c["case_id"] for c in positive["cases"]] == ["ZP23-000032"]
+    assert positive["cases"][0]["certificate_documents"][0]["residential_units_on_certificate"] == 7
+    negative = await s.lookup(None, "9 Gorham Street", "17-A-6")
+    assert negative["sources"][0]["status"] == "unavailable"
+    assert len(negative["sources"]) == 2 and not negative["cases"]
+    bad_parcel = await s.lookup(None, "118 College Avenue", "15-E-11")
+    assert bad_parcel["cases"][0]["certificate_documents"] == [{"source_url": url}]
+    monkeypatch.setattr(s, "current_lookup", empty)
+    live = await s.lookup(None, "118 College Avenue", "15-E-10")
+    assert live["sources"][0]["status"] == "no_matches" and not live["cases"]
+    tomorrow = date.today() + timedelta(days=s.CERT_LINKS_MAX_AGE_DAYS + 1)
+    assert s.fallback_certificate_links(street_tokens("118 College Ave"), tomorrow) == (None, [])

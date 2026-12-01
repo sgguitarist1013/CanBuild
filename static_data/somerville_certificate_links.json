@@ -1,0 +1,19 @@
+{
+  "captured_on": "2026-12-01",
+  "cases": [
+    {
+      "address": "118 College Ave",
+      "case_id": "ZP23-000032",
+      "certificate_documents": [
+        {
+          "source_url": "https://s3.amazonaws.com/somervillema-live/s3fs-public/2023-10/College%20Ave%20118%20-%20Certificate%20of%20Occupancy%202023.pdf"
+        }
+      ],
+      "decision_urls": [
+        "https://s3.amazonaws.com/somervillema-live/s3fs-public/2023-10/College%20Ave%20118%20-%20ZP23-000032%20-%20Admin%20Appeal%20-%20Decision%20-%20Stamped.pdf"
+      ]
+    }
+  ],
+  "scope": "explicit_certificate_links_only",
+  "source_url": "https://www.somervillema.gov/departments/ospcd/planning-and-zoning/reports-and-decisions"
+}

@@ -594,7 +594,8 @@ async function loadPermits() {
       heading.textContent='City zoning decisions';section.append(heading);
       const note=document.createElement('p');note.textContent=planning.notice;section.append(note);
       for(const source of planning.sources) {
-        permitLink(section,source.name+': '+source.status.replaceAll('_',' '),source.source_url);
+        permitLink(section,source.name+': '+source.status.replaceAll('_',' ')+
+          (source.captured_on?' · checked '+source.captured_on:''),source.source_url);
       }
       for(const item of planning.cases){
         const row=document.createElement('p');row.textContent=item.case_id+' · '+item.address+' ';
