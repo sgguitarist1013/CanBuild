@@ -25,6 +25,7 @@ from redevelopment import analyze_redevelopment
 from research_pipeline import guard_report, public_report
 import zoning_research
 import somerville
+import somerville_amendments
 import registry
 import registry_research
 from valuation import current_valuation
@@ -197,6 +198,12 @@ async def permit_history(municipality: str = Query(min_length=2, max_length=80, 
             return await permit_research.search(client, municipality, address, parcel)
     except (httpx.HTTPError, ValueError, TypeError):
         return {**(permit_research.coverage(municipality) or {}), "status": "unavailable", "records": []}
+
+
+@app.get("/api/somerville/nr-amendments")
+async def nr_amendments():
+    async with httpx.AsyncClient() as client:
+        return await somerville_amendments.lookup(client)
 
 
 CENSUS_GEOGRAPHIES = "https://www.census.gov/data/what-is-data-census-gov/guidance-for-data-users/frequently-asked-questions/how-do-i-search-by-address-using-the-census-geocoder.html"

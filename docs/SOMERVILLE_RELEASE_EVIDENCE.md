@@ -72,3 +72,7 @@ current lawful structure count, unit count, gross floor area, lot coverage
 under the ordinance, nonconforming rights or replacement approvals. Do not
 use the footprints as a legal-unit or redevelopment verification input.
 [Somerville Buildings layer](https://cos-geoportal.somervillema.gov/server/rest/services/enCodePlus/Buildings/MapServer/0).
+
+### Legislative action versus effective rules
+
+The Somerville NR preview can check the city action history for selected files on demand. Verified in late November 2026: city file 26-0287 has a June 25 Council vote and June 29 mayoral approval; 26-1336 was tabled November 24 despite the misleading populated enactment field; 26-1337 has the November 24 Council vote but the official file still showed mayoral review pending. 26-1526 and 26-1579 were still referrals. These are procedural records, not a comprehensive amendment ledger or proof of effective dates or parcel rights. Check state 760 CMR 71.00 separately for protected ADUs; the status of Somerville’s amendment does not turn off state rules. A live source failure must not cause a proposal to be used as law, and this connector does not set the current-rules verification flag.

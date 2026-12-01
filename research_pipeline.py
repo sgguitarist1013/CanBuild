@@ -248,6 +248,8 @@ def public_report(report):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
         if verified and str((report.get("municipality_match") or {}).get("municipality")).upper() == "SOMERVILLE":
             result["market_cost_reference"] = somerville_new_construction_reference()
+            if (result.get("mapped_zoning") or {}).get("district", "").strip().upper() in {"NR", "NEIGHBORHOOD RESIDENCE"}:
+                result["municipal_amendments_available"] = True
             allowed = {source: name for name, source, _ in SOMERVILLE_PARCEL_SCREENS}
             mapped = []
             seen = set()

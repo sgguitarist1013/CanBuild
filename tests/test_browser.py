@@ -519,3 +519,28 @@ def test_somerville_cost_reference_is_collapsed_and_distinct_from_a_budget(page,
     expect(page.locator("#partialCostContext")).to_contain_text("not a range, a current bid, or a budget")
     expect(page.locator("#partialCostSource a")).to_have_attribute("href", payload["market_cost_reference"]["source_url"])
     expect(page.locator("#results")).to_be_hidden()
+
+
+def test_somerville_amendments_disclose_council_status_without_granting_rights(page, app_url):
+    payload = {"ready": False, "parcel_record": {
+        "match": "verified_address", "assessor_site_address": "9 GORHAM ST", "parcel_number": "17-A-6",
+    }, "municipal_amendments_available": True}
+    calls = []
+    def response(route):
+        calls.append(1)
+        route.fulfill(json={"notice": "Actions do not establish effective zoning or parcel rights.",
+            "cases": [{"file_number":"26-1336","subject":"Local accessory dwelling amendment",
+                       "status":"Tabled by City Council","last_action_date":"2026-11-24",
+                       "last_action":"Laid on the table","source_url":"https://somervillema.legistar.com/"}]})
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.route("**/api/somerville/nr-amendments", response)
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("9 Gorham Street, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    expect(page.get_by_text("Recent zoning actions to verify")).to_be_visible()
+    assert not calls
+    page.get_by_text("Recent zoning actions to verify").click()
+    expect(page.locator("#partialAmendmentList")).to_contain_text("Tabled by City Council")
+    expect(page.locator("#partialAmendmentStatus")).to_contain_text("do not establish")
+    expect(page.locator("#results")).to_be_hidden()

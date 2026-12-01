@@ -51,6 +51,9 @@
 <p id="partialSource" class="small muted"></p>
 <p id="partialZoning" hidden><span></span> <a target="_blank" rel="noopener noreferrer">Municipal map ↗</a></p>
 <details id="partialMappedChecks" class="small" hidden><summary>Municipal map checks</summary><p>These are mapped intersections, not legal clearance. Maps can omit later changes and site-specific restrictions.</p><ul id="partialMappedList"></ul></details>
+<details id="partialAmendments" class="small" hidden><summary>Recent zoning actions to verify</summary>
+<p id="partialAmendmentStatus" role="status"></p><ul id="partialAmendmentList"></ul><p id="partialAmendmentState"></p>
+</details>
 <p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
 <p id="partialValue" hidden></p>
 <details id="partialCostReference" class="small" hidden><summary>Local construction cost reference</summary>
@@ -723,10 +726,47 @@ if(screen){
 }
 }
 async function jsonResponse(url,options={}){const r=await fetch(url,{...options,headers:{Accept:'application/json',...(options.headers||{})}});if(!(r.headers.get('content-type')||'').includes('json'))throw Error('The server returned an error page instead of property data. Please try again shortly.');const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:Array.isArray(d.detail)?d.detail.map(x=>x.msg).join('; '):'The property service is unavailable.');return d}
+let amendmentLookup=0;
+function resetAmendments(report){
+  const version=++amendmentLookup, panel=$('partialAmendments'), status=$('partialAmendmentStatus');
+  const list=$('partialAmendmentList'), state=$('partialAmendmentState');
+  panel.hidden=!report.municipal_amendments_available;
+  panel.open=false;
+  list.replaceChildren();
+  state.replaceChildren();
+  status.textContent='';
+  let busy=false, loaded=false;
+  panel.ontoggle=async ()=>{
+    if(!panel.open||panel.hidden||busy||loaded)return;
+    busy=true;
+    status.textContent='Checking City Council records…';
+    list.replaceChildren();
+    state.replaceChildren();
+    try{
+      const data=await jsonResponse('/api/somerville/nr-amendments');
+      if(version!==amendmentLookup)return;
+      status.textContent=data.notice;
+      for(const row of data.cases){
+        const item=document.createElement('li');
+        item.textContent=row.subject+': '+row.status+
+          (row.last_action_date?' · '+row.last_action_date+' · '+row.last_action:'')+'. ';
+        permitLink(item,'City file '+row.file_number+' ↗',row.source_url);
+        list.append(item);
+      }
+      permitLink(state,'State protected accessory dwelling unit rules ↗',data.state_adu_url);
+      loaded=data.cases.some(row=>row.last_action_date);
+    }catch{
+      if(version===amendmentLookup)status.textContent='Could not check City Council records. Reopen this section to retry.';
+    }finally{
+      busy=false;
+    }
+  };
+}
 function renderPartial(report) {
   last=report;
   $('partialPermitSlot').append($('permitDetails'));
   resetPermits(report);
+  resetAmendments(report);
   const card=$('partialReport'), record=report.parcel_record, title=$('partialTitle');
   const choices=$('partialCandidates'), checks=$('partialCheckList');
   const candidates=report.parcel_candidates||[];

@@ -1,0 +1,81 @@
+"""Live procedural evidence for selected Somerville Neighborhood Residence files."""
+import asyncio
+from datetime import datetime
+
+from bs4 import BeautifulSoup
+import httpx
+
+BASE = "https://somervillema.legistar.com/LegislationDetail.aspx"
+STATE_ADU = "https://www.mass.gov/regulations/760-CMR-7100-protected-use-accessory-dwelling-units"
+CASES = (
+    ("26-0287", "Dormers and building components", "E3F222E6-F150-46A6-891A-4A037E048555", 7928004),
+    ("26-1336", "Local protected accessory dwelling unit amendment", "BDA4EB37-6E30-4D74-8E67-D22F87187690", 8203334),
+    ("26-1337", "Principal entrance standards", "83ECCEC9-20F6-4498-A7A4-1ED17C1D085D", 8203335),
+    ("26-1526", "Accessory structure standards", "56F0476C-2D7A-448B-AB92-41E5C7BA315E", 8294744),
+    ("26-1579", "Proposed upzoning overlay", "8AB421F7-BB3C-47B1-9851-35BB0CBC23D0", 8297380),
+)
+
+
+def parse_status(content, file_number):
+    """Read verified action rows, never the generic 'Enactment date' field."""
+    soup = BeautifulSoup(content, "html.parser")
+    identity = soup.select_one('[id$="_lblFile2"]')
+    status = soup.select_one('[id$="_lblStatus2"]')
+    if not identity or identity.get_text(strip=True) != file_number or not status:
+        raise ValueError("Legislation file identity not verified")
+    header = status.get_text(" ", strip=True)
+    # The history grid emits action rows in two alternating styles.
+    actions = []
+    for row in soup.select('[id$="_pageHistory"] tr.rgRow, [id$="_pageHistory"] tr.rgAltRow'):
+        kind = row.find_all("td", recursive=False)
+        if len(kind) < 5:
+            continue
+        fields = [cell.get_text(" ", strip=True) for cell in kind[:5]]
+        try:
+            day = datetime.strptime(fields[0], "%m/%d/%Y").date()
+        except ValueError:
+            continue
+        if fields[2] not in {"City Council", "Land Use Committee"} or not fields[3]:
+            continue
+        actions.append((day, *fields[2:]))
+    if not actions:
+        raise ValueError("No validated legislative history")
+    latest_day, body, action, result = max(actions, key=lambda row: row[0])
+    approval = any(a == "Ordinance ordained" and b == "City Council" and r == "Pass"
+                   for _, b, a, r in actions)
+    mayor = any(a == "Mayoral Approval" for _, _, a, _ in actions)
+    if header == "Ordained" and approval and mayor:
+        state = "Council and mayoral approval recorded"
+    elif header == "Tabled" and any(a == "Laid on the table" and b == "City Council"
+                                    for _, b, a, _ in actions):
+        state = "Tabled by City Council"
+    elif header == "Approved, Awaiting Mayoral Review" and approval and not mayor:
+        state = "Council approved; mayoral review not confirmed"
+    elif header == "Referred for Recommendation" and action == "Referred for recommendation":
+        state = "Referred; no adoption verified"
+    else:
+        state = "Procedural status requires review"
+    return {"status": state, "last_action": action, "last_action_date": latest_day.isoformat(), "body": body}
+
+
+async def _lookup(client, case):
+    number, subject, guid, matter = case
+    url = f"{BASE}?GUID={guid}&ID={matter}"
+    row = {"file_number": number, "subject": subject, "source_url": url}
+    try:
+        async with client.stream("GET", url, timeout=httpx.Timeout(10, connect=6), follow_redirects=False) as response:
+            response.raise_for_status()
+            data = bytearray()
+            async for chunk in response.aiter_bytes():
+                data.extend(chunk)
+                if len(data) > 500_000:
+                    raise ValueError("Legislation page exceeds limit")
+        return {**row, **parse_status(bytes(data), number)}
+    except (httpx.HTTPError, ValueError):
+        return {**row, "status": "Official status unavailable"}
+
+
+async def lookup(client):
+    cases = await asyncio.gather(*(_lookup(client, case) for case in CASES))
+    return {"cases": cases, "state_adu_url": STATE_ADU,
+            "notice": "Selected city files only. Actions do not establish effective zoning or parcel rights. Review the ordinance, effective dates, overlays and state law separately."}
