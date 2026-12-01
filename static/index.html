@@ -114,6 +114,7 @@
 <summary>Building permits and applications</summary>
 <p id="permitStatus" class="small muted" role="status"></p>
 <div id="permitOccupancy" class="small"></div>
+<div id="permitPlanning" class="small"></div>
 <div id="permitRecords"></div>
 <div id="permitSources" class="links"></div>
 <p class="small muted">A permit record does not establish completion, legal occupancy, or approval for a future project.</p>
@@ -533,12 +534,15 @@ function resetPermits(report) {
   $('permitDetails').hidden=!coverage;
   $('permitRecords').replaceChildren();
   $('permitOccupancy').replaceChildren();
+  $('permitPlanning').replaceChildren();
   $('permitSources').replaceChildren();
   $('retryPermits').hidden=true;
   $('permitStatus').textContent=coverage?.coverage_note||'';
   if(!coverage) return;
   permitLink($('permitSources'),'City open-data source',coverage.source_url);
   permitLink($('permitSources'),'City permit lookup',coverage.official_lookup_url);
+  if(last===report && report.parcel_record?.match==='verified_address' &&
+     coverage.municipality?.toUpperCase()==='SOMERVILLE') loadPermits();
 }
 
 async function loadPermits() {
@@ -582,6 +586,21 @@ async function loadPermits() {
         section.append(line);
       }
       permitLink(section,'City application index ↗',index.source_url);
+    }
+    if(data.planning_decisions?.sources?.length){
+      const planning=data.planning_decisions, section=$('permitPlanning');
+      const heading=document.createElement('strong');
+      heading.textContent='City zoning decisions';section.append(heading);
+      const note=document.createElement('p');note.textContent=planning.notice;section.append(note);
+      for(const source of planning.sources) {
+        permitLink(section,source.name+': '+source.status.replaceAll('_',' '),source.source_url);
+      }
+      for(const item of planning.cases){
+        const row=document.createElement('p');row.textContent=item.case_id+' · '+item.address+' ';
+        if(!item.decision_urls.length) row.append('No decision document listed.');
+        for(const url of item.decision_urls) permitLink(row,'City decision document',url);
+        section.append(row);
+      }
     }
     for(const entry of data.records){
       const row=document.createElement('div');

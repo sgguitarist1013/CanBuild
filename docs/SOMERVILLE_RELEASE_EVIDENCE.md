@@ -238,3 +238,21 @@ previous face width maximum and retains new conditions on projections. Do
 not infer an extra story, buildable area, or approval for a particular
 carriage house. The preview displays this adopted-text scope only if the live
 approval history and exact attachment still match.
+
+### Address-only city decision search
+
+The verified Somerville property preview now starts the permit search after
+the address result, without requiring a panel click. In addition to the two
+Inspectional Services indexes and targeted certificate lookup, it checks
+the City's live [Reports and Decisions](https://www.somervillema.gov/departments/ospcd/planning-and-zoning/reports-and-decisions)
+listing and its [older published archive](https://somervillema-live.s3.us-east-1.amazonaws.com/s3fs-public/d6archive/reports-decisions-2000-2016.html).
+The current listing's filters only identify candidates; independently
+match the full normalized civic number and street (including range and
+street type). Reject documents outside City-controlled storage paths.
+Source unavailable, limited, and no exact match are distinct statuses.
+The indexes can expose decision documents, including withdrawals or a
+case without a decision, and do not establish a certificate, completed
+construction, or approved whole-property use. At 9 Gorham the checked
+decision indexes returned no exact case; the legacy entry for 38 Gorham
+was not used. Positive controls: published decision links at 45 Mystic
+Avenue and at legacy 38 Gorham Street, no carried-over neighbor records.

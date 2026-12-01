@@ -40,6 +40,8 @@ async def test_cambridge_permits_confirm_map_lot_and_limit_links_to_official_hos
 @pytest.mark.anyio
 async def test_somerville_historical_permits_exclude_other_house_numbers_and_street_types():
     async def handler(request):
+        if request.url.host != "data.somervillema.gov":
+            return httpx.Response(503)
         if "nneb-s3f7" in request.url.path:
             assert "017-A-00006-%" in request.url.params["$where"]
             return httpx.Response(200, json=[

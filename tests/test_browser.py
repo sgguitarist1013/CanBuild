@@ -472,7 +472,7 @@ def test_boston_alias_selection_is_reachable_and_not_called_verified(page, app_u
     expect(page.locator("#results")).to_be_hidden()
 
 
-def test_partial_somerville_permit_indexes_load_only_when_opened(page, app_url):
+def test_partial_somerville_permit_indexes_load_automatically_without_opening_panel(page, app_url):
     seen = []
     page.route("**/api/property?*", lambda route: route.fulfill(json={
         "ready": False, "status": "incomplete",
@@ -488,6 +488,9 @@ def test_partial_somerville_permit_indexes_load_only_when_opened(page, app_url):
         route.fulfill(json={"status": "found",
             "records": [{"permit_id": "ET20-000006", "description": "Emergency sewer repair"}],
             "occupancy_index": {"status": "no_matches", "entries": []},
+            "planning_decisions": {"cases": [], "notice": "Not a complete building file.",
+                                   "sources": [{"name": "City zoning decision index", "status": "no_matches",
+                                                "source_url": "https://www.somervillema.gov/decisions"}]},
             "coverage_sources": [{"name": "Current application index", "status": "no_matches",
                                   "source_url": "https://data.somervillema.gov/d/nneb-s3f7"}]})
     page.route("**/api/permits?*", permits)
@@ -495,12 +498,14 @@ def test_partial_somerville_permit_indexes_load_only_when_opened(page, app_url):
     page.get_by_role("combobox").fill("9 Gorham St, Somerville, MA")
     page.get_by_role("button", name="Explore property").click()
     expect(page.get_by_role("heading", name="Verified parcel record")).to_be_visible()
-    assert not seen
+    expect(page.locator("#permitStatus")).to_contain_text("permit record(s) shown")
+    assert len(seen) == 1 and not page.locator("#permitDetails").get_attribute("open")
     page.get_by_text("Building permits and applications").click()
     expect(page.locator("#permitRecords")).to_contain_text("Emergency sewer repair")
     expect(page.locator("#permitOccupancy")).to_contain_text("No exact address and parcel matches")
     expect(page.locator("#permitOccupancy")).to_contain_text("underlying certificate")
     expect(page.locator("#permitSources")).to_contain_text("Current application index: no matches")
+    expect(page.locator("#permitPlanning")).to_contain_text("City zoning decision index: no matches")
     assert len(seen) == 1 and "parcel=17-A-6" in seen[0]
     expect(page.locator("#partialChecks")).to_contain_text("Verify existing buildings and lawful dwelling units")
 

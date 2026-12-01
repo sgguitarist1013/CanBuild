@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from parcel_engine import street_tokens
+import somerville_decisions
 
 BOSTON_DATA = "https://data.boston.gov/dataset/approved-building-permits"
 BOSTON_SQL = "https://data.boston.gov/api/3/action/datastore_search_sql"
@@ -195,7 +196,11 @@ async def somerville_occupancy_index(client, address, parcel):
 async def somerville_history(client, report, address, parcel):
     indexes = list(await asyncio.gather(somerville_applications(client, address, parcel),
                                    somerville_permits(client, address),
-                                   somerville_occupancy_index(client, address, parcel), return_exceptions=True))
+                                   somerville_occupancy_index(client, address, parcel),
+                                   somerville_decisions.lookup(client, address), return_exceptions=True))
+    planning = indexes.pop()
+    if isinstance(planning, Exception):
+        planning = None
     occupancy = indexes.pop()
     if isinstance(occupancy, Exception):
         occupancy = {"status": "unavailable", "entries": []}
@@ -219,10 +224,15 @@ async def somerville_history(client, report, address, parcel):
     status = ("found" if unique else "unavailable" if states == {"unavailable"}
               else "needs_identity" if states == {"needs_identity"}
               else "partial" if states & {"limited", "unavailable", "needs_identity"} else "no_matches")
-    if status in {"unavailable", "no_matches"} and occupancy["entries"]:
+    planning_available = planning and any(source["status"] in {"found", "no_matches", "limited"}
+                                          for source in planning["sources"])
+    if ((status in {"unavailable", "no_matches"} and occupancy["entries"])
+            or (status == "unavailable" and planning_available)
+            or (status == "no_matches" and planning and planning["cases"])):
         status = "partial"
     return {**report, "status": status, "records": prioritize(list(unique.values())),
             "coverage_sources": source_states, "occupancy_index": {**occupancy, "source_url": SOMERVILLE_CURRENT},
+            "planning_decisions": planning,
             "checked_on": date.today().isoformat(),
             "match_note": "Street address checked; parcel IDs cross-checked in the current index when available."}
 
