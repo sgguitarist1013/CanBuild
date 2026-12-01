@@ -197,7 +197,7 @@ async def somerville_history(client, report, address, parcel):
     indexes = list(await asyncio.gather(somerville_applications(client, address, parcel),
                                    somerville_permits(client, address),
                                    somerville_occupancy_index(client, address, parcel),
-                                   somerville_decisions.lookup(client, address), return_exceptions=True))
+                                   somerville_decisions.lookup(client, address, parcel), return_exceptions=True))
     planning = indexes.pop()
     if isinstance(planning, Exception):
         planning = None

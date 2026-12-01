@@ -1,11 +1,15 @@
 """Read the City's public Planning & Zoning decision indexes by exact address."""
 import asyncio
+from datetime import date, datetime
+from io import BytesIO
 import re
 from time import monotonic
 from urllib.parse import unquote, urljoin, urlsplit
 
 from bs4 import BeautifulSoup
 import httpx
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 from parcel_engine import street_tokens
 
@@ -51,14 +55,20 @@ def decision_url(href, base):
     return None
 
 
-def case(street, number, identifier, cell, base):
+def case(street, number, identifier, cell, base, attachments=None):
     address = f"{number} {street}"
     if not re.fullmatch(r"[A-Za-z0-9& /-]{3,40}", identifier) or not re.search(r"\d", identifier):
         return None
     urls = list(dict.fromkeys(
         src for a in cell.select("a[href]") if (src := decision_url(a["href"], base))
     )) if cell else []
-    return {"address": address, "case_id": identifier, "decision_urls": urls[:4]}
+    certificates = list(dict.fromkeys(
+        src for a in attachments.select("a[href]")
+        if re.fullmatch(r"certificate of (?:use and(?:/or)? )?occupancy", a.get_text(" ", strip=True), re.I)
+        and (src := decision_url(a["href"], base))
+    )) if attachments else []
+    return {"address": address, "case_id": identifier, "decision_urls": urls[:4],
+            "certificate_documents": [{"source_url": url} for url in certificates[:2]]}
 
 
 def current_page(soup, query, subject):
@@ -79,7 +89,8 @@ def current_page(soup, query, subject):
         st, n = (node.get_text(" ", strip=True) for node in (street, number))
         if street_tokens(f"{n} {st}") == subject:
             row = case(st, n, identifier.get_text(" ", strip=True),
-                       tr.select_one(".views-field-field-decision-file"), CITY)
+                       tr.select_one(".views-field-field-decision-file"), CITY,
+                       tr.select_one(".views-field-field-attachments"))
             if row:
                 rows.append(row)
     return rows, bool(view.select_one('.pager__item--next, .pager-next, a[rel="next"]'))
@@ -114,7 +125,7 @@ def parse_archive(soup):
         if len(td) < 6:
             continue
         st, n, identifier = (x.get_text(" ", strip=True) for x in td[:3])
-        if row := case(st, n, identifier, td[5], ARCHIVE):
+        if row := case(st, n, identifier, td[5], ARCHIVE, td[6] if len(td) > 6 else None):
             found.setdefault(tuple(street_tokens(row["address"])), []).append(row)
     if not found:
         raise ValueError("Legacy archive does not contain recognizable cases")
@@ -129,7 +140,77 @@ async def archive_lookup(client, subject):
     return _archive_cache[1].get(tuple(subject), []), False
 
 
-async def lookup(client, address):
+_SMALL_NUMBERS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine",
+                  "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+                  "eighteen", "nineteen", "twenty")
+
+
+def certificate_fields(text, subject, parcel):
+    """Only recognize explicit fields on the official, exact-identity form."""
+    if (not re.search(r"(?im)^\s*certificate of use and/or occupancy\s*$", text)
+            or not re.search(r"(?im)^\s*city of somerville\s*$", text)):
+        return None
+    identity = re.fullmatch(r"(\d{1,3})-([A-Z])-(\d{1,5})", (parcel or "").upper())
+    map_rows = re.findall(r"\bMap:\s*(\d+)\s+Block:\s*([A-Z])\s+Lot:\s*(\d+)\b", text, re.I)
+    if not identity or len(map_rows) != 1:
+        return None
+    def parcel_parts(parts):
+        m, b, lot = parts
+        return int(m), b.upper(), int(lot)
+    if parcel_parts(identity.groups()) != parcel_parts(map_rows[0]):
+        return None
+    rows = [line.strip() for line in text.splitlines()]
+    addresses = [re.split(r" {2,}", line[9:].strip(), maxsplit=1)[0]
+                 for line in rows if line.lower().startswith("address: ")]
+    identifiers = [line for line in rows if re.fullmatch(r"CO[0-9]{2}-[0-9]{4,9}", line)]
+    days = re.findall(r"(?im)^ *Issue Date: *(\d{2}/\d{2}/\d{4}) *$", text)
+    uses = [re.split(r" {2,}", line[5:].strip(), maxsplit=1)[0]
+            for line in rows if line.lower().startswith("use: ")]
+    if any(len(group) != 1 for group in (addresses, identifiers, days, uses)) or street_tokens(addresses[0]) != subject:
+        return None
+    units = re.fullmatch(r"(?:(?P<word>[A-Z]+) +\((?P<paired>\d{1,3})\)|(?P<plain>\d{1,3})) "
+                         r"RESIDENTIAL DWELLING UNITS?", uses[0], re.I)
+    if not units:
+        return None
+    count = int(units["paired"] or units["plain"])
+    if not count or (units["word"] and (
+            count >= len(_SMALL_NUMBERS) or units["word"].casefold() != _SMALL_NUMBERS[count])):
+        return None
+    try:
+        issued = datetime.strptime(days[0], "%m/%d/%Y").date()
+    except ValueError:
+        return None
+    if issued.year < 2014 or issued > date.today() or identifiers[0][2:4] != str(issued.year)[-2:]:
+        return None
+    return {"certificate_id": identifiers[0], "issued_on": issued.isoformat(), "residential_units_on_certificate": count}
+
+
+async def add_certificate_fields(client, doc, subject, parcel):
+    url = doc["source_url"]
+    try:
+        async with client.stream("GET", url, follow_redirects=False,
+                                 timeout=httpx.Timeout(5, connect=3)) as response:
+            response.raise_for_status()
+            if "application/pdf" not in response.headers.get("content-type", "").lower():
+                return
+            raw = bytearray()
+            async for chunk in response.aiter_bytes():
+                raw.extend(chunk)
+                if len(raw) > 600_000:
+                    return
+        if not raw.startswith(b"%PDF-"):
+            return
+        pdf = PdfReader(BytesIO(raw), strict=True)
+        if pdf.is_encrypted or len(pdf.pages) != 1:
+            return
+        text = pdf.pages[0].extract_text(extraction_mode="layout")
+        if fields := certificate_fields(text, subject, parcel):
+            doc.update(fields)
+    except (httpx.HTTPError, PdfReadError, ValueError, TypeError, KeyError, OverflowError, RecursionError, OSError):
+        return
+
+
+async def lookup(client, address, parcel=None):
     subject = street_tokens(address.split(",", 1)[0])
     if len(subject) < 2 or not re.fullmatch(r"[0-9]+[A-Z]?(?:-[0-9]+[A-Z]?)?", subject[0]):
         return {"sources": [], "cases": []}
@@ -146,8 +227,18 @@ async def lookup(client, address):
                 if len(cases) >= 8 and row["case_id"] not in cases:
                     status = "limited"
                     continue
-                existing = cases.setdefault(row["case_id"], {**row, "source_url": url})
+                existing = cases.setdefault(row["case_id"], {**row, "source_url": url,
+                                                            "certificate_documents": []})
                 existing["decision_urls"] = list(dict.fromkeys(existing["decision_urls"] + row["decision_urls"]))[:4]
+                known = {doc["source_url"] for doc in existing["certificate_documents"]}
+                # Never put extracted document fields back into the address-only archive cache.
+                existing["certificate_documents"].extend(dict(doc) for doc in row["certificate_documents"]
+                                                         if doc["source_url"] not in known)
+                existing["certificate_documents"] = existing["certificate_documents"][:2]
         sources.append({"name": name, "status": status, "source_url": url})
+    if re.fullmatch(r"\d{1,3}-[A-Z]-\d{1,5}", (parcel or "").upper()):
+        docs = [doc for row in cases.values() for doc in row["certificate_documents"]]
+        await asyncio.gather(*(add_certificate_fields(client, doc, subject, parcel) for doc in docs[:2]),
+                             return_exceptions=True)
     return {"sources": sources, "cases": list(cases.values()),
             "notice": "Exact civic address matches only. A posted zoning decision is not an occupancy certificate, and the indexes do not contain the complete building file."}

@@ -256,3 +256,32 @@ construction, or approved whole-property use. At 9 Gorham the checked
 decision indexes returned no exact case; the legacy entry for 38 Gorham
 was not used. Positive controls: published decision links at 45 Mystic
 Avenue and at legacy 38 Gorham Street, no carried-over neighbor records.
+
+Some published planning files carry a primary occupancy document as an
+attachment. An explicitly labeled certificate PDF is eligible for bounded
+read-only extraction. Unit counts are surfaced as historical certificate facts
+only after issuer, address, civic range, parcel, document ID, issue date, and
+stated residential use agree. The values are never used as current occupancy or
+whole-property approval. Missing text, conflicting fields, or oversized files
+show only the linked document if available.
+
+For example, case ZP23-000032 at 118 College Avenue includes CO23-000082, which
+records seven units as of July 7, 2023 for parcel 15-E-10. The attached [stamped
+appeal decision](https://s3.amazonaws.com/somervillema-live/s3fs-public/2023-10/College%20Ave%20118%20-%20ZP23-000032%20-%20Admin%20Appeal%20-%20Decision%20-%20Stamped.pdf)
+records the Board voting 5–0 to approve the appeal of that certificate.
+Do not treat the older document as current authorization or infer a building
+count. 9 Gorham remains the no-certificate control.
+
+### Separate a base zoning unit standard from recorded existing use
+
+For a verified parcel mapped in Neighborhood Residence, the published
+[§3.1.6 building-type list](https://online.encodeplus.com/regs/somerville-ma/doc-view.aspx?pn=0&ajax=0&secid=470)
+identifies the detached triple-decker among the permitted principal types.
+The [2023 adopted §3.1.11(d) redline](https://somervillema.legistar.com/View.ashx?GUID=92451B2E-15F8-4E7E-BC43-4AF8FC152038&ID=12473641&M=F#page=22)
+strikes its separate maximum per lot but leaves three units maximum in the
+triple-decker building type. The app shows that base type limit before
+underwriting and does not divide municipal parcel area by a density number
+for this building type. This does not establish a total on the parcel,
+eligibility of a cottage/ADU, building placement, or existing lawful use.
+A density formula elsewhere must use the district's adopted denominator
+and its defined area basis, not automatically assume lot area.

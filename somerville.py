@@ -24,6 +24,10 @@ ADU_FAQ = "https://www.mass.gov/info-details/accessory-dwelling-unit-adu-faqs"
 CLASSES = {"1010": "Single-family", "1040": "Two-family", "1050": "Three-family",
            "1090": "Multiple houses on one parcel"}
 CODES = {"single family": "1010", "two family": "1040", "three family": "1050"}
+NR_UNIT_RULE_TEXT = (
+    "https://somervillema.legistar.com/View.ashx"
+    "?GUID=92451B2E-15F8-4E7E-BC43-4AF8FC152038&ID=12473641&M=F#page=22"
+)
 SIZE_TOLERANCE = .15
 INITIAL_RADIUS = .25
 MINIMUM_COMPS = 3
@@ -53,6 +57,18 @@ def assessor_map_dimensions(parcel_number, address):
         "frontage_label_ft": frontage, "side_labels_ft": list(sides), "map_area_label_sqft": area,
         "shape_note": "The rear lot line is irregular.",
         "source_basis": "reviewed_assessor_map_labels_not_survey",
+    }
+
+
+def nr_base_unit_rule():
+    """Base code type reference, not a parcel yield or existing occupancy count."""
+    return {
+        "basis": "principal_building_type",
+        "building_type": "Detached triple-decker",
+        "maximum_units_in_this_building_type": 3,
+        "source_url": NR_UNIT_RULE_TEXT,
+        "type_list_url": NR_TYPES,
+        "section": "§3.1.11(d)",
     }
 
 

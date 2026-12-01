@@ -540,7 +540,9 @@ def test_somerville_cost_reference_is_collapsed_and_distinct_from_a_budget(page,
 
 
 def test_somerville_amendments_disclose_council_status_without_granting_rights(page, app_url):
-    payload = {"ready": False, "parcel_record": {
+    from somerville import nr_base_unit_rule
+
+    payload = {"ready": False, "base_zoning_unit_rule": nr_base_unit_rule(), "parcel_record": {
         "match": "verified_address", "assessor_site_address": "9 GORHAM ST", "parcel_number": "17-A-6",
     }, "municipal_amendments_available": True}
     calls = []
@@ -560,6 +562,8 @@ def test_somerville_amendments_disclose_council_status_without_granting_rights(p
     page.goto(app_url)
     page.get_by_role("combobox").fill("9 Gorham Street, Somerville, MA")
     page.get_by_role("button", name="Explore property").click()
+    expect(page.locator("#partialUnitRule")).to_contain_text("up to 3 units in that building type")
+    expect(page.locator("#partialUnitRule")).to_contain_text("not a parcel-wide unit count")
     expect(page.get_by_text("Recent zoning actions to verify")).to_be_visible()
     assert not calls
     page.get_by_text("Recent zoning actions to verify").click()

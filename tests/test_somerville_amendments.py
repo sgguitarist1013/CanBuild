@@ -57,10 +57,16 @@ def test_only_verified_mapped_somerville_nr_offers_amendment_check():
               "parcel":{"assessor_site_address":"9 GORHAM ST","parcel_number":"17-A-6"},
               "zoning":{"source_url":"https://example.gov","district":"NR",
                         "match_method":"At least 98% selected-parcel polygon coverage"}}
-    assert public_report(report)["municipal_amendments_available"]
-    assert not public_report(report)["ready"]
+    projected = public_report(report)
+    assert projected["municipal_amendments_available"]
+    assert not projected["ready"]
+    rule = projected["base_zoning_unit_rule"]
+    assert rule["basis"] == "principal_building_type"
+    assert rule["maximum_units_in_this_building_type"] == 3
+    assert "dwelling_units_per_lot" not in rule
     report["zoning"]["district"] = "UR"
     assert "municipal_amendments_available" not in public_report(report)
+    assert "base_zoning_unit_rule" not in public_report(report)
 
 
 def test_generic_approved_requires_both_ordered_actions():

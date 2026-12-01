@@ -16,7 +16,7 @@ from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
 from somerville_assessor import CARD, comparison_profile
 from somerville import (
     ADU_FAQ, AFFORDABLE_OVERLAY_ACTION, AFFORDABLE_OVERLAY_ORDINANCE, CONDO_PROCESS,
-    DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS, assessor_map_dimensions,
+    DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS, assessor_map_dimensions, nr_base_unit_rule,
 )
 
 
@@ -261,6 +261,7 @@ def public_report(report):
             result["renovation_permit_reference"] = somerville_renovation_permit_reference()
             if (result.get("mapped_zoning") or {}).get("district", "").strip().upper() in {"NR", "NEIGHBORHOOD RESIDENCE"}:
                 result["municipal_amendments_available"] = True
+                result["base_zoning_unit_rule"] = nr_base_unit_rule()
                 result["protected_adu_rules_url"] = ADU_FAQ
                 if report.get("affordable_overlay_map_flag") == "Yes":
                     result["affordable_overlay_screen"] = {

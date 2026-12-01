@@ -50,6 +50,7 @@
 <p id="partialParcel"></p>
 <p id="partialSource" class="small muted"></p>
 <p id="partialZoning" hidden><span></span> <a target="_blank" rel="noopener noreferrer">Municipal map ↗</a></p>
+<p id="partialUnitRule" class="small" hidden></p>
 <details id="partialMappedChecks" class="small" hidden><summary>Municipal map checks</summary><p>These are mapped intersections, not legal clearance. Maps can omit later changes and site-specific restrictions.</p><ul id="partialMappedList"></ul></details>
 <details id="partialAmendments" class="small" hidden><summary>Recent zoning actions to verify</summary>
 <p id="partialAmendmentStatus" role="status"></p><ul id="partialAmendmentList"></ul><p id="partialAmendmentState"></p>
@@ -600,6 +601,15 @@ async function loadPermits() {
         if(!item.decision_urls.length) row.append('No decision document listed.');
         for(const url of item.decision_urls) permitLink(row,'City decision document',url);
         section.append(row);
+        for(const doc of item.certificate_documents||[]){
+          const certificate=document.createElement('p');
+          certificate.textContent=doc.certificate_id?
+            doc.certificate_id+' · Issued '+doc.issued_on+' · '+doc.residential_units_on_certificate+
+              ' residential unit(s) stated at issuance. This does not establish current approval or whole-property scope. Review any linked decisions or appeals. ':
+            'Certificate link found. Its contents were not verified automatically. ';
+          permitLink(certificate,'City occupancy certificate',doc.source_url);
+          section.append(certificate);
+        }
       }
     }
     for(const entry of data.records){
@@ -879,6 +889,15 @@ function renderPartial(report) {
   if(zone){
     zoningLine.querySelector('span').textContent='Mapped district: '+zone.district+'. Check current rules and overlays before relying on it.';
     zoningLine.querySelector('a').href=zone.source_url;
+  }
+  const unitRule=report.base_zoning_unit_rule, units=$('partialUnitRule');
+  units.replaceChildren();
+  units.hidden=unitRule?.basis!=='principal_building_type';
+  if(!units.hidden){
+    units.textContent='Base zoning: '+unitRule.building_type+' allows up to '+unitRule.maximum_units_in_this_building_type+
+      ' units in that building type, not a lot-area-per-unit calculation. This is not a parcel-wide unit count; site fit and accessory or overlay rules need separate checks. ';
+    permitLink(units,unitRule.section+' adopted text',unitRule.source_url);
+    permitLink(units,'City list of base building types',unitRule.type_list_url);
   }
   const mapped=report.mapped_site_checks||[], mapList=$('partialMappedList');
   mapList.replaceChildren();

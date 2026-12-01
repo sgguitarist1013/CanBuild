@@ -54,3 +54,55 @@ async def test_different_search_filters_are_unavailable_not_no_matches(monkeypat
         result = await s.lookup(client, "9 Gorham St")
     assert [r["status"] for r in result["sources"]] == ["unavailable", "unavailable"]
     assert not result["cases"]
+
+
+_CERT_TEXT = """Certificate of Use and/or Occupancy
+City of Somerville
+CO23-000082
+Issue Date: 07/07/2023
+Map: 15        Block: E        Lot: 10
+Address: 118 COLLEGE AVE        Owner: Not Published
+Use: SEVEN (7) RESIDENTIAL DWELLING UNITS        Use Group: R-2 Residential
+"""
+
+
+def test_certificate_needs_explicit_count_and_exact_address_and_parcel():
+    from parcel_engine import street_tokens
+    subject = street_tokens("118 College Avenue")
+    fields = s.certificate_fields(_CERT_TEXT, subject, "15-E-10")
+    assert fields == {"certificate_id": "CO23-000082", "issued_on": "2023-07-07",
+                      "residential_units_on_certificate": 7}
+    assert s.certificate_fields(_CERT_TEXT, subject, "15-E-11") is None
+    assert s.certificate_fields(_CERT_TEXT, street_tokens("124 College Avenue"), "15-E-10") is None
+    assert s.certificate_fields(_CERT_TEXT.replace("SEVEN (7)", "SEVEN (8)"), subject, "15-E-10") is None
+    assert s.certificate_fields(_CERT_TEXT.replace("07/07/2023", "07/07/2024"), subject, "15-E-10") is None
+    assert s.certificate_fields(_CERT_TEXT.replace("DWELLING UNITS", "BEDROOMS"), subject, "15-E-10") is None
+    assert s.certificate_fields(_CERT_TEXT + _CERT_TEXT, subject, "15-E-10") is None
+
+
+@pytest.mark.anyio
+async def test_extracted_fields_do_not_cross_parcel_identity_through_archive_cache(monkeypatch):
+    from parcel_engine import street_tokens
+    subject = street_tokens("118 College Avenue")
+    url = "https://www.somervillema.gov/sites/default/files/test.pdf"
+    case = {"address": "118 College Ave", "case_id": "ZP23-000032", "decision_urls": [],
+            "certificate_documents": [{"source_url": url}]}
+
+    async def current(*args):
+        return [], False
+
+    async def archive(*args):
+        return [case], False
+
+    async def read(client, doc, street, parcel):
+        if fields := s.certificate_fields(_CERT_TEXT, street, parcel):
+            doc.update(fields)
+
+    monkeypatch.setattr(s, "current_lookup", current)
+    monkeypatch.setattr(s, "archive_lookup", archive)
+    monkeypatch.setattr(s, "add_certificate_fields", read)
+    good = await s.lookup(None, "118 College Avenue", "15-E-10")
+    bad = await s.lookup(None, "118 College Avenue", "15-E-11")
+    assert good["cases"][0]["certificate_documents"][0]["residential_units_on_certificate"] == 7
+    assert bad["cases"][0]["certificate_documents"] == [{"source_url": url}]
+    assert not any("legal" in k or "approved" in k for k in good["cases"][0]["certificate_documents"][0])
