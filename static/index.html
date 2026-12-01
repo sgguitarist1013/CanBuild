@@ -57,6 +57,9 @@
 <details id="partialDevelopmentChecks" class="small" hidden><summary>Checks before converting or rebuilding</summary>
 <ul id="partialDevelopmentList"></ul></details>
 <p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
+<details id="partialAssessorBuildings" class="small" hidden><summary>Assessor's building details</summary>
+<p>These are tax assessment records. They do not establish approved units, zoning floor area, or permission to replace a building.</p>
+<ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
 <p id="partialValue" hidden></p>
 <details id="partialCostReference" class="small" hidden><summary>Local construction cost reference</summary>
 <div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostSource"></p></div>
@@ -927,8 +930,22 @@ function renderPartial(report) {
     permitLink(renovationSource,renovation.source_name,renovation.source_url);
   }
   const market=report.as_is_market_range, value=$('partialValue');
-  value.hidden=!market;
-  value.textContent=market?'As-is estimate: '+money(market.low)+' to '+money(market.high)+' from '+market.comp_count+' deed-verified comparable sales. Not an appraisal.':'';
+  const buildingCard=report.assessor_building_card, assessList=$('partialAssessorBuildingList'), assessSource=$('partialAssessorBuildingSource');
+  $('partialAssessorBuildings').hidden=!buildingCard;
+  $('partialAssessorBuildings').open=false;
+  assessList.replaceChildren();
+  assessSource.replaceChildren();
+  if(buildingCard){
+    for(const b of buildingCard.buildings){
+      const li=document.createElement('li');
+      li.textContent='Building '+b.number+' · '+fmt(b.living_sqft)+' sq ft of reported living area · assessor occupancy field: '+b.reported_occupancy+(b.reported_year?' · reported built '+b.reported_year:'');
+      assessList.append(li);
+    }
+    permitLink(assessSource,'City assessor property card ↗',buildingCard.source_url);
+  }
+  const wholeParcelReview=report.whole_parcel_sales_review_needed;
+  value.hidden=!market&&!wholeParcelReview;
+  value.textContent=market?'As-is estimate: '+money(market.low)+' to '+money(market.high)+' from '+market.comp_count+' deed-verified comparable sales. Not an appraisal.':wholeParcelReview?'As-is value withheld: sales must be matched against all buildings on this parcel, not just the primary building.':'';
   const saleList=$('partialSaleList'), sales=market?.sale_references||[];
   saleList.replaceChildren();
   $('partialSales').hidden=!sales.length;

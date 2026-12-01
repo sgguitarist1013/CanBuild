@@ -350,3 +350,25 @@ def test_somerville_development_checkpoints_cannot_release_an_option():
     raw["verification"] = {"parcel": "Exact Boston municipal street and house-number match"}
     raw["municipality_match"] = {"municipality": "Boston"}
     assert "protected_adu_rules_url" not in public_report(raw)
+
+
+def test_somerville_multi_building_card_does_not_confirm_use_or_release_old_estimate():
+    from research_pipeline import public_report
+    from somerville_assessor import CARD
+
+    raw = {
+        "municipality_match": {"municipality": "Somerville"},
+        "verification": {"parcel": "Somerville municipal parcel GIS; not a legal survey"},
+        "parcel": {"parcel_number": "17-A-6", "assessor_site_address": "9 GORHAM ST"},
+        "whole_parcel_sales_review_needed": True,
+        "assessor_building_card": {"parcel_number": "17-A-6", "source_url": CARD + "?pid=3921",
+                                   "buildings": [{"number": 1, "living_sqft": 2722}, {"number": 2, "living_sqft": 1141}]},
+        "current_valuation": {"market_range": {"low": 100, "high": 200, "comp_count": 3}},
+    }
+    public = public_report(raw)
+    assert len(public["assessor_building_card"]["buildings"]) == 2
+    assert public["whole_parcel_sales_review_needed"] and "as_is_market_range" not in public
+    assert public["ready"] is False
+    assert "Verify existing buildings and lawful dwelling units" in public["remaining_checks"]
+    raw["assessor_building_card"]["parcel_number"] = "17-A-60"
+    assert "assessor_building_card" not in public_report(raw)

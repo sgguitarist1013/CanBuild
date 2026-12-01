@@ -25,6 +25,7 @@ from redevelopment import analyze_redevelopment
 from research_pipeline import guard_report, public_report
 import zoning_research
 import somerville
+import somerville_assessor
 import somerville_amendments
 import registry
 import registry_research
@@ -321,6 +322,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 result["sources"].append({"name": "Somerville city parcel GIS", "url": source})
             elif not geocoded:
                 result["warnings"].append("The municipal parcel search could not confirm the requested Somerville street address.")
+        somerville_multi_house = False
+        card_task = None
         if parts.get("city", "").upper() == "SOMERVILLE" and result.get("parcel"):
             try:
                 municipal_building = await somerville.subject_building(client, result["parcel"]["parcel_number"])
@@ -328,6 +331,14 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 municipal_building = None
             if municipal_building:
                 result["demolition_review_screen"] = somerville.demolition_screen(municipal_building)
+                somerville_multi_house = somerville.assessor_class(municipal_building) == "1090"
+                if somerville_multi_house:
+                    p = result["parcel"]
+                    card_task = asyncio.create_task(somerville_assessor.retrieve_card(
+                        client, p["parcel_number"], p["assessor_site_address"], municipal_building.get("card_pid"),
+                    ))
+                    if municipal_building.get("municipal_transfer") and not p.get("last_transfer"):
+                        p["last_transfer"] = municipal_building["municipal_transfer"]
                 existing = result.get("existing_building")
                 if existing:
                     existing.update({key: municipal_building[key] for key in ("bedrooms_reported", "bathrooms_reported")})
@@ -354,6 +365,14 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                     result["warnings"].append("Municipal records use different address labels here. Select and verify a candidate parcel before attributing ownership or sales.")
             except (httpx.HTTPError,ValueError,TypeError):
                 result["warnings"].append("Boston municipal records temporarily unavailable; retry the lookup.")
+        elif parts.get("city", "").upper() == "SOMERVILLE" and (
+            somerville_multi_house or somerville.assessor_class(result.get("existing_building")) == "1090"
+        ):
+            result["whole_parcel_sales_review_needed"] = True
+            result["sales_research"] = {
+                "status": "Whole-parcel comparisons require comparable data for all buildings, not the primary building alone.",
+                "candidates": [],
+            }
         elif result.get("parcel") and parts.get("city", "").upper() == "SOMERVILLE" and somerville.assessor_class(result["existing_building"]):
             sales_task = asyncio.create_task(somerville.sales(
                 client, lon, lat, result["parcel"], result["existing_building"],
@@ -400,6 +419,11 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             sections = zoning_research.somerville_section_urls(matched_zoning.get("regulatory_links", ())) if city.upper() == "SOMERVILLE" else ()
             result["on_demand_zoning_research"] = await search_zoning_sources(city, district, zoning_sources.get("code_url"), sections)
         result["multifamily_screen"] = await atlas_task
+        if card_task:
+            try:
+                result["assessor_building_card"] = await card_task
+            except (httpx.HTTPError, ValueError):
+                result["assessor_building_card"] = None
         if sales_task:
             try:
                 result["sales_research"] = await sales_task

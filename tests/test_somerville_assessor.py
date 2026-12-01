@@ -1,0 +1,58 @@
+import asyncio
+
+import httpx
+import pytest
+
+from somerville_assessor import parse_card, retrieve_card
+
+
+def section(n, living, occupancy, year, part=1):
+    return f"""
+    <div id="accordion"><fieldset><legend><span id="sec{n}_lblHeading">Building {n} : Section {part}</span></legend>
+    <span id="sec{n}_lblBldArea">{living}</span><span id="sec{n}_lblYearBuilt">{year}</span>
+    <table><tr><td>Occupancy</td><td>{occupancy}</td></tr></table>
+    </fieldset></div>
+    """
+
+
+HEAD = """
+<span id="MainContent_lblMblu">17/ A/ 6/ / </span>
+<span id="MainContent_lblLocation">9 GORHAM ST</span>
+"""
+BODY = HEAD + section(1, "2,722", 2, 1910) + section(2, "1,141", 1, 1990)
+ARGS = ("17-A-6", "9 Gorham Street, Somerville, MA", 3921)
+
+
+def test_exact_property_card_reports_both_buildings_without_approval():
+    result = parse_card(BODY, *ARGS)
+    assert result["buildings"] == [
+        {"number": 1, "living_sqft": 2722, "reported_occupancy": 2, "reported_year": 1910},
+        {"number": 2, "living_sqft": 1141, "reported_occupancy": 1, "reported_year": 1990},
+    ]
+    assert result["source_url"].endswith("?pid=3921")
+    assert "verified_existing_use" not in result
+
+
+@pytest.mark.parametrize("html,address,parcel", [
+    (BODY, "19 Gorham Street", "17-A-6"),
+    (BODY, "9 Gorham Street", "17-A-60"),
+    (BODY.replace("A/ 6/ /", "A/ 6/ 1/"), "9 Gorham Street", "17-A-6"),
+    (HEAD + section(1, "2722", 2, 1910), "9 Gorham Street", "17-A-6"),
+    (BODY + section(2, "300", 1, 1990, part=2), "9 Gorham Street", "17-A-6"),
+])
+def test_unmatched_incomplete_or_multisection_card_is_not_used(html, address, parcel):
+    assert parse_card(html, parcel, address, 3921) is None
+
+
+def test_card_uses_only_fixed_municipal_portal_and_rejects_redirect():
+    def handler(request):
+        assert request.url.host == "gis.vgsi.com"
+        assert request.url.params["pid"] == "3921"
+        return httpx.Response(302, headers={"location": "https://example.test/"})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            assert await retrieve_card(client, *ARGS) is None
+            assert await retrieve_card(client, *ARGS[:2], "3921?override=yes") is None
+
+    asyncio.run(run())

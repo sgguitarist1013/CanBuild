@@ -13,6 +13,7 @@ from construction_references import (
     somerville_renovation_permit_reference,
 )
 from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
+from somerville_assessor import CARD
 from somerville import ADU_FAQ, CONDO_PROCESS, DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS
 
 
@@ -240,6 +241,13 @@ def public_report(report):
                 and url.scheme == "https" and url.hostname and not url.username):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
         if verified and str((report.get("municipality_match") or {}).get("municipality")).upper() == "SOMERVILLE":
+            card = report.get("assessor_building_card") or {}
+            source = card.get("source_url") or ""
+            if (card.get("parcel_number") == parcel["parcel_number"] and source.startswith(CARD + "?pid=")
+                    and source.removeprefix(CARD + "?pid=").isascii() and source.removeprefix(CARD + "?pid=").isdigit()):
+                result["assessor_building_card"] = {"source_url": source, "buildings": card["buildings"]}
+            if report.get("whole_parcel_sales_review_needed") is True:
+                result["whole_parcel_sales_review_needed"] = True
             result["market_cost_reference"] = somerville_new_construction_reference()
             result["renovation_permit_reference"] = somerville_renovation_permit_reference()
             if (result.get("mapped_zoning") or {}).get("district", "").strip().upper() in {"NR", "NEIGHBORHOOD RESIDENCE"}:
@@ -280,7 +288,7 @@ def public_report(report):
                     "coverage_note": "City application and permit indexes do not establish legal occupancy.",
                 }
         valuation = (report.get("current_valuation") or {}).get("market_range")
-        if verified and checks.get("as_is_comps") == "supported" and valuation:
+        if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:
             result["as_is_market_range"] = {key: valuation[key] for key in (
                 "low", "high", "comp_count", "radius_miles", "comp_addresses") if key in valuation}
             references = []

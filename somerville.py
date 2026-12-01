@@ -90,7 +90,7 @@ async def query(client, params):
 async def subject_building(client, parcel_number):
     code = str(parcel_number).replace("'", "''")
     data = await query(client, {"where": f"MBL = '{code}' AND PolyType = 'PARCEL'",
-        "outFields": "MBL,TaxParMBL,PCC,LIVING_AREA,GROSS_AREA,YEAR,STORIES,BEDROOM,BATH,DEMOREVEXMPT",
+        "outFields": "MBL,TaxParMBL,PCC,LIVING_AREA,GROSS_AREA,YEAR,STORIES,BEDROOM,BATH,DEMOREVEXMPT,AV_PID,BOOK_PAGE,SALE_DATE,SALE_PRICE",
         "returnGeometry": "false", "resultRecordCount": 2})
     rows = [row["attributes"] for row in data["features"] if row.get("attributes", {}).get("MBL") == parcel_number]
     if len(rows) != 1 or rows[0].get("TaxParMBL") != parcel_number or data.get("exceededTransferLimit"):
@@ -99,7 +99,18 @@ async def subject_building(client, parcel_number):
     return {"residential_area_sqft": row.get("LIVING_AREA"), "building_area_sqft": row.get("GROSS_AREA"),
             "use_description": CLASSES.get(row.get("PCC")), "year_built": row.get("YEAR"), "stories": row.get("STORIES"),
             "bedrooms_reported": row.get("BEDROOM"), "bathrooms_reported": row.get("BATH"),
-            "demolition_map_flag": row.get("DEMOREVEXMPT")}
+            "demolition_map_flag": row.get("DEMOREVEXMPT"), "card_pid": row.get("AV_PID"),
+            "municipal_transfer": municipal_transfer(row)}
+
+
+def municipal_transfer(row):
+    reference = registry.reference_pair(row.get("BOOK_PAGE"))
+    sold = boston.sale_date(row.get("SALE_DATE"))
+    price = row.get("SALE_PRICE")
+    if reference and sold and type(price) is int and price > 0:
+        return {"book": reference[0], "page": reference[1], "price_reported": price,
+                "reported_sale_date": sold.isoformat(), "source_url": GIS}
+    return None
 
 
 def demolition_screen(municipal_building, today=None):

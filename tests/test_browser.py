@@ -605,3 +605,23 @@ def test_verified_developer_comparison_can_show_no_project_and_reviewed_losses(p
     page.get_by_text("Itemized cost assumptions").click()
     expect(page.get_by_text("Construction costs: $150,000 base / $200,000 downside.")).to_be_visible()
     expect(page.locator("#valueComparison")).to_be_hidden()
+
+
+def test_somerville_assessor_card_separates_structures_from_approved_units(page, app_url):
+    payload = {"ready": False, "parcel_record": {
+        "match": "verified_address", "assessor_site_address": "9 GORHAM ST", "parcel_number": "17-A-6",
+    }, "whole_parcel_sales_review_needed": True,
+        "assessor_building_card": {"source_url": "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=3921",
+                                   "buildings": [{"number": 1, "living_sqft": 2722, "reported_occupancy": 2},
+                                                 {"number": 2, "living_sqft": 1141, "reported_occupancy": 1}]}}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("9 Gorham Street, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    expect(page.locator("#partialValue")).to_contain_text("all buildings on this parcel")
+    expect(page.locator("#partialAssessorBuildingList")).to_be_hidden()
+    page.get_by_text("Assessor's building details").click()
+    expect(page.locator("#partialAssessorBuildingList")).to_contain_text("Building 2 · 1,141 sq ft")
+    expect(page.locator("#partialAssessorBuildings")).to_contain_text("do not establish approved units")
+    expect(page.locator("#results")).to_be_hidden()

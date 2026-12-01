@@ -107,3 +107,21 @@ values, not a sample of comparable all-in costs. The source does not establish
 the actual amount paid, full work areas or current costs. Do not apply the
 new-build study's per-square-foot figures or soft-cost percentage to these
 projects or use either source alone to release a subject-specific pro forma.
+
+### The 9 Gorham assessor card has two independent building sections
+
+The City's [property card](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=3921)
+matches the exact civic address and 17-A-6. Building 1 is listed with 2,722 living
+square feet, occupancy 2 and year 1910; Building 2 with 1,141 living square feet,
+occupancy 1 and year 1990. The assessor's 1990 field does not establish the age of
+the underlying structure or that it is exempt from demolition review. Neither
+occupancy field is a permit. The zoning map's lone 2,722-square-foot attribute
+matches only Building 1. Do not price the entire parcel based on three nearby
+sales selected using that single area and room count. Hold the prior as-is
+range and require comparable whole-property building data, in addition to
+independently reviewed lawful occupancy for the development comparison.
+
+The same city's card and joined tax map both identify the subject's prior sale as
+$1.65M with July 29, 2022 assessor sale date and Book 80505, Page 62. This is an
+exact record locator, not a deed read or title opinion. The separate listing
+closing date is not interchangeable with an assessor or Registry date.
