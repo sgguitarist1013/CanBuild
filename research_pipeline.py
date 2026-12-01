@@ -8,7 +8,7 @@ from math import isfinite
 from urllib.parse import urlparse
 
 from developer_comparison import compare_uses
-from municipal_zoning import SOMERVILLE_PARCEL_SCREENS
+from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
 
 
 def _check(key, state, message):
@@ -258,6 +258,11 @@ def public_report(report):
                 mapped.append({"name": allowed[source], "status": status, "source_url": source})
             if mapped:
                 result["mapped_site_checks"] = mapped
+            footprints = report.get("mapped_building_footprints") or {}
+            if footprints.get("source_url") == SOMERVILLE_BUILDINGS:
+                result["mapped_building_footprints"] = {k: footprints[k] for k in (
+                    "source_url", "footprint_count", "crossing_footprints",
+                    "approximate_footprint_sqft", "footprint_sqft_each") if k in footprints}
             if (report.get("permit_coverage") or {}).get("official_lookup_url") == "https://www.somervillema.gov/citizenserve":
                 result["permit_coverage"] = {
                     "municipality": "Somerville",

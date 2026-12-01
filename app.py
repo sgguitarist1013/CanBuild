@@ -372,6 +372,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             except (httpx.HTTPError,ValueError,TypeError):
                 local={'zoning':None,'constraints':[],'review':None,'status':'Municipal spatial response could not be validated'}
             result['zoning']=local['zoning'];result['constraints']=local['constraints'];result['zoning_review']=local['review']
+            if local.get('mapped_building_footprints'):
+                result['mapped_building_footprints']=local['mapped_building_footprints']
             if local['zoning']:
                 result['verification']['zoning'] = (
                     'Historical zoning map match; current zoning unverified' if local['zoning'].get('historical_reference')

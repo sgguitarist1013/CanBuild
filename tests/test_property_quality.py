@@ -380,3 +380,22 @@ async def test_somerville_wetland_flood_and_register_queries_use_parcel_geometry
     assert constraints["Mapped FEMA flood zones"]["status"] == "mapped intersection"
     assert constraints["Mapped wetlands"]["status"] == "unavailable"
     assert constraints["National Register properties"]["status"] == "no mapped intersection"
+
+
+def test_mapped_buildings_count_only_complete_gis_footprints_on_parcel():
+    from municipal_zoning import mapped_building_footprints
+
+    def row(identifier, geom):
+        return {"attributes": {"OBJECTID": identifier}, "geometry": {"rings": [list(geom.exterior.coords)]}}
+
+    lat = 42
+    parcel = to_ground(box(0, 0, 100, 100), lat)
+    rows = [row(1, box(5, 5, 15, 15)), row(2, box(20, 20, 25, 25)),
+            row(3, box(95, 70, 105, 80)), row(4, box(100, 50, 110, 60))]
+    result = mapped_building_footprints(rows, parcel, lat)
+    assert result["footprint_count"] == 2
+    assert result["crossing_footprints"] == 1
+    assert len(result["footprint_sqft_each"]) == 2
+    assert "dwelling_unit_count" not in result
+    assert mapped_building_footprints(rows + [rows[0]], parcel, lat) is None
+    assert mapped_building_footprints(rows, parcel, lat, "unavailable") is None

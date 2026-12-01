@@ -424,6 +424,8 @@ def test_partial_research_shows_only_the_verified_parcel_and_next_checks(page, a
                "parcel_record": {"match": "verified_address", "parcel_number": "test-95",
                                  "assessor_site_address": "95 MAGAZINE ST", "source": "MassGIS assessor extract"},
                "remaining_checks": ["Verify current zoning and amendments"],
+               "mapped_building_footprints": {"footprint_count": 2, "approximate_footprint_sqft": 2320,
+                   "source_url": "https://cos-geoportal.somervillema.gov/example"},
                "mapped_site_checks": [{"name": "Local historic districts", "status": "no mapped intersection",
                                        "source_url": "https://cos-geoportal.somervillema.gov/example"}],
                "existing_use_lookup_url": "https://www.somervillema.gov/citizenserve",
@@ -435,6 +437,8 @@ def test_partial_research_shows_only_the_verified_parcel_and_next_checks(page, a
     page.get_by_role("button", name="Explore property").click()
     expect(page.get_by_role("heading", name="Verified parcel record")).to_be_visible()
     expect(page.locator("#partialParcel")).to_contain_text("95 MAGAZINE ST")
+    expect(page.locator("#partialFootprints")).to_contain_text("2 building footprint(s)")
+    expect(page.locator("#partialFootprints")).to_contain_text("does not verify lawful buildings")
     expect(page.locator("#partialMappedList")).to_be_hidden()
     page.get_by_text("Municipal map checks").click()
     expect(page.locator("#partialMappedList")).to_contain_text("Local historic districts: no mapped intersection")

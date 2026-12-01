@@ -51,6 +51,7 @@
 <p id="partialSource" class="small muted"></p>
 <p id="partialZoning" hidden><span></span> <a target="_blank" rel="noopener noreferrer">Municipal map ↗</a></p>
 <details id="partialMappedChecks" class="small" hidden><summary>Municipal map checks</summary><p>These are mapped intersections, not legal clearance. Maps can omit later changes and site-specific restrictions.</p><ul id="partialMappedList"></ul></details>
+<p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
 <p id="partialValue" hidden></p>
 <details id="partialSales" class="small" hidden><summary>Deed-verified comparable sales</summary><ul id="partialSaleList"></ul>
 <a href="https://www.masslandrecords.com/" target="_blank" rel="noopener noreferrer">Massachusetts Registry of Deeds ↗</a></details>
@@ -750,6 +751,14 @@ function renderPartial(report) {
     item.textContent=check.name+': '+check.status+'. ';
     permitLink(item,'City map layer ↗',check.source_url);
     mapList.append(item);
+  }
+  const footprints=report.mapped_building_footprints, footprintLine=$('partialFootprints');
+  footprintLine.hidden=!footprints;
+  if(footprints){
+    const count=footprints.footprint_count;
+    footprintLine.querySelector('span').textContent=(count?'City map: '+count+' building footprint(s) mostly within the parcel, approx. '+fmt(footprints.approximate_footprint_sqft)+' sq ft total. ':'')+
+      (footprints.crossing_footprints?'The map also shows outlines crossing the parcel boundary. ':'')+'This does not verify lawful buildings, dwelling units, or floor area.';
+    footprintLine.querySelector('a').href=footprints.source_url;
   }
   const market=report.as_is_market_range, value=$('partialValue');
   value.hidden=!market;

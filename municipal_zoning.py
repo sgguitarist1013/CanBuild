@@ -19,6 +19,7 @@ from shapely.strtree import STRtree
 CHICOPEE = "https://hostingdata3.tighebond.com/arcgis/rest/services/ChicopeeMA/ChicopeeDynamic/MapServer"
 BOSTON = "https://gis.boston.gov/arcgis/rest/services/Basemaps/basemap_IPS/MapServer"
 SOMERVILLE = "https://cos-geoportal.somervillema.gov/server/rest/services/enCodePlus"
+SOMERVILLE_BUILDINGS = SOMERVILLE + "/Buildings/MapServer/0"
 SOMERVILLE_PARCEL_SCREENS = (
     ("Zoning overlays", SOMERVILLE + "/OverlayDistricts/MapServer/0", "District"),
     ("Local historic districts", SOMERVILLE + "/LocalHistoricDistricts/MapServer/0", "LHD"),
@@ -343,6 +344,37 @@ def overlap_features(features, parcel, latitude, *, repair_ring=False, local_rin
     return matches
 
 
+
+def mapped_building_footprints(features, parcel, latitude, source_error=None):
+    """Only count complete city-map shapes on the selected parcel, never lawful uses."""
+    if source_error:
+        return None
+    buildings = {}
+    crossing = set()
+    try:
+        for feature in features:
+            object_id = feature["attributes"].get("OBJECTID")
+            raw = feature.get("geometry")
+            if type(object_id) is not int or not raw or object_id in buildings or object_id in crossing:
+                return None
+            geometry = to_ground(esri_polygon(raw), latitude)
+            if geometry.is_empty or not geometry.is_valid or geometry.area <= 0:
+                return None
+            overlap = geometry.intersection(parcel).area
+            if overlap >= .98 * geometry.area:
+                buildings[object_id] = geometry
+            elif overlap > 1:
+                crossing.add(object_id)
+        if not buildings and not crossing:
+            return None
+        on_lot = unary_union(list(buildings.values())).intersection(parcel).area
+        return {"source_url": SOMERVILLE_BUILDINGS, "footprint_count": len(buildings),
+                "crossing_footprints": len(crossing), "approximate_footprint_sqft": round(on_lot),
+                "footprint_sqft_each": sorted((round(g.intersection(parcel).area) for g in buildings.values()), reverse=True)}
+    except (GEOSException, ValueError, TypeError, AttributeError):
+        return None
+
+
 def district_match(matches, field, area):
     groups = {}
     for attrs, geom, _ in matches:
@@ -462,7 +494,16 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     fields='ZONECODE,ZONEDESC,Permitted_Building_Types,Use_Provisions,Development_Standards,Standards_and_Measurements,Parking_and_Mobility' if city=='SOMERVILLE' else '*'
     town_field = snapshot.get("town_field") if snapshot else None
     where = f"UPPER({town_field}) = '{city}'" if town_field else (snapshot or {}).get("base_where", "1=1")
-    results = await asyncio.gather(fetch_layer(client, base, geometry, fields, where=where), *(fetch_layer(client, url, geometry, include_geometry=False) for _, url, _ in screens))
+    queries = [fetch_layer(client, base, geometry, fields, where=where)]
+    queries.extend(fetch_layer(client, url, geometry, include_geometry=False) for _, url, _ in screens)
+    if city == "SOMERVILLE":
+        queries.append(fetch_layer(client, SOMERVILLE_BUILDINGS, geometry, fields="OBJECTID"))
+    results = await asyncio.gather(*queries)
+    building_footprints = None
+    if city == "SOMERVILLE":
+        building_rows, building_error = results.pop()
+        building_footprints = await asyncio.to_thread(
+            mapped_building_footprints, building_rows, parcel_geometry, latitude, building_error)
     features, error = results[0]
     if town_field:
         features = [f for f in features if str((f.get("attributes") or {}).get(town_field)).upper() == city]
@@ -545,6 +586,7 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
                 ('Standards and measurements','Standards_and_Measurements'),('Parking and mobility','Parking_and_Mobility'))
                 if isinstance(attrs.get(key),str) and urlparse(attrs[key]).scheme=='https' and urlparse(attrs[key]).hostname=='online.encodeplus.com']
     return {"coverage": coverage(city), "zoning": zoning, "constraints": constraints,
+        "mapped_building_footprints": building_footprints,
         "status": error or ("Parcel crosses zoning boundaries or GIS coverage is incomplete" if matches and not district else "No zoning polygon matched" if not district else "Municipal GIS snapshot matched"),
         "review": reference_review(district, parcel) if city == "CHICOPEE" else None}
 

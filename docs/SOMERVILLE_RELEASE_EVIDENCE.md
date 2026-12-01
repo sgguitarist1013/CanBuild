@@ -60,3 +60,15 @@ addresses produce City application matches, so the absence is not citywide.
 These indexes are not the underlying approved plans, certificates or issued
 zoning decisions. Neither a missing application nor an application label can
 verify the lawful building or unit count.
+
+## Existing building outline evidence
+
+The city's Buildings GIS layer documents a July 5, 2024 update and returned
+objects 12361 and 12362 on exact parcel 17-A-6, each labeled 9 Gorham St.
+Polygon intersections measure approximately 1,524 and 796 square feet of
+plan-view footprint, about 2,320 square feet combined. A city map outline
+can depict an existing or historical structure; it does not determine the
+current lawful structure count, unit count, gross floor area, lot coverage
+under the ordinance, nonconforming rights or replacement approvals. Do not
+use the footprints as a legal-unit or redevelopment verification input.
+[Somerville Buildings layer](https://cos-geoportal.somervillema.gov/server/rest/services/enCodePlus/Buildings/MapServer/0).
