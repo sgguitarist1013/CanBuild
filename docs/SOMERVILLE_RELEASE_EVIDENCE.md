@@ -302,3 +302,22 @@ A snapshot older than two weeks is ignored. To refresh, run
 authorized environment that can normally reach the publicly documented
 index. The command respects the City's robots policy and fails without
 overwriting the preceding snapshot if a page fails or pagination changes.
+
+### Exact permit valuation is evidence, not a cost model
+
+The current City application index exposes a declared construction estimate
+separate from permit fees. The address report shows this field only for
+building applications with an exact civic address and matching City parcel
+ID. The application status and issued date remain separate. A foundation-only
+record can link to a distinct construction application when the official
+description names its exact ID and both matches are unambiguous. Do not add
+these figures, treat them as project costs paid, or use them to release a
+pro forma. Records can be incomplete.
+
+City controls: 27 Gorham (17-A-11) separately matches B26-001174 (cottage,
+Under Review, $200,000 declared) with B26-001175 (issued foundation only,
+$10,000 declared), and B26-001172 (main building) with B26-001173
+(main-building foundation). 24 Berkeley (51-E-20) matches issued cottage
+permit B25-001643 with issued foundation-only B25-001644. Its separate
+appeal and condominium records do not establish completed occupancy.
+9 Gorham (17-A-6) does not inherit any application from those addresses.

@@ -56,7 +56,7 @@ def record(identifier, permit_type, address, issued, status, source, description
 
 
 def prioritize(records):
-    material = re.compile(r"addition|alteration|new construction|occupancy|demolition|zoning appeal|conversion|long form", re.I)
+    material = re.compile(r"addition|alteration|new construction|occupancy|demolition|zoning appeal|conversion|long form|back\s?yard cottage|foundation|gut renovation", re.I)
     # Rank project evidence ahead of routine trades, then keep the newest in each group.
     rows = sorted(records, key=lambda row: row["issued_on"] or "", reverse=True)
     rows.sort(key=lambda row: not material.search(row["permit_type"] + " " + row["description"]))
@@ -143,10 +143,12 @@ async def somerville_applications(client, address, parcel):
     if parcel_prefix:
         where += f" OR upper(parcel_number) like '{parcel_prefix}-%'"
     data = await rows(client, SOMERVILLE_CURRENT_API, {
-        "$select": "application_number,application_type,application_subtype,status,issue_date,application_address,parcel_number,project_description_or_business_name",
+        "$select": "application_number,application_type,application_subtype,status,issue_date,application_address,parcel_number,project_description_or_business_name,estimated_construction_cost",
         "$where": where, "$order": "application_date DESC,application_number DESC", "$limit": 51,
     })
     found = []
+    construction = {}
+    duplicates = set()
     for row in data:
         city_address = row.get("application_address")
         if not isinstance(city_address, str) or street_tokens(city_address.split(",", 1)[0]) != street:
@@ -161,7 +163,50 @@ async def somerville_applications(client, address, parcel):
                 row.get("project_description_or_business_name"))
             item["record_kind"] = "City application index"
             found.append(item)
+            # Property-specific cost evidence requires both address and mapped parcel.
+            if (parcel_prefix and row_parcel.startswith(parcel_prefix + "-")
+                    and row.get("application_type") == "Building Permit"
+                    and re.fullmatch(r"B\d{2}-\d{6}", item["permit_id"])):
+                pid = item["permit_id"]
+                if pid in construction:
+                    duplicates.add(pid)
+                construction[pid] = (item, row)
+    attach_somerville_construction_evidence(construction, duplicates)
     return found, len(data) >= 51
+
+
+def attach_somerville_construction_evidence(construction, duplicates):
+    """Report declared scope, not costs paid, sums, or dwelling counts."""
+    scopes = {}
+    for pid, (item, row) in construction.items():
+        if pid in duplicates:
+            continue
+        description = compact(row.get("project_description_or_business_name"), 2400)
+        if re.match(r"^(?:foundation\s+only\b|foundation\s+permit\b)", description, re.I):
+            scope = "foundation_only"
+        elif re.match(r"^(?:interior )?(?:gut )?demo(?:lition)? only\b", description, re.I):
+            scope = "demolition_only"
+        else:
+            scope = "reported_work"
+        scopes[pid] = scope
+        evidence = {"scope": scope, "basis": "city_declared_estimated_construction_cost"}
+        raw = str(row.get("estimated_construction_cost") or "")
+        if re.fullmatch(r"\d{1,9}(?:\.\d{1,2})?", raw) and float(raw) > 0:
+            evidence["declared_estimate"] = float(raw)
+        if "declared_estimate" in evidence or scope != "reported_work":
+            item["construction_evidence"] = evidence
+    for pid, scope in scopes.items():
+        if scope != "foundation_only":
+            continue
+        item, row = construction[pid]
+        text = compact(row.get("project_description_or_business_name"), 2400).upper()
+        refs = set(re.findall(r"\bB\d{2}-\d{6}\b", text)) - {pid}
+        # Withhold the link if text is ambiguous or the matching parent row is
+        # missing. A linked application may be unissued; this is not approval.
+        if len(refs) == 1:
+            parent = refs.pop()
+            if scopes.get(parent) == "reported_work":
+                item["construction_evidence"]["related_construction_application"] = parent
 
 
 async def somerville_occupancy_index(client, address, parcel):

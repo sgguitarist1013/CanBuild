@@ -623,6 +623,19 @@ async function loadPermits() {
       meta.textContent=[entry.record_kind,entry.permit_id,entry.address,entry.issued_on?'Issued '+entry.issued_on:'Issue date unavailable',
         entry.reported_status?'City status: '+entry.reported_status:null,entry.description].filter(Boolean).join(' · ');
       row.append(title,meta);
+      const evidence=entry.construction_evidence;
+      if(evidence){
+        const cost=document.createElement('p');cost.className='small muted';
+        const scope={foundation_only:'Foundation only',demolition_only:'Demolition only'}[evidence.scope];
+        const value=evidence.declared_estimate;
+        const estimate=Number.isFinite(value)&&value>0?
+          'Declared construction estimate: '+value.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0})+
+          '. Not an actual or total project cost.':null;
+        cost.textContent=[scope?scope+'.':null,
+          evidence.related_construction_application?'Linked to '+evidence.related_construction_application+'. Do not add the two estimates.':null,
+          estimate].filter(Boolean).join(' ');
+        if(cost.textContent) row.append(cost);
+      }
       if(entry.source_url!==data.source_url) permitLink(row,'Source record',entry.source_url);
       $('permitRecords').append(row);
     }

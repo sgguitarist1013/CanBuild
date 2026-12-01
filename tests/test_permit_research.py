@@ -96,3 +96,48 @@ async def test_targeted_occupancy_lookup_requires_both_ids_and_real_issuance():
     assert [r["id"] for r in report["entries"]] == ["CO26-000032", "CO26-000034", "CO26-000035"]
     assert [r["classification"] for r in report["entries"]] == ["issued_index_entry", "not_confirmed_issued", "not_confirmed_issued"]
     assert "lawful_existing_use" not in report
+
+
+@pytest.mark.anyio
+async def test_exact_somerville_permits_keep_estimated_costs_and_cottage_scope_separate():
+    common = {"application_address": "27 Gorham St, Somerville",
+              "application_type": "Building Permit", "parcel_number": "017-A-00011-000000",
+              "status": "Issued", "issue_date": "2026-09-04", "amount_paid": "350"}
+    def row(id, description, cost, **matching):
+        return {**common, **matching, "application_number": id, "estimated_construction_cost": cost,
+                "project_description_or_business_name": description}
+    def handler(request):
+        assert "estimated_construction_cost" in request.url.params["$select"]
+        return httpx.Response(200, json=[
+            row("B26-001172", "Mansard work on the main building", "300000"),
+            row("B26-001173", "Foundation permit. See construction permit B26-001172.", "10000"),
+            row("B26-001174", "Construct a backyard cottage, see foundation-only permit B26-001175.",
+                "200000", status="Under Review", issue_date=None),
+            row("B26-001175", "Foundation permit - backyard cottage with B26-001174.", "10000"),
+            row("B26-001176", "Foundation only. See B26-001172 or B26-001174.", "12000"),
+            row("B26-001177", "Remodel", "-1000"),
+            row("B26-001178", "Remodel", "12000", parcel_number=""),
+            row("B26-001179", "Remodel", "12000", parcel_number="017-A-00012-000000"),
+            row("B26-001180", "Remodel", "12000", application_type="Electrical Permit"),
+            row("B26-001181", "Remodel", "12000"),
+            row("B26-001181", "Remodel", "7000"),
+        ])
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        records, limited = await permits.somerville_applications(client, "27 Gorham Street", "17-A-11")
+        unscoped, _ = await permits.somerville_applications(client, "27 Gorham Street", "")
+    assert not limited
+    assert all("construction_evidence" not in rec for rec in unscoped)
+    permits_by_id = {rec["permit_id"]: rec for rec in records}
+    evidence = lambda id: permits_by_id[id]["construction_evidence"]
+    assert evidence("B26-001172")["declared_estimate"] == 300000
+    assert evidence("B26-001173")["related_construction_application"] == "B26-001172"
+    assert evidence("B26-001174")["declared_estimate"] == 200000
+    assert permits_by_id["B26-001174"]["issued_on"] is None
+    assert evidence("B26-001175") == {
+        "scope": "foundation_only", "basis": "city_declared_estimated_construction_cost",
+        "declared_estimate": 10000, "related_construction_application": "B26-001174",
+    }
+    assert "related_construction_application" not in evidence("B26-001176")
+    assert "B26-001179" not in permits_by_id
+    assert all("construction_evidence" not in permits_by_id[id] for id in
+               ("B26-001177", "B26-001178", "B26-001180", "B26-001181"))
