@@ -70,3 +70,36 @@ def test_generic_approved_requires_both_ordered_actions():
     assert parse_status(ledger("Approved", premature, "26-0204"), "26-0204")["status"] == "Procedural status requires review"
     approved = rows + [("05/20/2026", "City Council", "Mayoral Approval")]
     assert parse_status(ledger("Approved", approved, "26-0204"), "26-0204")["status"] == "Council and mayoral approval recorded"
+
+
+@pytest.mark.anyio
+async def test_tracks_2023_baseline_separately_from_pending_elevation_change():
+    actions = {
+        "23-1198": ("Ordained", [
+            ("11/21/2023", "City Council", "Ordinance ordained"),
+            ("11/30/2023", "City Council", "Mayoral Approval"),
+        ]),
+        "26-1259": ("Approved, Awaiting Mayoral Review", [
+            ("11/24/2026", "City Council", "Ordinance ordained"),
+        ]),
+    }
+    number_by_id = {"6366045": "23-1198", "8203321": "26-1259"}
+
+    def handler(request):
+        assert request.url.host == "somervillema.legistar.com"
+        number = number_by_id.get(request.url.params.get("ID"))
+        if not number:
+            return httpx.Response(404)
+        return httpx.Response(200, content=ledger(*actions[number], file_number=number))
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        report = await lookup(client)
+    cases = {row["file_number"]: row for row in report["cases"]}
+    baseline = cases["23-1198"]
+    pending = cases["26-1259"]
+    assert baseline["status"] == "Council and mayoral approval recorded"
+    assert baseline["last_action_date"] == "2023-11-30"
+    assert pending["status"] == "Council approved; mayoral review not confirmed"
+    assert pending["last_action_date"] == "2026-11-24"
+    assert "do not establish effective zoning or parcel rights" in report["notice"]
+    assert not any("effective_date" in row for row in cases.values())

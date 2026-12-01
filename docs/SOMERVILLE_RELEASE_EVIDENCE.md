@@ -181,3 +181,10 @@ for checking current operative text and not a parcel compliance finding.
 Do not substitute map frontage for surveyed zoning width or run setbacks
 from an assumed rectangle. The preview labels the numbers as map evidence
 for this exact parcel and does not automatically use them for buildability.
+
+
+### 2023 housing baseline and November 2026 ground-story vote
+
+- [File 23-1198](https://somervillema.legistar.com/LegislationDetail.aspx?GUID=EA73CB27-5E5D-41C9-B862-53E1E2FA3F43&ID=6366045) records the November 21, 2023 Council vote and November 30 mayoral approval. Its title and [adopted redline](https://somervillema.legistar.com/View.ashx?GUID=92451B2E-15F8-4E7E-BC43-4AF8FC152038&ID=12473641&M=F#page=21) concern the listed house and triple-decker building types and repeal of specified minimum lot-depth, per-lot dwelling count and development-benefit requirements. The crossed-out dimensions can appear in PDF text extraction. Neither the old table nor the 2023 vote alone establishes the parcel's current buildable envelope or approved use.
+- [File 26-1259](https://somervillema.legistar.com/LegislationDetail.aspx?GUID=D494A63F-C86E-4366-8CF8-8D260B88F26C&ID=8203321) concerns removal of ground-story elevation requirements; it records a November 24, 2026 Council vote and still showed mayoral review pending when rechecked December 1. Do not assume ground-story elevation limits have been removed based on the Council vote or use it as a basement conversion allowance.
+- Both files are checked on demand as procedural evidence. Neither clears the current-rules, legal existing use, or dimensional fit verification gates.

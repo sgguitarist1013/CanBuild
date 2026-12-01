@@ -8,8 +8,10 @@ import httpx
 BASE = "https://somervillema.legistar.com/LegislationDetail.aspx"
 STATE_ADU = "https://www.mass.gov/regulations/760-CMR-7100-protected-use-accessory-dwelling-units"
 CASES = (
+    ("23-1198", "2023 house and triple-decker standards; specified lot-depth, unit-count and benefit requirements", "EA73CB27-5E5D-41C9-B862-53E1E2FA3F43", 6366045),
     ("26-0204", "Affordable Housing Overlay amendment (mid-rise standards)", "A062D641-4702-434B-9AFC-B00169E9E478", 7927982),
     ("26-0287", "Dormers and building components", "E3F222E6-F150-46A6-891A-4A037E048555", 7928004),
+    ("26-1259", "Ground-story elevation requirements", "D494A63F-C86E-4366-8CF8-8D260B88F26C", 8203321),
     ("26-1336", "Local protected accessory dwelling unit amendment", "BDA4EB37-6E30-4D74-8E67-D22F87187690", 8203334),
     ("26-1337", "Principal entrance standards", "83ECCEC9-20F6-4498-A7A4-1ED17C1D085D", 8203335),
     ("26-1526", "Accessory structure standards", "56F0476C-2D7A-448B-AB92-41E5C7BA315E", 8294744),
