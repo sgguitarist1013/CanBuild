@@ -759,6 +759,14 @@ def test_cambridge_zoning_shows_inclusionary_threshold_without_unit_count(page, 
     expect(dimensions).to_contain_text("30% qualifying open space")
     expect(dimensions).to_contain_text("does not establish the buildable footprint")
     expect(dimensions.get_by_role("link", name="Adopted City open-space rules")).to_be_visible()
+    expect(dimensions).to_contain_text("exceeding both 3 stories and 35 ft above grade")
+    expect(dimensions).to_contain_text("at least 20 days and starts at least 10 days")
+    expect(dimensions.get_by_role("link", name="Adopted notice rule")).to_have_attribute("href",
+        "https://www.cambridgema.gov/-/media/files/cdd/zoningdevel/amendments/2024/multifamilyhousing/"
+        "250210ord20251multifamilyhousingzoningpetitionpartoneordainedasamendedfeb102025final.pdf#page=22")
+    expect(dimensions).to_contain_text("an existing curb cut does not establish parking capacity", ignore_case=True)
+    expect(dimensions).to_contain_text("Basements proposed for occupancy can trigger flood-resilience review")
+
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
 
 

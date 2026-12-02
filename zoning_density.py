@@ -17,6 +17,10 @@ CAMBRIDGE_C1_TABLE = (_CAMBRIDGE_2025_AMENDMENTS +
 CAMBRIDGE_OPEN_SPACE_ORDINANCE = (_CAMBRIDGE_2025_AMENDMENTS +
     "250210ord20252multifamilyhousingzoningpetitionparttwoordainedfebruary102025finalpubli.pdf")
 CAMBRIDGE_IHP_FORM = "https://www.cambridgema.gov/-/media/files/cdd/housing/inclusionary/ihpplanform.pdf#page=2"
+CAMBRIDGE_ARTICLE_6 = ("https://library.municode.com/ma/cambridge/codes/zoning_ordinance"
+                       "?nodeId=ZOOR_ART6.000OFSTPALORENICULACOTHTR")
+CAMBRIDGE_CLIMATE_DESIGN = ("https://www.cambridgema.gov/cdd/zoninganddevelopment/"
+                            "sustainabledevelopment/climateresiliencezoning")
 CAMBRIDGE_IHP_MIN_UNITS = 10
 CAMBRIDGE_IHP_MIN_RESIDENTIAL_GFA = 10_000
 CAMBRIDGE_IHP_NET_FRACTION = Fraction(1, 5)
@@ -119,6 +123,20 @@ def cambridge_c1_base_reference(assessor_area_sqft, polygon_area_sqft):
             "source_url": CAMBRIDGE_C1_TABLE + "#page=14",
             "footnotes_url": CAMBRIDGE_C1_TABLE + "#page=16",
             "open_space_url": CAMBRIDGE_OPEN_SPACE_ORDINANCE + "#page=3",
+        },
+        "development_review_reference": {
+            "application_scope": "new_multifamily_base_path_only",
+            "notice_stories_strictly_above": 3,
+            "notice_height_ft_strictly_above": 35,
+            "notice_sign_days_total": 20,
+            "notice_sign_days_before_meeting": 10,
+            "notice_ordinance_url": CAMBRIDGE_C1_TABLE + "#page=22",
+            "notice_city_url": ("https://www.cambridgema.gov/cdd/zoninganddevelopment/"
+                                "developmentreview/residentialneighbornotification"),
+            "bike_source_url": CAMBRIDGE_ARTICLE_6,
+            "bike_schedule_url": CAMBRIDGE_C1_TABLE + "#page=25",
+            "climate_url": CAMBRIDGE_CLIMATE_DESIGN,
+            "curb_cut_url": "https://www.cambridgema.gov/en/services/buildingpermits",
         },
         "inclusionary_project_thresholds": {
             "minimum_dwelling_units": CAMBRIDGE_IHP_MIN_UNITS,

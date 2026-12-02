@@ -70,6 +70,11 @@ def test_partial_report_limits_cambridge_reference_to_exact_verified_map():
         "source_url": CAMBRIDGE_C1_TABLE + "#page=14", "footnotes_url": CAMBRIDGE_C1_TABLE + "#page=16",
         "open_space_url": CAMBRIDGE_OPEN_SPACE_ORDINANCE + "#page=3",
     }
+    review = rule.pop("development_review_reference")
+    assert review["application_scope"] == "new_multifamily_base_path_only"
+    assert (review["notice_stories_strictly_above"], review["notice_height_ft_strictly_above"]) == (3, 35)
+    assert (review["notice_sign_days_total"], review["notice_sign_days_before_meeting"]) == (20, 10)
+    assert review["notice_ordinance_url"] == CAMBRIDGE_C1_TABLE + "#page=22"
     assert rule == {
         "basis": "no_base_residential_lot_area_per_unit", "source_url": CAMBRIDGE_C1_SOURCE,
         "inclusionary_min_lot_sqft": 5000, "approximate_lot_area_screen": "sources_disagree",

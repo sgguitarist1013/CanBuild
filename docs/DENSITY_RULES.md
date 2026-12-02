@@ -43,3 +43,25 @@ is unavailable or intersects the lot. Section 5.8.4(D) does not apply the B5
 divisor to a qualifying development that elects the multifamily overlay path.
 A map hit may be partial; neither a hit nor a miss is a legal determination.
 No development scenario, frontage measurement or occupancy is inferred.
+
+### Cambridge C-1 developer review, checked Dec. 2, 2026
+
+- [Ordinance 2025-1, Table 5-1 footnote (37)](https://www.cambridgema.gov/-/media/files/cdd/zoningdevel/amendments/2024/multifamilyhousing/250210ord20251multifamilyhousingzoningpetitionpartoneordainedasamendedfeb102025final.pdf#page=22)
+  triggers neighbor notification only when the building exceeds **both** three
+  stories and 35 ft above grade and needs neither a Planning Board advisory
+  consultation nor a Planning Board special permit. That means a four-story
+  concept does not establish the trigger without a grade/height measurement.
+  The sign is posted at least 20 days starting at least 10 days ahead of the
+  meeting. The permit packet documents notice and nonbinding feedback.
+- [City permit guidance](https://www.cambridgema.gov/en/services/buildingpermits)
+  calls for City Council approval of a new or enlarged curb cut before the
+  building permit. A curb cut does not quantify space for cars. The normal
+  [Article 6 R2 bike screen](https://library.municode.com/ma/cambridge/codes/zoning_ordinance?nodeId=ZOOR_ART6.000OFSTPALORENICULACOTHTR)
+  for a nine-unit newly constructed multifamily building is nine long-term and
+  one short-term space (round the 0.9 up), before any approved modification.
+  That is a design input, not proof of an accessible layout or an approved project.
+- City [climate-resilience requirements](https://www.cambridgema.gov/cdd/zoninganddevelopment/sustainabledevelopment/climateresiliencezoning)
+  distinguish Green Factor from open space, flood elevations and protected
+  floor elevations. Proposed occupiable basement space can require flood
+  review even when excluded from zoning GFA. The 21–23 Hunting concept has no
+  finished site plan, use determination for a basement, or compliance sign-off.

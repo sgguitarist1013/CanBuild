@@ -1059,6 +1059,20 @@ function renderPartial(report) {
       '% as permeable. The same area may serve both requirements but is counted once toward the total. '+
       'Check the separate Green Factor requirements for new buildings, qualifying additions and new surface parking.',
       [['Adopted City open-space rules',c1Dimensions.open_space_url]]);
+    const design=unitRule.development_review_reference;
+    if(design?.application_scope==='new_multifamily_base_path_only'){
+      pathCheck('For a new C-1 building exceeding both '+design.notice_stories_strictly_above+
+        ' stories and '+design.notice_height_ft_strictly_above+' ft above grade, budget time for nonbinding neighbor feedback before applying for the building permit, if no Planning Board advisory consultation or special permit is required. '+
+        'The site notice stays up at least '+design.notice_sign_days_total+' days and starts at least '+
+        design.notice_sign_days_before_meeting+' days before the meeting.',
+        [['Adopted notice rule',design.notice_ordinance_url],['City neighbor meeting guide',design.notice_city_url]]);
+      pathCheck('New multifamily site plans: check bicycle storage and visitor bike parking under Article 6, separate from automobile parking. '+
+        'If cars are included, test stall and access dimensions; a new or widened curb cut requires City Council approval before the building permit. An existing curb cut does not establish parking capacity.',
+        [['Article 6 parking design',design.bike_source_url],['Adopted bike schedules',design.bike_schedule_url],['City curb-cut process',design.curb_cut_url]]);
+      pathCheck('Check City flood elevations and the separate Green Factor review for new construction. '+
+        'Basements proposed for occupancy can trigger flood-resilience review even if excluded from zoning gross floor area.',
+        [['City climate resilience requirements',design.climate_url]]);
+    }
   }
   const nr=unitRule?.basis==='principal_building_type'&&unitRule.dimensional_reference;
   if(nr?.basis==='adopted_ordinance_2023_23_baseline'){
