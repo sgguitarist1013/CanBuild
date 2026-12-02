@@ -2,7 +2,7 @@
 import asyncio
 from datetime import date
 import re
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -241,7 +241,7 @@ async def somerville_occupancy_index(client, address, parcel):
     if not prefix or len(street) < 2 or not re.fullmatch(r"[0-9]+[A-Z]?", street[0]):
         return {"status": "needs_identity", "entries": []}
     data = await rows(client, SOMERVILLE_CURRENT_API, {
-        "$select": "application_number,application_type,status,issue_date,application_address,parcel_number",
+        "$select": "application_number,application_type,status,issue_date,application_address,parcel_number,project_description_or_business_name",
         "$where": f"upper(parcel_number) like '{prefix}-%' AND application_type='Certificate of Occupancy'",
         "$order": "issue_date DESC NULL LAST,application_number DESC", "$limit": 51,
     })
@@ -257,8 +257,19 @@ async def somerville_occupancy_index(client, address, parcel):
             continue
         status = compact(r.get("status"), 80)
         issued = permit_date(r.get("issue_date"))
-        unique.setdefault(identifier, {"id": identifier, "status": status, "date": issued,
-            "classification": "issued_index_entry" if status.casefold() == "issued" and issued else "not_confirmed_issued"})
+        entry = {"id": identifier, "status": status, "date": issued,
+                 "classification": "issued_index_entry" if status.casefold() == "issued" and issued else "not_confirmed_issued",
+                 "source_url": SOMERVILLE_CURRENT_API + "?" + urlencode({"application_number": identifier})}
+        description = compact(r.get("project_description_or_business_name"), 6000)
+        if description:
+            entry["city_scope_excerpt"] = description[:350] + ("…" if len(description) > 350 else "")
+            entry["restriction_mentioned"] = bool(re.search(
+                r"\bsuspend(?:ed|s|ing)?\b|\bsuspension\b|\btemporary certificate\b|\bconditional occupancy\b", description, re.I))
+        previous = unique.get(identifier)
+        if previous is not None and previous != entry:
+            entry = {"id": identifier, "status": "", "date": None,
+                     "classification": "conflicting_index_entries", "source_url": entry["source_url"]}
+        unique[identifier] = entry
     return {"status": "limited" if len(data) >= 51 else "found" if unique else "no_matches",
             "entries": list(unique.values())[:8]}
 

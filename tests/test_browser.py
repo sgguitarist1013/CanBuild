@@ -696,3 +696,36 @@ def test_cambridge_zoning_shows_inclusionary_threshold_without_unit_count(page, 
     expect(rule).to_contain_text("area sources disagree")
     expect(rule.get_by_role("link", name="Cambridge multifamily zoning")).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_somerville_occupancy_index_keeps_city_descriptions_scoped_to_each_entry(page, app_url):
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "status": "incomplete",
+        "parcel_record": {"match": "verified_address", "parcel_number": "34-D-7",
+                          "assessor_site_address": "156 ALBION ST", "source": "Municipal GIS"},
+        "remaining_checks": ["Verify existing buildings and lawful dwelling units"],
+        "permit_coverage": {"municipality": "Somerville", "coverage_note": "Not proof of occupancy."},
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    url = "https://data.somervillema.gov/resource/nneb-s3f7.json?application_number=CO26-000011"
+    page.route("**/api/permits?*", lambda route: route.fulfill(json={"status": "found", "records": [],
+        "occupancy_index": {"status": "found", "entries": [
+            {"id": "CO26-000011", "classification": "issued_index_entry", "date": "2026-05-05",
+             "city_scope_excerpt": "First floor and basement suspended.", "restriction_mentioned": True,
+             "source_url": url},
+            {"id": "CO26-000092", "classification": "issued_index_entry", "date": "2026-08-14",
+             "city_scope_excerpt": "CO for the Backyard Cottage", "restriction_mentioned": False},
+        ]}}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("156 Albion St, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    page.get_by_text("Building permits and applications").click()
+    index = page.locator("#permitOccupancy")
+    expect(index).to_contain_text("underlying certificate")
+    main = index.locator("p").filter(has_text="CO26-000011")
+    expect(main).to_contain_text("possible restriction")
+    expect(main.get_by_role("link")).to_have_attribute("href", url)
+    cottage = index.locator("p").filter(has_text="CO26-000092")
+    expect(cottage).to_contain_text("CO for the Backyard Cottage")
+    expect(cottage).not_to_contain_text("possible restriction")
+    expect(page.locator("#partialChecks")).to_contain_text("Verify existing buildings and lawful dwelling units")

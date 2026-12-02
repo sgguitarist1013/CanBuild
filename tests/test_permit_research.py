@@ -179,3 +179,35 @@ async def test_somerville_forward_foundation_link_requires_unambiguous_same_parc
     assert "related_construction_application" not in evidence("B25-001501")
     assert evidence("B25-001504")["scope"] == "foundation_only"
     assert "related_construction_application" not in evidence("B25-001504")
+
+
+@pytest.mark.anyio
+async def test_occupancy_index_shows_city_scope_and_flags_restrictions_without_verifying_units():
+    common = {"application_type": "Certificate of Occupancy", "status": "Issued",
+              "issue_date": "2026-05-05", "application_address": "156 Albion St, Somerville",
+              "parcel_number": "034-D-00007-000000"}
+
+    def row(id, description, **changes):
+        return {**common, **changes, "application_number": id,
+                "project_description_or_business_name": description}
+
+    def handler(request):
+        assert "project_description_or_business_name" in request.url.params["$select"]
+        return httpx.Response(200, json=[
+            row("CO26-000011", "CO for the three family; partial suspension. First floor and basement suspended."),
+            row("CO26-000092", "CO for the Backyard Cottage", issue_date="2026-08-14"),
+            row("CO26-000110", "Main building for Units A & B", status="Approved", issue_date=None),
+            row("CO26-000120", "Duplicate row one"),
+            row("CO26-000120", "Different scope", status="Approved", issue_date=None),
+            row("CO26-000121", "Separate address", application_address="156R Albion St"),
+        ])
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        report = await permits.somerville_occupancy_index(client, "156 Albion Street", "34-D-7")
+    a, b, c, d = report["entries"]
+    assert a["classification"] == "issued_index_entry" and a["restriction_mentioned"] is True
+    assert b["city_scope_excerpt"] == "CO for the Backyard Cottage" and b["restriction_mentioned"] is False
+    assert b["source_url"] == permits.SOMERVILLE_CURRENT_API + "?application_number=CO26-000092"
+    assert c["classification"] == "not_confirmed_issued"
+    assert d["classification"] == "conflicting_index_entries" and not d.get("city_scope_excerpt")
+    assert all("residential_units_on_certificate" not in e for e in report["entries"])

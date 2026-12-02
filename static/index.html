@@ -582,8 +582,13 @@ async function loadPermits() {
       section.append(note);
       for(const entry of index.entries){
         const line=document.createElement('p');
-        line.textContent=entry.id+' · '+(entry.classification==='issued_index_entry'?'City index records issuance '+entry.date:
-          'Not verified issued'+(entry.status?' (city status: '+entry.status+')':''))+'.';
+        const issuance=entry.classification==='issued_index_entry'?'City index records issuance '+entry.date:
+          entry.classification==='conflicting_index_entries'?'Conflicting city index entries; issuance not verified':
+          'Not verified issued'+(entry.status?' (city status: '+entry.status+')':'');
+        line.textContent=entry.id+' · '+issuance+'. ';
+        if(entry.city_scope_excerpt) line.append('City description: '+entry.city_scope_excerpt+' ');
+        if(entry.restriction_mentioned) line.append('The description mentions a possible restriction; do not assume it was lifted. ');
+        permitLink(line,'Exact city index entry',entry.source_url);
         section.append(line);
       }
       permitLink(section,'City application index ↗',index.source_url);
