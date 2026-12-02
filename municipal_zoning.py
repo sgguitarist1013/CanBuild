@@ -18,6 +18,9 @@ from shapely.strtree import STRtree
 
 CAMBRIDGE_ZONING_ARCGIS = "https://services1.arcgis.com/WnzC35krSYGuYov4/arcgis/rest/services/Zoning_Districts/FeatureServer/0/query"
 CAMBRIDGE_ZONING_SOCRATA = "https://data.cambridgema.gov/resource/yc3q-q3hf.json"
+CAMBRIDGE_OVERLAY_ARCGIS = "https://services1.arcgis.com/WnzC35krSYGuYov4/arcgis/rest/services/Zoning_Overlay_Districts/FeatureServer/0/query"
+CAMBRIDGE_OVERLAY_SOURCE = "https://www.cambridgema.gov/gis/gisdatadictionary/cdd/cdd_zoningoverlaydistricts"
+
 CHICOPEE = "https://hostingdata3.tighebond.com/arcgis/rest/services/ChicopeeMA/ChicopeeDynamic/MapServer"
 BOSTON = "https://gis.boston.gov/arcgis/rest/services/Basemaps/basemap_IPS/MapServer"
 SOMERVILLE = "https://cos-geoportal.somervillema.gov/server/rest/services/enCodePlus"
@@ -299,15 +302,17 @@ def lonlat_geometry(parcel, latitude):
     return transform(lambda x, y: (math.degrees(x / scale / radius), math.degrees(2 * math.atan(math.exp(y / scale / radius)) - math.pi / 2)), parcel)
 
 
-async def cambridge_arcgis_rows(client, parcel, latitude):
+async def cambridge_arcgis_rows(client, parcel, latitude, *, overlays=False):
     # Query a small envelope (bounded URL) but use the complete, unsimplified
     # returned geometry to determine the district across the exact selected lot.
     scale = 3.280839895 * math.cos(math.radians(latitude))
     envelope = ",".join(f"{position / scale:.3f}" for position in parcel.buffer(1).bounds)
-    async with client.stream("GET", CAMBRIDGE_ZONING_ARCGIS, params={
+    api = CAMBRIDGE_OVERLAY_ARCGIS if overlays else CAMBRIDGE_ZONING_ARCGIS
+    fields = "OBJECTID,OVERLAP,Label,Name,Article" if overlays else "ZONE_TYPE"
+    async with client.stream("GET", api, params={
         "f": "json", "where": "1=1", "geometry": envelope,
         "geometryType": "esriGeometryEnvelope", "inSR": 3857, "outSR": 3857,
-        "spatialRel": "esriSpatialRelIntersects", "outFields": "ZONE_TYPE",
+        "spatialRel": "esriSpatialRelIntersects", "outFields": fields,
         "returnGeometry": "true", "resultRecordCount": 60,
     }, timeout=httpx.Timeout(8, connect=4)) as response:
         response.raise_for_status()
@@ -323,9 +328,10 @@ async def cambridge_arcgis_rows(client, parcel, latitude):
     if not isinstance(rows, list) or len(rows) >= 60:
         raise ValueError("Cambridge zoning ArcGIS response incomplete")
     sr = data.get("spatialReference") or {}
+    name_field = "Name" if overlays else "ZONE_TYPE"
     if rows and (sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100, 102113}
-                 or any(not isinstance(row.get("attributes", {}).get("ZONE_TYPE"), str)
-                        or not row["attributes"]["ZONE_TYPE"].strip()
+                 or any(not isinstance(row.get("attributes", {}).get(name_field), str)
+                        or not row["attributes"][name_field].strip()
                         or not (row.get("geometry") or {}).get("rings") for row in rows)):
         raise ValueError("Cambridge zoning ArcGIS geometry or district is missing")
     return rows
@@ -356,6 +362,52 @@ async def cambridge_lookup(client, parcel, latitude):
     if not isinstance(rows, list) or len(rows) >= 100:
         raise ValueError("Incomplete Cambridge zoning response")
     return await asyncio.to_thread(cambridge_match, rows, parcel, latitude)
+
+
+def cambridge_overlay_intersections(rows, parcel, latitude):
+    """Classify exact-polygon overlap without treating layer coverage as law."""
+    features = {}
+    scale = 3.280839895 * math.cos(math.radians(latitude))
+    bounds = tuple(x / scale for x in parcel.buffer(1).bounds)
+    seen_ids = set()
+    for row in rows:
+        attr = row["attributes"]
+        identifier = attr.get("OBJECTID")
+        if type(identifier) is not int or identifier in seen_ids:
+            raise ValueError("Overlay map row identity conflict")
+        seen_ids.add(identifier)
+        geometry = to_ground(esri_polygon(row["geometry"], bounds=bounds), latitude)
+        if geometry.is_empty or not geometry.intersects(parcel):
+            continue
+        name = " ".join(attr["Name"].split())
+        article = " ".join(str(attr.get("Article") or "").split())[:60]
+        compound = str(attr.get("OVERLAP") or "").strip().upper() == "Y"
+        if not name or len(name) > 120:
+            raise ValueError("Overlay map row label invalid")
+        key = name, article, compound
+        if key not in features:
+            features[key] = []
+        features[key].append(geometry)
+    output = []
+    for (name, article, compound), geometries in sorted(features.items()):
+        coverage = unary_union(geometries).intersection(parcel).area / parcel.area
+        output.append({"name": name, "article": article, "overlapping_map_row": compound,
+                       "intersection": "most_or_all" if coverage >= .98 else
+                       "part" if coverage > max(1.0 / parcel.area, .001) else "boundary_or_sliver"})
+    return output
+
+
+async def cambridge_overlay_lookup(client, parcel, latitude):
+    source = {"source_url": CAMBRIDGE_OVERLAY_SOURCE}
+    if parcel is None or not parcel.is_valid or parcel.area <= 0:
+        return {**source, "status": "unavailable", "intersections": []}
+    try:
+        rows = await cambridge_arcgis_rows(client, parcel, latitude, overlays=True)
+        hits = await asyncio.to_thread(cambridge_overlay_intersections, rows, parcel, latitude)
+        return {**source, "status": "mapped_intersections" if hits else "none_in_this_layer",
+                "intersections": hits}
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError, GEOSException):
+        return {**source, "status": "unavailable", "intersections": []}
 
 
 def cambridge_zoning_result(district, feed):

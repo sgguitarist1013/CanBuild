@@ -36,6 +36,9 @@ def test_geometry_must_match_and_be_close_to_registered_address():
     def respond(req):
         if req.url.path.endswith("4ftb-8ne5.json"):
             return httpx.Response(200,json=[address("21")])
+        if "Zoning_Overlay_Districts" in req.url.path:
+            assert req.url.params["geometryType"] == "esriGeometryEnvelope"
+            return httpx.Response(200, json={"features": []})
         if req.url.path.endswith("/query"):
             elsewhere=city.point_for(address("21",coordinates=(-71.09,42.374)))
             return httpx.Response(200,json=geometry(elsewhere))
@@ -55,6 +58,9 @@ def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(mo
         if req.url.path.endswith("4ftb-8ne5.json"):
             assert "upper(stname) like 'HUNTING%'" in req.url.params["$where"]
             return httpx.Response(200,json=[address("21"),address("23"),address("21","55-1","Hunting Ave")])
+        if "Zoning_Overlay_Districts" in req.url.path:
+            assert req.url.params["geometryType"] == "esriGeometryEnvelope"
+            return httpx.Response(200, json={"features": []})
         if req.url.path.endswith("/query"):
             assert req.url.params["where"]=="ML='36-13'"
             return httpx.Response(200,json=geometry(pt))
@@ -80,12 +86,13 @@ def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(mo
     else:
         monkeypatch.setattr(server,"search_zoning_sources",overlays)
     result=TestClient(server.app).get("/api/property",params={"address":"21–23 Hunting Street, Cambridge, MA"}).json()
-    assert len(seen)==3
+    assert len(seen)==4
     assert result["parcel_record"]["parcel_number"]=="36-13"
     assert result["parcel_record"]["approximate_lot_sqft"]==4410
     assert result["parcel_record"]["address_source_url"]==city.ADDR_SOURCE
     assert result["ready"] is False
     assert result["mapped_zoning"]["district"]=="C-1"
+    assert result["cambridge_overlay_map"]["status"] == "none_in_this_layer"
     assert result["base_zoning_unit_rule"]["basis"]=="no_base_residential_lot_area_per_unit"
     assert any("lawful" in label.lower() for label in result["remaining_checks"])
     assert not any(k in result for k in ("existing_building","current_valuation","developer_comparison"))

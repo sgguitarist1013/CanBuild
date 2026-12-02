@@ -951,6 +951,25 @@ function renderPartial(report) {
     permitLink(item,'City map layer ↗',check.source_url);
     mapList.append(item);
   }
+  const overlays=report.cambridge_overlay_map;
+  if(overlays){
+    $('partialMappedChecks').hidden=false;
+    const line=document.createElement('li');
+    const summary={mapped_intersections:'See intersections below.',none_in_this_layer:'No intersection in this City layer.',
+      unavailable:'This layer could not be checked.'}[overlays.status];
+    line.textContent='Cambridge zoning overlay map: '+summary+
+      ' Other layers, current law and project-specific rules still need review. ';
+    permitLink(line,'City zoning overlay map',overlays.source_url);
+    mapList.append(line);
+    for(const hit of overlays.intersections||[]){
+      const item=document.createElement('li');
+      const match={most_or_all:'covers most or all of the mapped lot',part:'covers part of the mapped lot',
+        boundary_or_sliver:'boundary touch or small mapped overlap; check the boundary'}[hit.intersection];
+      item.textContent=hit.name+(hit.article?' ('+hit.article+')':'')+': '+match+
+        (hit.overlapping_map_row?'. City marks this as an overlapping district area.':'.');
+      mapList.append(item);
+    }
+  }
   const development=$('partialDevelopmentChecks'), developmentList=$('partialDevelopmentList');
   const demolition=report.demolition_review_screen;
   developmentList.replaceChildren();

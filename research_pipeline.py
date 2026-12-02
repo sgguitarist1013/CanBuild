@@ -13,7 +13,7 @@ from construction_references import (
     somerville_new_construction_reference,
     somerville_renovation_permit_reference,
 )
-from municipal_zoning import SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
+from municipal_zoning import CAMBRIDGE_OVERLAY_SOURCE, SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
 from somerville_assessor import CARD, comparison_profile
 from zoning_density import cambridge_c1_base_reference
 from somerville import (
@@ -256,6 +256,11 @@ def public_report(report):
         district = str((result.get("mapped_zoning") or {}).get("district", "")).strip().upper()
         if municipality == "CAMBRIDGE" and district and zoning.get("map_feed") in {"city_arcgis", "city_socrata"}:
             result["mapped_zoning"]["map_feed"] = zoning["map_feed"]
+        if verified and municipality == "CAMBRIDGE":
+            overlay = report.get("cambridge_overlay_map") or {}
+            if overlay.get("source_url") == CAMBRIDGE_OVERLAY_SOURCE and overlay.get("status") in {
+                    "mapped_intersections", "none_in_this_layer", "unavailable"}:
+                result["cambridge_overlay_map"] = overlay
         if verified and municipality == "CAMBRIDGE" and district in {"C-1", "RESIDENCE C-1"}:
             # A geometry fallback must not be counted as an independent assessor observation.
             assessor_area = parcel.get("assessor_lot_area_sqft_unrounded") if parcel.get("area_source") in {"MassGIS assessor LOT_SIZE", cambridge_parcels.AREA_SOURCE} else None

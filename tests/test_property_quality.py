@@ -432,3 +432,44 @@ async def test_cambridge_arcgis_clips_actual_polygons_and_does_not_override_ambi
         rows[:] = [feature("C-1", (0, 0, 51, 100)), feature("C-2", (51, 0, 100, 100))]
         assert await cambridge_lookup(client, parcel, 42) is None
     assert feeds == ["services1.arcgis.com", "services1.arcgis.com"]
+
+
+@pytest.mark.anyio
+async def test_cambridge_overlay_distinguishes_full_partial_and_boundary_from_unavailable():
+    from shapely.geometry import box
+    from municipal_zoning import cambridge_overlay_lookup, to_ground
+
+    def row(id, name, bounds, overlap="N"):
+        return {"attributes": {"OBJECTID": id, "Name": name, "Article": "Section 20.50", "OVERLAP": overlap},
+                "geometry": {"rings": [list(box(*bounds).exterior.coords)]}}
+
+    data = {"spatialReference": {"wkid": 102100, "latestWkid": 3857}, "features": [
+        row(1, "Whole overlay", (980, 980, 1040, 1040)),
+        row(2, "Partial overlay", (990, 990, 1010, 1030), overlap="Y"),
+        row(3, "Boundary overlay", (1020, 990, 1030, 1030)),
+        row(4, "Nearby overlay", (1021, 990, 1030, 1030)),
+    ]}
+    response = data
+
+    def handler(req):
+        assert "Zoning_Overlay_Districts" in req.url.path
+        assert req.url.params["geometryType"] == "esriGeometryEnvelope"
+        return httpx.Response(200, json=response)
+
+    parcel = to_ground(box(1000, 1000, 1020, 1020), 42.37)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        selected = await cambridge_overlay_lookup(client, parcel, 42.37)
+        response = {**data, "exceededTransferLimit": True}
+        truncated = await cambridge_overlay_lookup(client, parcel, 42.37)
+        response = {**data, "features": data["features"] + [data["features"][0]]}
+        duplicates = await cambridge_overlay_lookup(client, parcel, 42.37)
+        response = {**data, "features": []}
+        empty = await cambridge_overlay_lookup(client, parcel, 42.37)
+    assert selected["status"] == "mapped_intersections"
+    assert [(r["name"], r["intersection"], r["overlapping_map_row"]) for r in selected["intersections"]] == [
+        ("Boundary overlay", "boundary_or_sliver", False),
+        ("Partial overlay", "part", True),
+        ("Whole overlay", "most_or_all", False),
+    ]
+    assert truncated["status"] == duplicates["status"] == "unavailable"
+    assert empty["status"] == "none_in_this_layer"

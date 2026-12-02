@@ -420,14 +420,20 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             client, parts.get("city") or "", polygon, lat, (result.get("parcel") or {}).get("loc_id"),
         ))
         if parts.get("city","").lower()=="cambridge":
-          try:
-            result['zoning']=await municipal_zoning.cambridge_lookup(client,polygon,lat)
-            if result['zoning']:
-                result['verification']['zoning']='Municipal GIS selected-parcel polygon match; overlays/amendments not checked'
-            else:
-                result['warnings'].append('Cambridge zoning did not cover the selected parcel uniquely; district withheld.')
-          except (httpx.HTTPError,ValueError,TypeError):
-            result["warnings"].append("Cambridge zoning GIS unavailable; district not verified.")
+          base, overlay = await asyncio.gather(
+              municipal_zoning.cambridge_lookup(client,polygon,lat),
+              municipal_zoning.cambridge_overlay_lookup(client,polygon,lat),
+              return_exceptions=True,
+          )
+          if isinstance(overlay, dict):
+              result["cambridge_overlay_map"] = overlay
+          if isinstance(base, Exception):
+              result["warnings"].append("Cambridge zoning GIS unavailable; district not verified.")
+          elif base:
+              result["zoning"] = base
+              result["verification"]["zoning"] = "Municipal GIS selected-parcel polygon match; current overlay rules and amendments not verified"
+          else:
+              result["warnings"].append("Cambridge zoning did not cover the selected parcel uniquely; district withheld.")
         elif parts.get('city','').upper() in municipal_zoning.LOCAL_CONNECTORS:
             try:
                 local=await municipal_zoning.lookup(client,parts['city'],polygon,lat,result.get('parcel') or {})
