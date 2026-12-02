@@ -832,3 +832,34 @@ def test_arlington_b5_reports_the_lot_area_divisor_without_implying_overlay_yiel
     expect(line).not_to_contain_text("40 whole dwellings")
     expect(line.get_by_role("link", name="Town B5 dimensional table")).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_cambridge_permit_panel_does_not_promote_reported_units_to_legal_count(page, app_url):
+    from permit_research import CAMBRIDGE_CO_DATA, CAMBRIDGE_ALTERATIONS_API
+
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "status": "incomplete", "parcel_record": {
+            "match": "verified_address", "parcel_number": "36-13", "assessor_site_address": "21–23 HUNTING ST"},
+        "permit_coverage": {"municipality": "Cambridge", "source_url": CAMBRIDGE_CO_DATA},
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.route("**/api/permits?*", lambda route: route.fulfill(json={
+        "status": "partial", "records": [], "source_url": CAMBRIDGE_CO_DATA,
+        "occupancy_index": {"status": "no_matches", "entries": [], "source_url": CAMBRIDGE_CO_DATA},
+        "cambridge_alteration_index": {"status": "found", "entries": [{
+            "id": "23574", "address": "23 Hunting St", "date": "2018-10-17",
+            "classification": "issued_index_entry", "approved_work": "Replace existing side steps",
+            "applicant_reported_existing_dwellings": 2, "declared_estimate": 9250,
+            "source_url": CAMBRIDGE_ALTERATIONS_API,
+        }]},
+    }))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("21-23 Hunting St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    page.get_by_text("Building permits and applications").click()
+    panel = page.locator("#permitOccupancy")
+    expect(panel).to_contain_text("No online match does not mean the property lacks lawful approval")
+    expect(panel).to_contain_text("23574 · 23 Hunting St")
+    expect(panel).to_contain_text("Applicant reported 2 existing dwelling(s)")
+    expect(panel).to_contain_text("not a certificate or parcel-wide legal count")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

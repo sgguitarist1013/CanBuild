@@ -215,3 +215,43 @@ async def test_occupancy_index_shows_city_scope_and_flags_restrictions_without_v
     assert c["classification"] == "not_confirmed_issued"
     assert d["classification"] == "conflicting_index_entries" and not d.get("city_scope_excerpt")
     assert all("residential_units_on_certificate" not in e for e in report["entries"])
+
+
+@pytest.mark.anyio
+async def test_cambridge_typed_scope_preserves_index_vs_applicant_evidence():
+    co = {"id":"1188383", "mbl":"36-116", "full_address":"747 Cambridge St, Cambridge, MA",
+          "permit_type":"Certificate of Occupancy", "status":"Complete", "issue_date":"2025-11-04",
+          "num_residential_units":"7", "bldg_permit_number":"115390"}
+    alteration = {"id":"23574", "mbl":"36-13", "full_address":"23 Hunting St, Cambridge, MA",
+          "permit_type":"Building: Alteration and Addition", "status":"Active", "issue_date":"2018-10-17",
+          "current_number_of_dwelling":"2", "total_cost":"9250", "isd_approved_description":"Replace side steps"}
+
+    def handler(request):
+        assert request.url.host == "data.cambridgema.gov"
+        where = request.url.params["$where"]
+        if "qwvv-deed" in request.url.path:
+            if "36-116" in where:
+                return httpx.Response(200, json=[co, {**co, "id":"2", "status":"In Review"},
+                    {**co, "id":"3", "full_address":"749 Cambridge St"},
+                    {**co, "id":"4", "mbl":"36-13"}, {**co, "id":"5", "issue_date":"2199-01-01"},
+                    {**co, "id":"6"}, {**co, "id":"6", "num_residential_units":"6"}])
+            return httpx.Response(200, json=[])
+        if "qu2z-8suj" in request.url.path:
+            return httpx.Response(200, json=[alteration, {**alteration, "id":"9", "full_address":"29 Hunting St"}])
+        return httpx.Response(503)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        control = await permits.search(client, "Cambridge", "747 Cambridge St", "36-116")
+        subject = await permits.search(client, "Cambridge", "21–23 Hunting Street", "36-13")
+    assert control["status"] == subject["status"] == "partial"
+    items = {r["id"]: r for r in control["occupancy_index"]["entries"]}
+    assert set(items) == {"1188383", "2", "5", "6"}
+    assert items["1188383"]["city_index_residential_units"] == 7
+    assert items["1188383"]["linked_building_permit"] == "115390"
+    assert all("city_index_residential_units" not in items[id] for id in ("2", "5", "6"))
+    assert items["6"]["classification"] == "conflicting_index_entries"
+    assert subject["occupancy_index"]["status"] == "no_matches"
+    (alt,) = subject["cambridge_alteration_index"]["entries"]
+    assert alt["address"] == "23 Hunting St" and alt["approved_work"] == "Replace side steps"
+    assert alt["applicant_reported_existing_dwellings"] == 2 and alt["declared_estimate"] == 9250
+    assert "city_index_residential_units" not in alt

@@ -579,7 +579,7 @@ async function loadPermits() {
       const note=document.createElement('p');
       const statuses={no_matches:'No exact address and parcel matches in this index.',unavailable:'The index is unavailable.',
         limited:'The index returned a limited set.',needs_identity:'A confirmed address and parcel ID are needed.'};
-      note.textContent=(statuses[index.status]||'City index entries are listed below.')+' The underlying certificate is needed to verify legal occupancy.';
+      note.textContent=(statuses[index.status]||'City index entries are listed below.')+' The underlying certificate is needed to verify legal occupancy. No online match does not mean the property lacks lawful approval.';
       section.append(note);
       const history=data.historical_coverage;
       if(history?.occupancy_index_earliest_observed_application_date){
@@ -596,13 +596,31 @@ async function loadPermits() {
         const issuance=entry.classification==='issued_index_entry'?'City index records issuance '+entry.date:
           entry.classification==='conflicting_index_entries'?'Conflicting city index entries; issuance not verified':
           'Not verified issued'+(entry.status?' (city status: '+entry.status+')':'');
-        line.textContent=entry.id+' · '+issuance+'. ';
+        line.textContent=entry.id+(entry.address?' · '+entry.address:'')+' · '+issuance+'. ';
+        if(entry.city_index_residential_units!=null) line.append('City index lists '+entry.city_index_residential_units+
+          ' residential units for this entry, not a verified current legal count. ');
+        if(entry.linked_building_permit) line.append('Linked building permit '+entry.linked_building_permit+'. ');
         if(entry.city_scope_excerpt) line.append('City description: '+entry.city_scope_excerpt+' ');
         if(entry.restriction_mentioned) line.append('The description mentions a possible restriction; do not assume it was lifted. ');
         permitLink(line,'Exact city index entry',entry.source_url);
         section.append(line);
       }
       permitLink(section,'City application index ↗',index.source_url);
+    }
+    if(data.cambridge_alteration_index?.entries?.length){
+      const section=$('permitOccupancy');
+      const heading=document.createElement('strong');heading.textContent='City alteration permit details';section.append(heading);
+      for(const entry of data.cambridge_alteration_index.entries){
+        const line=document.createElement('p');
+        line.textContent=[entry.id,entry.address,entry.classification==='issued_index_entry'?'Issued '+entry.date:
+          'Issuance not verified',entry.approved_work].filter(Boolean).join(' · ')+'. ';
+        if(entry.applicant_reported_existing_dwellings!=null) line.append('Applicant reported '+
+          entry.applicant_reported_existing_dwellings+' existing dwelling(s) on this application. This is not a certificate or parcel-wide legal count. ');
+        if(entry.declared_estimate) line.append('Declared permit cost: '+money(entry.declared_estimate)+
+          '. Not an actual or total project cost. ');
+        permitLink(line,'Exact city alteration entry',entry.source_url);
+        section.append(line);
+      }
     }
     if(data.planning_decisions?.sources?.length){
       const planning=data.planning_decisions, section=$('permitPlanning');

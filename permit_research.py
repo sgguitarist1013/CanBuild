@@ -6,6 +6,7 @@ from urllib.parse import urlencode, urlsplit
 
 import httpx
 
+from cambridge_parcels import split_address as cambridge_address
 from parcel_engine import street_tokens
 import somerville_decisions
 
@@ -14,6 +15,10 @@ BOSTON_SQL = "https://data.boston.gov/api/3/action/datastore_search_sql"
 BOSTON_TABLE = "6ddcd912-32a0-43df-9908-63574f8c7e77"
 CAMBRIDGE_DATA = "https://data.cambridgema.gov/d/3wsm-e5jx"
 CAMBRIDGE_API = "https://data.cambridgema.gov/resource/3wsm-e5jx.json"
+CAMBRIDGE_CO_API = "https://data.cambridgema.gov/resource/qwvv-deed.json"
+CAMBRIDGE_CO_DATA = "https://data.cambridgema.gov/d/qwvv-deed"
+CAMBRIDGE_ALTERATIONS_API = "https://data.cambridgema.gov/resource/qu2z-8suj.json"
+CAMBRIDGE_ALTERATIONS_DATA = "https://data.cambridgema.gov/d/qu2z-8suj"
 SOMERVILLE_CURRENT = "https://data.somervillema.gov/d/nneb-s3f7"
 SOMERVILLE_CURRENT_API = "https://data.somervillema.gov/resource/nneb-s3f7.json"
 SOMERVILLE_DATA = "https://data.somervillema.gov/d/vxgw-vmky"
@@ -122,6 +127,96 @@ async def cambridge_permits(client, parcel):
                     r.get("status"), cambridge_link(r.get("specific_url")))
              for r in data if r.get("mbl") == parcel and r.get("id")]
     return found, "Matched by Cambridge map and lot."
+
+
+def _cambridge_typed_identity(address, parcel):
+    n, st = cambridge_address(address.split(",", 1)[0])
+    if n and st and re.fullmatch(r"[0-9]+[A-Za-z]?-[0-9]+[A-Za-z]?", parcel):
+        return {n, *n.split("-")}, st
+    return None
+
+
+def _cambridge_typed_address(row, parcel, identity, kind):
+    if row.get("mbl") != parcel or row.get("permit_type") != kind:
+        return None
+    addr = compact(row.get("full_address"), 180).split(",", 1)[0]
+    n, st = cambridge_address(addr)
+    return addr if n in identity[0] and st == identity[1] else None
+
+
+def _cambridge_whole_number(value, upper):
+    value = str(value)
+    return int(value) if re.fullmatch(r"[0-9]{1,10}", value) and 0 < int(value) <= upper else None
+
+
+async def cambridge_typed_index(client, address, parcel, *, certificate):
+    identity = _cambridge_typed_identity(address, parcel)
+    source = CAMBRIDGE_CO_DATA if certificate else CAMBRIDGE_ALTERATIONS_DATA
+    empty = {"status": "needs_identity", "entries": [], "source_url": source}
+    if not identity:
+        return empty
+    api = CAMBRIDGE_CO_API if certificate else CAMBRIDGE_ALTERATIONS_API
+    kind = "Certificate of Occupancy" if certificate else "Building: Alteration and Addition"
+    fields = ("num_residential_units,bldg_permit_number" if certificate else
+              "isd_approved_description,current_number_of_dwelling,total_cost")
+    try:
+        data = await rows(client, api, {"$select": "id,full_address,mbl,permit_type,issue_date,status," + fields,
+            "$where": f"mbl='{parcel}'", "$order": "issue_date DESC NULL LAST,id DESC", "$limit": 51})
+    except (httpx.HTTPError, TypeError, ValueError):
+        return {**empty, "status": "unavailable"}
+    unique = {}
+    for row in data:
+        addr = _cambridge_typed_address(row, parcel, identity, kind)
+        identifier = str(row.get("id") or "")
+        if not addr or not re.fullmatch(r"[0-9]{1,12}", identifier):
+            continue
+        issued = permit_date(row.get("issue_date"))
+        status = compact(row.get("status"), 80)
+        source_link = api + "?" + urlencode({"$where": f"id='{identifier}'"})
+        is_issued = bool(issued and issued <= date.today().isoformat()
+                         and (status.casefold() == "complete" if certificate else status.casefold() in {"active", "complete"}))
+        result = {"id": identifier, "address": addr, "date": issued, "status": status, "source_url": source_link,
+            "classification": "issued_index_entry" if is_issued else "not_confirmed_issued"}
+        if is_issued and certificate:
+            result["city_index_residential_units"] = _cambridge_whole_number(row.get("num_residential_units"), 10000)
+            pid = compact(row.get("bldg_permit_number"), 40)
+            if re.fullmatch(r"[A-Za-z0-9-]{1,40}", pid):
+                result["linked_building_permit"] = pid
+        elif is_issued:
+            result["approved_work"] = compact(row.get("isd_approved_description"), 350)
+            result["applicant_reported_existing_dwellings"] = _cambridge_whole_number(row.get("current_number_of_dwelling"), 10000)
+            raw_cost = str(row.get("total_cost") or "")
+            if re.fullmatch(r"[0-9]{1,10}(?:\.00)?", raw_cost):
+                result["declared_estimate"] = _cambridge_whole_number(raw_cost.split(".")[0], 1_000_000_000)
+        if identifier in unique and unique[identifier] != result:
+            result = {"id": identifier, "status": "", "date": None,
+                      "classification": "conflicting_index_entries", "source_url": source_link}
+        unique[identifier] = result
+    if len(data) >= 51:
+        return {**empty, "status": "limited"}
+    return {**empty, "status": "found" if unique else "no_matches", "entries": list(unique.values())[:8]}
+
+
+async def cambridge_history(client, report, address, parcel):
+    general, occupancy, alterations = await asyncio.gather(
+        cambridge_permits(client, parcel),
+        cambridge_typed_index(client, address, parcel, certificate=True),
+        cambridge_typed_index(client, address, parcel, certificate=False),
+        return_exceptions=True,
+    )
+    if isinstance(general, Exception):
+        found, match, state = [], "", "unavailable"
+    else:
+        found, match = general
+        state = "needs_identity" if found is None else "found" if found else "no_matches"
+    checked = {occupancy["status"], alterations["status"]}
+    if state != "found" and (checked & {"found", "limited"} or
+                              (state == "unavailable" and checked & {"no_matches"})):
+        state = "partial"
+    seen = {(r["permit_type"], r["permit_id"]): r for r in found or []}
+    return {**report, "status": state, "records": prioritize(list(seen.values())),
+            "match_note": match, "checked_on": date.today().isoformat(),
+            "occupancy_index": occupancy, "cambridge_alteration_index": alterations}
 
 
 async def somerville_permits(client, address):
@@ -338,7 +433,7 @@ async def search(client, city, address, parcel):
     if city == "BOSTON":
         found, match = await boston_permits(client, parcel)
     elif city == "CAMBRIDGE":
-        found, match = await cambridge_permits(client, parcel)
+        return await cambridge_history(client, report, address, parcel)
     else:
         return await somerville_history(client, report, address, parcel)
     if found is None:
