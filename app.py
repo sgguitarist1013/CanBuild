@@ -357,7 +357,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             elif not geocoded:
                 result["warnings"].append("The municipal parcel search could not confirm the requested Somerville street address.")
         somerville_multi_house = False
-        card_task = None
+        card_task = whole_sales_task = None
         if parts.get("city", "").upper() == "SOMERVILLE" and result.get("parcel"):
             try:
                 municipal_building = await somerville.subject_building(client, result["parcel"]["parcel_number"])
@@ -372,6 +372,10 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                     card_task = asyncio.create_task(somerville_assessor.retrieve_card(
                         client, p["parcel_number"], p["assessor_site_address"], municipal_building.get("card_pid"),
                     ))
+                    if polygon is not None:
+                        whole_sales_task = asyncio.create_task(somerville.whole_parcel_sales_screen(
+                            client, p, polygon, lat, card_task,
+                        ))
                     if municipal_building.get("municipal_transfer") and not p.get("last_transfer"):
                         p["last_transfer"] = municipal_building["municipal_transfer"]
                 existing = result.get("existing_building")
@@ -465,6 +469,11 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 result["assessor_building_card"] = await card_task
             except (httpx.HTTPError, ValueError):
                 result["assessor_building_card"] = None
+        if whole_sales_task:
+            try:
+                result["whole_parcel_sales_screen"] = await asyncio.wait_for(whole_sales_task, timeout=2.5)
+            except (httpx.HTTPError, ValueError, TypeError, TimeoutError):
+                result["whole_parcel_sales_screen"] = {"source_url": somerville.GIS, "status": "unavailable"}
         if sales_task:
             try:
                 result["sales_research"] = await sales_task

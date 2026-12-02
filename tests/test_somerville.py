@@ -80,3 +80,46 @@ def test_demolition_screen_keeps_age_and_map_flag_separate_from_clearance():
     assert demolition_screen({"year_built": 1910, "demolition_map_flag": "Yes"}, now)["age_screen"] == "check"
     assert demolition_screen({"year_built": 1990}, now)["mapped_exemption"] == "unresolved"
     assert demolition_screen({"year_built": "1910", "demolition_map_flag": None}, now) is None
+
+
+@pytest.mark.anyio
+async def test_whole_parcel_sale_screen_filters_combined_card_area_and_keeps_prices_private(monkeypatch):
+    import asyncio
+    from datetime import date
+    from shapely.geometry import box
+    import somerville as s
+    import somerville_assessor
+    import municipal_zoning
+
+    today = date(2026, 12, 2)
+    subject = {"parcel_number": "17-A-6", "gis_area_sqft_approx": 4996}
+    def building(sf, beds, baths):
+        return {"living_sqft": sf, "reported_beds": beds, "reported_full_baths": baths, "reported_half_baths": 0}
+    subject_card = {"buildings": [building(2722, 5, 2), building(1141, 1, 2)]}
+    bad_card = {"source_url": somerville_assessor.card_url(6534),
+                "buildings": [{"living_sqft": 4050}, building(614, 1, 2)]}
+    async def rows(_client, params):
+        assert "PCC = '1090'" in params["where"]
+        assert "LIVING_AREA" not in params["where"]
+        raw = {"MBL": "34-D-7", "TaxParMBL": "34-D-7", "AddNum": "156", "Street": "ALBION ST",
+               "PCC": "1090", "SALE_DATE": "2026-05-07", "SALE_VALID": "Q", "SALE_PRICE": 1230000, "AV_PID": 6534}
+        return {"features": [
+            {"attributes": raw, "centroid": {"x": -71.111, "y": 42.4}},
+            {"attributes": {**raw, "MBL": "UNIT"}, "centroid": {"x": -71.111, "y": 42.4}},
+            {"attributes": {**raw, "MBL": "FAR", "TaxParMBL": "FAR"}, "centroid": {"x": -71.55, "y": 42.4}},
+        ]}
+    async def card(_client, parcel, address, pid):
+        assert (parcel, address, pid) == ("34-D-7", "156 ALBION ST", 6534)
+        return bad_card
+    monkeypatch.setattr(s, "query", rows)
+    monkeypatch.setattr(somerville_assessor, "retrieve_card", card)
+    monkeypatch.setattr(municipal_zoning, "lonlat_geometry", lambda *_: box(-71.112, 42.398, -71.110, 42.399))
+    provided = asyncio.get_running_loop().create_future()
+    provided.set_result(subject_card)
+    result = await s.whole_parcel_sales_screen(None, subject, box(0, 0, 10, 10), 42.4, provided, today=today)
+    assert result["status"] == "checked"
+    assert result["indexed_leads"] == result["screened_cards"] == 1 and result["further_review"] == 0
+    assert result["nearest_exclusion"]["reason"] == "outside_living_area_tolerance"
+    assert result["nearest_exclusion"]["living_area_difference_pct"] == 20.7
+    assert "sale_price" not in result["nearest_exclusion"]
+    assert "1230000" not in str(result)

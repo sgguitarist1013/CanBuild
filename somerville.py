@@ -306,3 +306,103 @@ async def sales(client, lon, lat, parcel, building):
             "truncated": bool(data.get("exceededTransferLimit")),
             "method": "Somerville only. Within 15% of subject living or gross area using the same measurement, within one bedroom and one bathroom, lot within 30% when parcel geometry is available, and city sale flag Q in the last three years. Start at a quarter mile. Expand to a half mile, then the rest of the municipality only if fewer than three deed-verified matches are present.",
             "limitations": "Assessor counts, recorded sales and building areas require verification. These references do not establish market value or completed-project sellout."}
+
+
+async def whole_parcel_sales_screen(client, parcel, polygon, latitude, subject_card_task, today=None):
+    """Review local multi-building sale leads without feeding prices into valuation."""
+    import asyncio
+    from municipal_zoning import lonlat_geometry
+    from somerville_assessor import comparison_profile, retrieve_card
+
+    source = {"source_url": GIS, "radius_miles": 1.0}
+    if polygon is None or not polygon.is_valid or polygon.is_empty:
+        return {**source, "status": "needs_subject"}
+    center = lonlat_geometry(polygon, latitude).centroid
+    today = today or date.today()
+    cutoff = (today - timedelta(days=1096)).isoformat()
+    limit = 25
+    async def municipal_rows():
+        return await query(client, {
+            "where": ("PolyType = 'PARCEL' AND PCC = '1090' AND SALE_VALID = 'Q'"
+                      f" AND SALE_PRICE >= 10000 AND SALE_DATE >= timestamp '{cutoff} 00:00:00'"),
+            "outFields": "MBL,TaxParMBL,AddNum,Street,PCC,SALE_DATE,SALE_VALID,SALE_PRICE,AV_PID,BOOK_PAGE",
+            "outSR": 4326, "returnGeometry": "true", "resultRecordCount": limit,
+        })
+
+    data, subject = await asyncio.gather(municipal_rows(), asyncio.shield(subject_card_task))
+    subject_profile = comparison_profile(subject)
+    subject_buildings = (subject or {}).get("buildings") or []
+    subject_area = sum(b["living_sqft"] for b in subject_buildings)
+    subject_lot = parcel.get("gis_area_sqft_approx")
+    if (subject_area <= 0 or type(subject_lot) not in (float, int) or subject_lot <= 0):
+        return {**source, "status": "needs_subject"}
+    if data.get("exceededTransferLimit") or len(data["features"]) >= limit:
+        return {**source, "status": "limited"}
+    leads = {}
+    ambiguous = set()
+    for f in data["features"]:
+        raw = f.get("attributes") or {}
+        pid = raw.get("MBL")
+        point = candidate_point(f)
+        sold = boston.sale_date(raw.get("SALE_DATE"))
+        price = raw.get("SALE_PRICE")
+        if (not pid or pid != raw.get("TaxParMBL") or raw.get("PCC") != "1090"
+                or raw.get("SALE_VALID") != "Q" or type(price) not in (float, int) or price < 10_000
+                or not sold or not 0 <= (today - sold).days <= 1096
+                or pid == parcel.get("parcel_number") or not point
+                or not raw.get("AddNum") or not raw.get("Street")):
+            continue
+        dx, dy = radians(point[0] - center.x), radians(point[1] - center.y)
+        h = sin(dy / 2)**2 + cos(radians(center.y)) * cos(radians(point[1])) * sin(dx / 2)**2
+        distance = 2 * 3958.8 * asin(sqrt(max(0, min(1, h))))
+        if distance > source["radius_miles"]:
+            continue
+        if pid in leads:
+            ambiguous.add(pid)
+            continue
+        leads[pid] = (distance, f"{raw['AddNum']} {raw['Street']}", pid, raw.get("AV_PID"), parcel_area_sqft(f))
+    ordered = sorted(entry for pid, entry in leads.items() if pid not in ambiguous)
+    screened, rejected = 0, []
+    async def check(lead):
+        distance, address, pid, card_pid, lot = lead
+        card = await retrieve_card(client, pid, address, card_pid)
+        if not card:
+            return None
+        profile = comparison_profile(card)
+        # A top-coded room field can't erase a conclusive area mismatch.
+        candidate_area = sum(b["living_sqft"] for b in card["buildings"])
+        delta = (candidate_area - subject_area) / subject_area
+        if len(card["buildings"]) != len(subject_buildings):
+            reason = "different_building_count"
+        elif abs(delta) > SIZE_TOLERANCE:
+            reason = "outside_living_area_tolerance"
+        elif not lot:
+            return None
+        elif abs(lot - subject_lot) > .30 * subject_lot:
+            reason = "outside_lot_area_tolerance"
+        elif not profile or not subject_profile:
+            return None
+        elif (abs(profile["reported_beds"] - subject_profile["reported_beds"]) > 1
+                or abs(profile["reported_full_baths"] - subject_profile["reported_full_baths"]) > 1
+                or abs(profile["reported_half_baths"] - subject_profile["reported_half_baths"]) > 1):
+            reason = "different_room_counts"
+        else:
+            return {"reason": "needs_deed_and_condition"}
+        return {"reason": reason, "address": address, "source_url": card["source_url"],
+                "distance_miles": round(distance, 3),
+                "living_area_difference_pct": round(delta * 100, 1)}
+    budget = 6
+    reviews = await asyncio.gather(*(check(lead) for lead in ordered[:budget]), return_exceptions=True)
+    further_review = max(0, len(ordered) - budget) + len(ambiguous)
+    for review in reviews:
+        if not isinstance(review, dict):
+            further_review += 1
+        elif review["reason"] == "needs_deed_and_condition":
+            screened += 1
+            further_review += 1
+        else:
+            screened += 1
+            rejected.append(review)
+    return {**source, "status": "checked", "indexed_leads": len(leads),
+            "screened_cards": screened, "further_review": further_review,
+            "nearest_exclusion": rejected[0] if rejected else None}

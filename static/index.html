@@ -1138,6 +1138,19 @@ function renderPartial(report) {
   const wholeParcelReview=report.whole_parcel_sales_review_needed;
   value.hidden=!market&&!wholeParcelReview;
   value.textContent=market?'As-is estimate: '+money(market.low)+' to '+money(market.high)+' from '+market.comp_count+' deed-verified comparable sales. Not an appraisal.':wholeParcelReview?'As-is value withheld: sales must be matched against all buildings on this parcel, not just the primary building.':'';
+  const wholeScreen=report.whole_parcel_sales_screen;
+  if(wholeParcelReview&&wholeScreen?.status==='checked'){
+    value.append(' The city index returned '+wholeScreen.indexed_leads+' recent sale lead(s) classified as multiple houses within '+
+      wholeScreen.radius_miles+' mile. This is one index, not a complete sales history. ');
+    const closest=wholeScreen.nearest_exclusion;
+    if(closest?.reason==='outside_living_area_tolerance'){
+      value.append(closest.address+' ('+closest.distance_miles+' mi) was excluded: its combined assessor living area is '+
+        Math.abs(closest.living_area_difference_pct)+'% '+(closest.living_area_difference_pct>0?'larger':'smaller')+
+        ', outside the 15% band. ');
+      permitLink(value,'City assessor card',closest.source_url);
+    }
+    permitLink(value,'City sales index',wholeScreen.source_url);
+  }
   const saleList=$('partialSaleList'), sales=market?.sale_references||[];
   saleList.replaceChildren();
   $('partialSales').hidden=!sales.length;

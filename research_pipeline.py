@@ -282,6 +282,10 @@ def public_report(report):
                     result["assessor_building_card"]["reported_totals"] = profile
             if report.get("whole_parcel_sales_review_needed") is True:
                 result["whole_parcel_sales_review_needed"] = True
+                sale_screen = report.get("whole_parcel_sales_screen") or {}
+                if sale_screen.get("source_url") == SOMERVILLE_GIS and sale_screen.get("status") in {
+                        "checked", "limited", "needs_subject", "unavailable"}:
+                    result["whole_parcel_sales_screen"] = sale_screen
             mapped_dimensions = assessor_map_dimensions(parcel["parcel_number"], parcel["assessor_site_address"])
             if mapped_dimensions:
                 result["assessor_map_dimensions"] = mapped_dimensions

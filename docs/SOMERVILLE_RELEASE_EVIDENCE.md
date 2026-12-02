@@ -338,3 +338,15 @@ but the revised plan kept two and the final numbered conditions did not
 approve a third. This historical decision does not establish completed work,
 present legal use, or anything about a different address. The capture has no
 exact links for 9 Gorham or 9R Gorham.
+
+### Whole-property sales screen
+
+For a verified Somerville multi-building parcel, search recent qualified whole
+parcel transfers in City class 1090 without filtering on the primary building's
+area. Screen City centroid distances within one mile, nearest first. The
+screen compares exact municipal cards for all reported buildings, and keeps
+the 15% combined living-area, 30% lot and room-count checks separate. An
+assessor match still needs sale-date condition and deed review. Rejections do
+not enter the valuation algorithm and do not expose prices. An unavailable or
+truncated query is not a result of zero sales. The City classifier is not a
+comprehensive inventory of all possible comparable transactions.

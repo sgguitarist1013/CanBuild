@@ -651,6 +651,11 @@ def test_somerville_assessor_card_separates_structures_from_approved_units(page,
     payload = {"ready": False, "parcel_record": {
         "match": "verified_address", "assessor_site_address": "9 GORHAM ST", "parcel_number": "17-A-6",
     }, "whole_parcel_sales_review_needed": True,
+        "whole_parcel_sales_screen": {"status": "checked", "indexed_leads": 1, "radius_miles": 1,
+          "source_url": "https://www.somervillema.gov",
+          "nearest_exclusion": {"reason": "outside_living_area_tolerance", "address": "156 ALBION ST",
+            "distance_miles": 0.918, "living_area_difference_pct": 20.7,
+            "source_url": "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=6534"}},
         "assessor_building_card": {"source_url": "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=3921",
                                    "reported_totals": {"living_sqft": 3863, "reported_beds": 6, "reported_full_baths": 4, "reported_half_baths": 0},
                                    "buildings": [{"number": 1, "living_sqft": 2722, "reported_occupancy": 2},
@@ -661,6 +666,9 @@ def test_somerville_assessor_card_separates_structures_from_approved_units(page,
     page.get_by_role("combobox").fill("9 Gorham Street, Somerville, MA")
     page.get_by_role("button", name="Explore property").click()
     expect(page.locator("#partialValue")).to_contain_text("all buildings on this parcel")
+    expect(page.locator("#partialValue")).to_contain_text("20.7% larger, outside the 15% band")
+    expect(page.locator("#partialValue").get_by_role("link", name="City assessor card")).to_have_attribute(
+        "href", "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=6534")
     expect(page.locator("#partialAssessorBuildingList")).to_be_hidden()
     page.get_by_text("Assessor's building details").click()
     expect(page.locator("#partialAssessorBuildingList")).to_contain_text("Building 2 · 1,141 sq ft")
