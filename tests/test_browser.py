@@ -757,3 +757,31 @@ def test_somerville_occupancy_index_keeps_city_descriptions_scoped_to_each_entry
     expect(cottage).to_contain_text("CO for the Backyard Cottage")
     expect(cottage).not_to_contain_text("possible restriction")
     expect(page.locator("#partialChecks")).to_contain_text("Verify existing buildings and lawful dwelling units")
+
+
+def test_somerville_nr_baseline_keeps_dimensional_limits_separate_from_site_fit(page, app_url):
+    from somerville import assessor_map_dimensions, nr_base_unit_rule
+
+    unit_rule = nr_base_unit_rule()
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "base_zoning_unit_rule": unit_rule,
+        "parcel_record": {"match": "verified_address", "assessor_site_address": "9 GORHAM ST",
+                          "parcel_number": "17-A-6"},
+        "assessor_map_dimensions": assessor_map_dimensions("17-A-6", "9 Gorham St"),
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("9 Gorham St, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    expect(page.locator("#partialUnitRule")).to_contain_text("not a parcel-wide unit count")
+    panel = page.locator("#partialDevelopmentChecks")
+    expect(panel.get_by_role("link", name="Adopted City lot and setback table")).to_be_hidden()
+    panel.locator("summary").click()
+    expect(panel).to_contain_text("34 ft of zoning lot width")
+    expect(panel).to_contain_text("36 ft with front driveway access")
+    expect(panel).to_contain_text("Tax-map frontage is not a verified zoning width")
+    expect(panel).to_contain_text("one principal building and one accessory building")
+    expect(panel).to_contain_text("not a buildable footprint")
+    expect(panel.get_by_role("link", name="Adopted City lot and setback table")).to_have_attribute(
+        "href", unit_rule["dimensional_reference"]["source_url"])
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

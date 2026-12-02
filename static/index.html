@@ -1004,6 +1004,29 @@ function renderPartial(report) {
       'Check the separate Green Factor requirements for new buildings, qualifying additions and new surface parking.',
       [['Adopted City open-space rules',c1Dimensions.open_space_url]]);
   }
+  const nr=unitRule?.basis==='principal_building_type'&&unitRule.dimensional_reference;
+  if(nr?.basis==='adopted_ordinance_2023_23_baseline'){
+    pathCheck('Detached triple-decker, adopted base table: at least '+
+      nr.minimum_lot_width_no_driveway_or_side_or_rear_access_ft+' ft of zoning lot width with no driveway or with a side/rear driveway, or '+
+      nr.minimum_lot_width_front_driveway_ft+' ft with front driveway access. Tax-map frontage is not a verified zoning width. '+
+      'The default front setback is '+nr.default_front_setback_min_ft+'–'+nr.default_front_setback_max_ft+
+      ' ft; adjoining buildings can affect it. The table also shows at least '+nr.rear_setback_min_ft+
+      ' ft rear setback and '+nr.building_separation_min_ft+' ft separation between buildings.',
+      [['Adopted City lot and setback table',nr.source_url],['City contextual setback rule',nr.contextual_front_setback_url]]);
+    pathCheck('Side setbacks: at least '+nr.side_setback_no_driveway_or_side_or_rear_access_ft+
+      ' ft per side and '+nr.sum_side_setbacks_no_driveway_or_side_or_rear_access_ft+
+      ' ft combined without a driveway or with side/rear driveway access. With front driveway access, check both the '+
+      nr.side_setback_front_driveway_ft+' ft per-side and '+nr.sum_side_setbacks_front_driveway_ft+' ft combined minima.',
+      [['Adopted City side setbacks',nr.source_url]]);
+    pathCheck('Detached triple-decker main massing: up to '+nr.main_massing_max_width_ft+' ft wide, '+
+      nr.main_massing_max_depth_ft+' ft deep and '+nr.max_stories+' stories in the adopted base table. '+
+      'The separate lot coverage cap is '+nr.max_lot_coverage_percent+'%, with a minimum Green Score of '+nr.minimum_green_score+
+      '. These are individual limits, not a buildable footprint. Verify driveway, side setbacks, current amendments, overlays and site fit.',
+      [['Adopted City massing table',nr.massing_url],['Lot coverage and Green Score',nr.source_url]]);
+    pathCheck('Multiple buildings: base NR lists one principal building and one accessory building on a lot. '+
+      'That does not establish either existing structure’s legal status or a right to rebuild it.',
+      [['City NR building-type rules',unitRule.type_list_url]]);
+  }
   if(demolition){
     const year=demolition.reported_build_year;
     const mapped=demolition.mapped_exemption;

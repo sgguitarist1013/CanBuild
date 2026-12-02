@@ -12,6 +12,7 @@ from municipal_zoning import SOMERVILLE
 GIS = SOMERVILLE + "/ZoningByParcel/MapServer/0"
 NR_TYPES = "https://online.encodeplus.com/regs/somerville-ma/doc-view.aspx?pn=0&ajax=0&secid=470"
 NR_PURPOSE = "https://online.encodeplus.com/regs/somerville-ma/doc-view.aspx?pn=0&ajax=0&secid=467"
+NR_CONTEXTUAL_FRONT = "https://online.encodeplus.com/regs/somerville-ma/doc-view.aspx?pn=0&ajax=0&secid=472"
 NR_STANDARDS = "https://online.encodeplus.com/regs/somerville-ma/doc-view.aspx?pn=0&ajax=0&secid=475"
 DEMOLITION = "https://www.somervillema.gov/citizenserve"
 DEMO_RULE = "https://online.encodeplus.com/regs/somerville-ma-coo/doc-viewer.aspx?tocid=001.004.007"
@@ -26,8 +27,9 @@ CLASSES = {"1010": "Single-family", "1040": "Two-family", "1050": "Three-family"
 CODES = {"single family": "1010", "two family": "1040", "three family": "1050"}
 NR_UNIT_RULE_TEXT = (
     "https://somervillema.legistar.com/View.ashx"
-    "?GUID=92451B2E-15F8-4E7E-BC43-4AF8FC152038&ID=12473641&M=F#page=22"
+    "?GUID=92451B2E-15F8-4E7E-BC43-4AF8FC152038&ID=12473641&M=F"
 )
+NR_CAPACITY_SOURCE = NR_UNIT_RULE_TEXT + "#page=22"
 SIZE_TOLERANCE = .15
 INITIAL_RADIUS = .25
 MINIMUM_COMPS = 3
@@ -66,9 +68,30 @@ def nr_base_unit_rule():
         "basis": "principal_building_type",
         "building_type": "Detached triple-decker",
         "maximum_units_in_this_building_type": 3,
-        "source_url": NR_UNIT_RULE_TEXT,
+        "source_url": NR_CAPACITY_SOURCE,
         "type_list_url": NR_TYPES,
         "section": "§3.1.11(d)",
+        "dimensional_reference": {
+            "basis": "adopted_ordinance_2023_23_baseline",
+            "minimum_lot_width_no_driveway_or_side_or_rear_access_ft": 34,
+            "minimum_lot_width_front_driveway_ft": 36,
+            "default_front_setback_min_ft": 10,
+            "default_front_setback_max_ft": 20,
+            "side_setback_no_driveway_or_side_or_rear_access_ft": 5,
+            "sum_side_setbacks_no_driveway_or_side_or_rear_access_ft": 10,
+            "side_setback_front_driveway_ft": 3,
+            "sum_side_setbacks_front_driveway_ft": 12,
+            "rear_setback_min_ft": 20,
+            "building_separation_min_ft": 10,
+            "max_lot_coverage_percent": 60,
+            "minimum_green_score": 0.35,
+            "main_massing_max_width_ft": 30,
+            "main_massing_max_depth_ft": 50,
+            "max_stories": 3,
+            "source_url": NR_UNIT_RULE_TEXT + "#page=21",
+            "massing_url": NR_CAPACITY_SOURCE,
+            "contextual_front_setback_url": NR_CONTEXTUAL_FRONT,
+        },
     }
 
 

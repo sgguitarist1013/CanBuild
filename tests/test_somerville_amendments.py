@@ -64,6 +64,15 @@ def test_only_verified_mapped_somerville_nr_offers_amendment_check():
     assert rule["basis"] == "principal_building_type"
     assert rule["maximum_units_in_this_building_type"] == 3
     assert "dwelling_units_per_lot" not in rule
+    dims = rule["dimensional_reference"]
+    assert dims["basis"] == "adopted_ordinance_2023_23_baseline"
+    assert dims["minimum_lot_width_no_driveway_or_side_or_rear_access_ft"] == 34
+    assert dims["minimum_lot_width_front_driveway_ft"] == 36
+    assert dims["max_stories"] == 3
+    assert "minimum_lot_depth_ft" not in dims  # the adopted table strikes that row
+    assert dims["source_url"].endswith("#page=21")
+    assert dims["massing_url"].endswith("#page=22")
+    assert "redevelopment" not in projected and "zoning_potential" not in projected
     report["zoning"]["district"] = "UR"
     assert "municipal_amendments_available" not in public_report(report)
     assert "base_zoning_unit_rule" not in public_report(report)

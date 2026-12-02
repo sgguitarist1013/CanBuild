@@ -18,3 +18,16 @@ or allows a pro forma to pass its evidence checks.
   and zoning GFA are not interchangeable. The Boston Article 51 and Arlington
   B5 examples in regression tests are deliberately not enabled for live parcels
   without current text, precise scope and overlay/exemption verification.
+
+For a detached triple-decker in Somerville NR, the City's adopted Ord. 2023-23
+redline in [File 23-1198](https://somervillema.legistar.com/View.ashx?GUID=92451B2E-15F8-4E7E-BC43-4AF8FC152038&ID=12473641&M=F#page=21)
+leaves the driveway-based 34 or 36 ft lot-width standards but strikes the old
+80 ft minimum lot depth for that type. The next page leaves three stories and
+three units in the building but strikes the separate per-lot unit maximum.
+The application shows selected baseline constraints as review inputs, not as
+a site-fit result, and links the City's codified contextual setback and
+building-type rules. At 9 Gorham the 43.5 ft assessor street frontage label
+does not establish a measured zoning lot width. The baseline table does not
+settle project-specific relief, redevelopment or the lawfulness of either
+existing building. File 26-1259 still read “Approved, Awaiting Mayoral Review”
+on December 2, 2026; no ground-story elevation conclusion is drawn.
