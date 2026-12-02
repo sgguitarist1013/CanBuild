@@ -421,6 +421,28 @@ async def whole_parcel_sales_screen(client, parcel, polygon, latitude, subject_c
             "nearest_exclusion": rejected[0] if rejected else None}
 
 
+# Reviewed Middlesex South Recorded Land index entries, not deed-image or
+# market-condition reviews. Keep these out of the valuation registry.
+_CONTEXT_DEEDS = {
+    ("12-B-33", registry.address_key("53 Paulina St"), (84894, 222)):
+        ("2025-11-18", 1400000, 141540),
+    ("11-G-10", registry.address_key("1097 Broadway"), (84255, 501)):
+        ("2025-06-20", 1759200, 70634),
+    ("11-D-28", registry.address_key("23 Packard Ave"), (82934, 50)):
+        ("2024-06-26", 1700000, 68734),
+}
+_CONTEXT_DEED_SOURCE = "https://www.masslandrecords.com/MiddlesexSouth/D/Default.aspx"
+
+
+def context_deed(pid, address, reference, assessor_date, assessor_price):
+    evidence = _CONTEXT_DEEDS.get((pid, registry.address_key(address), reference))
+    if evidence is None or evidence[:2] != (assessor_date, assessor_price):
+        return None
+    return {"status": "index_matched", "recorded_date": evidence[0],
+            "consideration": evidence[1], "document_number": evidence[2],
+            "source_url": _CONTEXT_DEED_SOURCE}
+
+
 async def nearby_multifamily_context(client, parcel, polygon, latitude, subject_card_task, today=None):
     """Find close size matches in a separate, non-valuation single-building cohort."""
     import asyncio
@@ -449,7 +471,7 @@ async def nearby_multifamily_context(client, parcel, polygon, latitude, subject_
         "where": ("PolyType = 'PARCEL' AND PCC IN ('1040','1050') AND SALE_VALID = 'Q'"
                   f" AND SALE_PRICE >= 10000 AND SALE_DATE >= timestamp '{start} 00:00:00'"
                   f" AND LIVING_AREA BETWEEN {minimum} AND {maximum}"),
-        "outFields": "MBL,TaxParMBL,AddNum,Street,PCC,SALE_DATE,SALE_VALID,AV_PID,BOOK_PAGE",
+        "outFields": "MBL,TaxParMBL,AddNum,Street,PCC,SALE_DATE,SALE_PRICE,SALE_VALID,AV_PID,BOOK_PAGE",
         "geometry": f"{center.x-dx},{center.y-dy},{center.x+dx},{center.y+dy}", "inSR": 4326,
         "geometryType": "esriGeometryEnvelope", "spatialRel": "esriSpatialRelIntersects",
         "outSR": 4326, "returnGeometry": "true", "resultRecordCount": limit,
@@ -478,11 +500,11 @@ async def nearby_multifamily_context(client, parcel, polygon, latitude, subject_
         miles = 2 * 3958.8 * asin(sqrt(max(0, min(1, h))))
         if miles <= radius:
             leads[pid] = (miles, pid, f"{raw['AddNum']} {raw['Street']}", raw.get("AV_PID"),
-                          code, sold, reference, size)
+                          code, sold, reference, size, raw.get("SALE_PRICE"))
     ordered = sorted(row for pid, row in leads.items() if pid not in duplicates)[:10]
 
     async def review(lead):
-        miles, pid, address, card_pid, code, sold, reference, size = lead
+        miles, pid, address, card_pid, code, sold, reference, size, reported_price = lead
         card = await retrieve_card(client, pid, address, card_pid, allow_single=True)
         profile = comparison_profile(card)
         if not card:
@@ -492,7 +514,9 @@ async def nearby_multifamily_context(client, parcel, polygon, latitude, subject_
                 or abs(profile["reported_beds"] - target["reported_beds"]) > 1
                 or abs(profile["reported_full_baths"] - target["reported_full_baths"]) > 2):
             return None
+        deed = context_deed(pid, address, reference, sold.isoformat(), reported_price)
         return {"address": address.title(), "distance_miles": round(miles, 3),
+                **({"context_deed": deed} if deed else {}),
                 "assessor_class": CLASSES[code], "assessor_living_sqft": profile["living_sqft"],
                 "mapped_lot_sqft_approx": round(size), "beds_reported": profile["reported_beds"],
                 "full_baths_reported": profile["reported_full_baths"],

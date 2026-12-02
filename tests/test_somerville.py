@@ -163,3 +163,18 @@ async def test_nearby_context_stays_in_tight_ring_and_never_discloses_prices(mon
     assert [row["address"] for row in result["entries"]] == ["1 Example St","2 Example St","3 Example St"]
     assert [row["book"] for row in result["entries"]] == [85700,85700,85700]
     assert "2345678" not in str(result) and "sale_price" not in str(result)
+
+
+def test_context_deed_requires_exact_identity_and_assessor_agreement():
+    from somerville import context_deed
+
+    exact = ("12-B-33", "53 PAULINA STREET", (84894, 222), "2025-11-18", 1400000)
+    reviewed = context_deed(*exact)
+    assert reviewed["status"] == "index_matched"
+    assert reviewed["document_number"] == 141540 and reviewed["consideration"] == 1400000
+    for index, other in enumerate(("17-A-6", "53 Paulina St Unit 1", (84894, 223), "2025-11-19", 1400001)):
+        mismatch = list(exact)
+        mismatch[index] = other
+        assert context_deed(*mismatch) is None
+    from registry import check
+    assert check("Somerville", "53 Paulina St", (84894, 222))["status"] == "pending"

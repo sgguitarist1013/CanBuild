@@ -1231,7 +1231,7 @@ function renderPartial(report) {
     const details=document.createElement('details'), summary=document.createElement('summary');
     summary.textContent='Nearby multifamily sales for context';details.append(summary);
     const note=document.createElement('p');
-    note.textContent='These sale leads match the general size but have one assessor-reported building. They are not direct matches for the full property and do not set its value. Deeds and sale-date condition have not been reviewed.';
+    note.textContent='These sale leads match the general size but have one assessor-reported building. They are not direct matches for the full property and do not set its value. Where shown, the recorded amount matches the Registry index; deed terms, sale-date condition, and arm’s-length status are not confirmed.';
     details.append(note);
     const data=document.createElement('div');details.append(data);
     let loaded=false, active=false;
@@ -1254,7 +1254,13 @@ function renderPartial(report) {
             fmt(row.assessor_living_sqft)+' living sf · '+fmt(row.mapped_lot_sqft_approx)+' approximate lot sf · '+
             row.beds_reported+' beds · '+row.full_baths_reported+' full / '+row.half_baths_reported+' half baths · '+
             row.assessor_sale_date+' · Book '+row.book+', page '+row.page+'. ';
-          permitLink(item,'City assessor card',row.source_url);data.append(item);
+          permitLink(item,'City assessor card',row.source_url);
+          const deed=row.context_deed;
+          if(deed?.status==='index_matched'){
+            item.append(' · '+money(deed.consideration)+' recorded consideration (index) · ');
+            permitLink(item,'Middlesex South Registry index',deed.source_url);
+          }
+          data.append(item);
         }
       }catch(error){
         if(details.isConnected)data.textContent='City records did not load. Close and reopen to try again.';

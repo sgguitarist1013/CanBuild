@@ -670,6 +670,7 @@ def test_somerville_assessor_card_separates_structures_from_approved_units(page,
           "assessor_living_sqft": 3345, "mapped_lot_sqft_approx": 4004, "beds_reported": 5,
           "full_baths_reported": 3, "half_baths_reported": 0, "assessor_sale_date": "2025-11-18",
           "book": 84894, "page": 222, "source_url": "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=3313",
+          "context_deed": {"status": "index_matched", "consideration": 1400000, "source_url": "https://www.masslandrecords.com/MiddlesexSouth/D/Default.aspx"},
         }]}))
     page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
     page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
@@ -686,6 +687,9 @@ def test_somerville_assessor_card_separates_structures_from_approved_units(page,
     expect(panel).to_contain_text("not direct matches for the full property and do not set its value")
     expect(panel).to_contain_text("53 Paulina St · 0.165 mi · Three-family")
     expect(panel).to_contain_text("Book 84894, page 222")
+    expect(panel).to_contain_text("$1,400,000 recorded consideration (index)")
+    expect(panel.get_by_role("link", name="Middlesex South Registry index")).to_have_attribute(
+        "href", "https://www.masslandrecords.com/MiddlesexSouth/D/Default.aspx")
     expect(page.locator("#partialAssessorBuildingList")).to_be_hidden()
     page.get_by_text("Assessor's building details").click()
     expect(page.locator("#partialAssessorBuildingList")).to_contain_text("Building 2 · 1,141 sq ft")

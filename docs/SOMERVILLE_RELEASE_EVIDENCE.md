@@ -123,8 +123,10 @@ independently reviewed lawful occupancy for the development comparison.
 
 The same city's card and joined tax map both identify the subject's prior sale as
 $1.65M with July 29, 2022 assessor sale date and Book 80505, Page 62. This is an
-exact record locator, not a deed read or title opinion. The separate listing
-closing date is not interchangeable with an assessor or Registry date.
+exact match in the Middlesex South Recorded Land index (document 115953,
+recorded July 29, 2022, $1.65M consideration). It is historical, outside the
+recent sale screen, and is not a deed-image review, current value, or title
+opinion. Listing close dates are not substitutes for official dates.
 
 ### Affordable Housing Overlay is separate from the overlay polygon search
 
@@ -384,5 +386,13 @@ For 9 Gorham, the first ring returned 53 Paulina (roughly 0.166 mi; 3,345
 assessor living sf; deed locator 84894/222), 1097 Broadway (0.229 mi; 3,981 sf;
 84255/501), and 23 Packard (0.248 mi; 3,329 sf; 82934/50). Each exact assessor
 card has one building section; all differ from the subject's two buildings.
-The book and page point to records, not cleared deed consideration, condition,
-arms-length status, current occupancy, or verified sale scope.
+The [Middlesex South Recorded Land index](https://www.masslandrecords.com/MiddlesexSouth/D/Default.aspx)
+matched the exact addresses and references on Dec. 2, 2026, with these individually
+recorded considerations: 53 Paulina, Nov. 18, 2025, document 141540, $1,400,000;
+1097 Broadway, June 20, 2025, document 70634, $1,759,200; 23 Packard, June 26,
+2024, document 68734, $1,700,000. Show a recorded amount only if the live City
+parcel, address, book/page, date and amount all match the reviewed record.
+These are index entries, not deed-image or sale-condition reviews; they do not
+establish arm’s-length status, legal occupancy, or applicable sale scope.
+Keep these amounts in the separate context panel and out of all valuation or
+development inputs.
