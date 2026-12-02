@@ -15,9 +15,8 @@ or allows a pro forma to pass its evidence checks.
   of the lawful existing units.
 * Area-per-unit arithmetic can handle either a simple minimum area per unit or
   a base area and unit count with an increment for each additional unit. Lot area
-  and zoning GFA are not interchangeable. The Boston Article 51 and Arlington
-  B5 examples in regression tests are deliberately not enabled for live parcels
-  without current text, precise scope and overlay/exemption verification.
+  and zoning GFA are not interchangeable. The Boston Article 51 example in regression tests is not enabled
+  for live parcels without precise scope and overlay/exemption verification.
 
 For a detached triple-decker in Somerville NR, the City's adopted Ord. 2023-23
 redline in [File 23-1198](https://somervillema.legistar.com/View.ashx?GUID=92451B2E-15F8-4E7E-BC43-4AF8FC152038&ID=12473641&M=F#page=21)
@@ -31,3 +30,16 @@ does not establish a measured zoning lot width. The baseline table does not
 settle project-specific relief, redevelopment or the lawfulness of either
 existing building. File 26-1259 still read “Approved, Awaiting Mayoral Review”
 on December 2, 2026; no ground-story elevation conclusion is drawn.
+
+For an exact mapped Arlington B5 lot, the [Town B5 dimensional table](https://www.arlingtonma.gov/home/showpublisheddocument/43413/638708146634130000#page=72)
+sets 20,000 sq ft minimum lot area, 550 sq ft of lot per dwelling and 100 ft
+frontage for the townhouse/apartment building row, not the mixed-use rows.
+The [general area rule](https://www.arlingtonma.gov/home/showpublisheddocument/43413/638708146634130000#page=48)
+allows qualifying contiguous land under one ownership in one district. The preview
+only tests the selected parcel, uses independent unrounded assessor and polygon
+estimates and withholds a positive whole-unit area screen if the two disagree or
+the [Town overlay layer](https://services2.arcgis.com/s1Sh73K7qtP9JdrG/arcgis/rest/services/Zoning_and_Overlay_Districts/FeatureServer/0)
+is unavailable or intersects the lot. Section 5.8.4(D) does not apply the B5
+divisor to a qualifying development that elects the multifamily overlay path.
+A map hit may be partial; neither a hit nor a miss is a legal determination.
+No development scenario, frontage measurement or occupancy is inferred.

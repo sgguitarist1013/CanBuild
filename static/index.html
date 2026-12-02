@@ -924,12 +924,30 @@ function renderPartial(report) {
   }
   const unitRule=report.base_zoning_unit_rule, units=$('partialUnitRule');
   units.replaceChildren();
-  units.hidden=!['principal_building_type','no_base_residential_lot_area_per_unit'].includes(unitRule?.basis);
+  units.hidden=!['principal_building_type','no_base_residential_lot_area_per_unit','arlington_b5_base_lot_area_per_unit'].includes(unitRule?.basis);
   if(unitRule?.basis==='principal_building_type'){
     units.textContent='Base zoning: '+unitRule.building_type+' allows up to '+unitRule.maximum_units_in_this_building_type+
       ' units in that building type, not a lot-area-per-unit calculation. This is not a parcel-wide unit count; site fit and accessory or overlay rules need separate checks. ';
     permitLink(units,unitRule.section+' adopted text',unitRule.source_url);
     permitLink(units,'City list of base building types',unitRule.type_list_url);
+  } else if(unitRule?.basis==='arlington_b5_base_lot_area_per_unit'){
+    units.textContent='Arlington B5 base townhouse or apartment rule: '+fmt(unitRule.lot_sqft_per_dwelling)+
+      ' sf of lot area per dwelling, with at least '+fmt(unitRule.minimum_lot_sqft)+
+      ' sf of lot area and '+fmt(unitRule.minimum_frontage_ft)+' ft of frontage. This is not the mixed-use or overlay rule. ';
+    const states={
+      overlay_unresolved:'The Town overlay layer could not be checked reliably, so no unit calculation is shown.',
+      mapped_multifamily_overlay:'The Town map shows a multifamily overlay intersection. If the project qualifies and elects that path, the B5 lot-area divisor does not apply.',
+      other_mapped_overlay:'The Town map shows a separate overlay intersection. Check it before relying on a base lot-area calculation.',
+      missing_area:'Two independent lot-area estimates are needed for the approximate calculation.',
+      area_sources_disagree:'The two approximate lot areas give different results, so no unit calculation is shown.',
+      below_minimum:'Both approximate areas for this parcel are below the base lot minimum. This does not rule out another use or a combined site.',
+      agreed_area_screen:unitRule.area_only_whole_units&&'For this parcel alone, both approximate lot areas give '+fmt(unitRule.area_only_whole_units)+
+        ' whole dwellings by area alone. This is not an allowed unit count; verify lot area, frontage, site fit, and applicable law.'
+    };
+    if(states[unitRule.screen]) units.append(states[unitRule.screen]+' ');
+    permitLink(units,'Town B5 dimensional table',unitRule.source_url);
+    permitLink(units,'Lot area calculation and qualifying land',unitRule.calculation_url);
+    permitLink(units,'Town multifamily overlays',unitRule.overlay_rules_url);
   } else if(unitRule?.basis==='no_base_residential_lot_area_per_unit'){
     units.textContent='Residence C-1 base rules do not set a residential lot-area-per-unit limit. The '+fmt(unitRule.inclusionary_min_lot_sqft)+' sf minimum is for the separate six-story inclusionary path, not a unit calculation. Site fit and overlays still need review. ';
     const screenText={

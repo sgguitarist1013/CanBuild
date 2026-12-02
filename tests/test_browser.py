@@ -785,3 +785,26 @@ def test_somerville_nr_baseline_keeps_dimensional_limits_separate_from_site_fit(
     expect(panel.get_by_role("link", name="Adopted City lot and setback table")).to_have_attribute(
         "href", unit_rule["dimensional_reference"]["source_url"])
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_arlington_b5_reports_the_lot_area_divisor_without_implying_overlay_yield(page, app_url):
+    from zoning_density import arlington_b5_base_reference
+
+    rule = arlington_b5_base_reference(22000, 22000, {
+        "status": "mapped intersection", "labels": ["Mass Ave/Broadway Multi-Family Housing"],
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "base_zoning_unit_rule": rule,
+        "parcel_record": {"match": "verified_address", "assessor_site_address": "655 MASSACHUSETTS AVE",
+                          "parcel_number": "example-655"},
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("655 Massachusetts Ave, Arlington, MA")
+    page.get_by_role("button", name="Explore property").click()
+    line = page.locator("#partialUnitRule")
+    expect(line).to_contain_text("550 sf of lot area per dwelling")
+    expect(line).to_contain_text("multifamily overlay intersection")
+    expect(line).not_to_contain_text("40 whole dwellings")
+    expect(line.get_by_role("link", name="Town B5 dimensional table")).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

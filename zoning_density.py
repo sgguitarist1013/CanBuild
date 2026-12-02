@@ -21,6 +21,10 @@ CAMBRIDGE_IHP_MIN_UNITS = 10
 CAMBRIDGE_IHP_MIN_RESIDENTIAL_GFA = 10_000
 CAMBRIDGE_IHP_NET_FRACTION = Fraction(1, 5)
 
+ARLINGTON_BYLAW = "https://www.arlingtonma.gov/home/showpublisheddocument/43413/638708146634130000"
+ARLINGTON_MFO_SOURCE = ARLINGTON_BYLAW + "#page=98"
+
+
 
 
 def _area(value):
@@ -125,3 +129,44 @@ def cambridge_c1_base_reference(assessor_area_sqft, polygon_area_sqft):
         "approximate_lot_area_screen": minimum_lot_area_screen(
             CAMBRIDGE_C1_INCLUSIONARY_MIN_LOT_SQFT, assessor_area_sqft, polygon_area_sqft),
     }
+
+# Limited to the B5 townhouse/apartment row, never mixed use or an overlay proposal.
+_ARLINGTON_B5_APARTMENT = AreaPerUnitRule("lot_area", 550, minimum_site_area_sqft=20_000)
+
+
+def arlington_b5_base_reference(assessor_area_sqft, polygon_area_sqft, overlay_screen):
+    result = {
+        "basis": "arlington_b5_base_lot_area_per_unit",
+        "building_type": "Townhouse or apartment building",
+        "minimum_lot_sqft": _ARLINGTON_B5_APARTMENT.minimum_site_area_sqft,
+        "lot_sqft_per_dwelling": _ARLINGTON_B5_APARTMENT.area_per_additional_unit_sqft,
+        "minimum_frontage_ft": 100,
+        "source_url": ARLINGTON_BYLAW + "#page=72",
+        "calculation_url": ARLINGTON_BYLAW + "#page=48",
+        "overlay_rules_url": ARLINGTON_MFO_SOURCE,
+    }
+    screen = overlay_screen or {}
+    status = screen.get("status")
+    labels = screen.get("labels")
+    if (status not in {"mapped intersection", "no mapped intersection"}
+            or not isinstance(labels, list)
+            or any(not isinstance(label, str) or not label.strip() for label in labels)
+            or (status == "mapped intersection") != bool(labels)):
+        result["screen"] = "overlay_unresolved"
+    elif any("multi-family housing" in label.casefold() for label in labels):
+        result["screen"] = "mapped_multifamily_overlay"
+    elif status == "mapped intersection":
+        result["screen"] = "other_mapped_overlay"
+    else:
+        counts = [_ARLINGTON_B5_APARTMENT.area_only_ceiling(area, measured_basis="lot_area")
+                  for area in (assessor_area_sqft, polygon_area_sqft)]
+        if None in counts:
+            result["screen"] = "missing_area"
+        elif counts[0] != counts[1]:
+            result["screen"] = "area_sources_disagree"
+        elif counts[0] == 0:
+            result["screen"] = "below_minimum"
+        else:
+            result["screen"] = "agreed_area_screen"
+            result["area_only_whole_units"] = counts[0]
+    return result

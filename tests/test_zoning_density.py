@@ -16,7 +16,7 @@ def test_area_only_base_plus_increment_reference():
 
 
 def test_area_only_simple_divisor_with_separate_minimum():
-    # Published Arlington B5 dimensional example, not active on parcels.
+    # Arlington B5 dimensional example; parcel use is gated separately.
     rule = AreaPerUnitRule("lot_area", 550, minimum_site_area_sqft=20000)
     assert rule.area_only_ceiling(19999, measured_basis="lot_area") == 0
     assert rule.area_only_ceiling(20000, measured_basis="lot_area") == 36
@@ -102,3 +102,50 @@ def test_cambridge_project_thresholds_do_not_confuse_hunting_concept_with_verifi
     assert screen(10, None) == ("threshold_met", ["dwelling_units"])
     assert screen(9, None, aggregation_reviewed=True) == ("missing_project_totals", [])
     assert screen(True, 9999, aggregation_reviewed=True) == ("missing_project_totals", [])
+
+
+def test_arlington_base_area_only_never_applies_to_overlay_or_disagreement():
+    from zoning_density import arlington_b5_base_reference as ref
+
+    clear = {"status": "no mapped intersection", "labels": []}
+    assert ref(20000, "20000.01", clear)["area_only_whole_units"] == 36
+    assert ref(19999, "19999.99", clear)["screen"] == "below_minimum"
+    assert ref("19999.99", 20000, clear)["screen"] == "area_sources_disagree"
+    assert ref(20349, 20350, clear)["screen"] == "area_sources_disagree"
+    assert ref(None, 22000, clear)["screen"] == "missing_area"
+    for row, expected in (
+        (None, "overlay_unresolved"),
+        ({"status": "unavailable", "labels": []}, "overlay_unresolved"),
+        ({"status": "mapped intersection", "labels": []}, "overlay_unresolved"),
+        ({"status": "mapped intersection", "labels": ["Mass Ave/Broadway Multi-Family Housing"]}, "mapped_multifamily_overlay"),
+        ({"status": "mapped intersection", "labels": ["Neighborhood Multi-Family Housing"]}, "mapped_multifamily_overlay"),
+        ({"status": "mapped intersection", "labels": ["Russell District"]}, "other_mapped_overlay"),
+    ):
+        data = ref(22000, 22000, row)
+        assert data["screen"] == expected and "area_only_whole_units" not in data
+
+
+def test_arlington_base_area_rule_requires_exact_town_district_and_separate_sources():
+    from municipal_zoning import ARLINGTON
+
+    report = {
+        "municipality_match": {"municipality": "Arlington"},
+        "parcel": {"parcel_number": "X-1", "assessor_site_address": "1 TEST ST",
+                   "assessor_lot_area_sqft_unrounded": 20350, "polygon_area_sqft_unrounded": 20500,
+                   "area_source": "MassGIS assessor LOT_SIZE"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "zoning": {"district": "B5", "source_url": ARLINGTON + "/1",
+                   "match_method": "At least 98% selected-parcel polygon coverage"},
+        "constraints": [{"source_url": ARLINGTON + "/0", "status": "no mapped intersection", "labels": []}],
+    }
+    result = public_report(report)
+    assert result["ready"] is False
+    assert result["base_zoning_unit_rule"]["area_only_whole_units"] == 37
+    assert "zoning_potential" not in result and "redevelopment" not in result
+    assert "base_zoning_unit_rule" not in public_report({**report, "verification": {}})
+    for wrong_scope in ({"district": "B4"}, {"source_url": "https://example.gov/zoning"}, {"historical_reference": True}):
+        assert "base_zoning_unit_rule" not in public_report({**report, "zoning": {**report["zoning"], **wrong_scope}})
+    no_overlay = public_report({**report, "constraints": []})
+    assert no_overlay["base_zoning_unit_rule"]["screen"] == "overlay_unresolved"
+    fallback = public_report({**report, "parcel": {**report["parcel"], "area_source": "GIS estimate"}})
+    assert fallback["base_zoning_unit_rule"]["screen"] == "missing_area"
