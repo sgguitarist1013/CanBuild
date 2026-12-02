@@ -402,6 +402,21 @@ def test_mapped_buildings_count_only_complete_gis_footprints_on_parcel():
     assert "dwelling_unit_count" not in result
     assert mapped_building_footprints(rows + [rows[0]], parcel, lat) is None
     assert mapped_building_footprints(rows, parcel, lat, "unavailable") is None
+    assert result["mapped_placement"]["separation_ft_approx"] == 17
+    assert "nearest_parcel_edge_ft_approx" not in result["mapped_placement"]
+    placement = mapped_building_footprints(rows[:2], parcel, lat)["mapped_placement"]
+    assert placement["basis"] == "municipal_footprints_selected_parcel_screening_only"
+    assert placement["separation_ft_approx"] == 17
+    assert placement["nearest_parcel_edge_ft_approx"] == 12
+    assert placement["footprints_pct_of_mapped_parcel"] == 1
+    for nearby in (row(2, box(15, 5, 23, 13)), row(2, box(15.01, 5, 23, 13))):
+        assert "mapped_placement" not in mapped_building_footprints([rows[0], nearby], parcel, lat)
+    for nearby in (row(2, box(-.1, 20, 22, 35)), row(2, box(0, 25, 25, 35))):
+        result = mapped_building_footprints([rows[0], nearby], parcel, lat)
+        assert "nearest_parcel_edge_ft_approx" not in result["mapped_placement"]
+    assert "mapped_placement" not in mapped_building_footprints([
+        row(1, box(.1, 20, 15, 30)), rows[1], row(3, box(-10, 21, 1, 25))], parcel, lat)
+
 
 
 @pytest.mark.anyio

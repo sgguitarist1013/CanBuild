@@ -450,10 +450,10 @@ def overlap_features(features, parcel, latitude, *, repair_ring=False, local_rin
 
 def mapped_building_footprints(features, parcel, latitude, source_error=None):
     """Only count complete city-map shapes on the selected parcel, never lawful uses."""
-    if source_error:
+    if source_error or parcel is None or not parcel.is_valid or parcel.area <= 0:
         return None
     buildings = {}
-    crossing = set()
+    crossing = {}
     try:
         for feature in features:
             object_id = feature["attributes"].get("OBJECTID")
@@ -467,13 +467,32 @@ def mapped_building_footprints(features, parcel, latitude, source_error=None):
             if overlap >= .98 * geometry.area:
                 buildings[object_id] = geometry
             elif overlap > 1:
-                crossing.add(object_id)
+                crossing[object_id] = geometry
         if not buildings and not crossing:
             return None
         on_lot = unary_union(list(buildings.values())).intersection(parcel).area
-        return {"source_url": SOMERVILLE_BUILDINGS, "footprint_count": len(buildings),
-                "crossing_footprints": len(crossing), "approximate_footprint_sqft": round(on_lot),
-                "footprint_sqft_each": sorted((round(g.intersection(parcel).area) for g in buildings.values()), reverse=True)}
+        result = {"source_url": SOMERVILLE_BUILDINGS, "footprint_count": len(buildings),
+                  "crossing_footprints": len(crossing), "approximate_footprint_sqft": round(on_lot),
+                  "footprint_sqft_each": sorted((round(g.intersection(parcel).area) for g in buildings.values()), reverse=True)}
+        # Follow the actual mapped polygons, not the footprint boxes or historic
+        # dimension labels. Minor crossings tolerated for counting must not
+        # become parcel-edge distances. Never convert this to zoning setbacks.
+        if len(buildings) == 2 and parcel.geom_type == "Polygon":
+            first, second = buildings.values()
+            separate_crossings = all(g.distance(other) >= 1 for g in (first, second) for other in crossing.values())
+            if all(g.geom_type == "Polygon" for g in (first, second)) and separate_crossings:
+                gap = first.distance(second)
+                if gap >= 1:
+                    placement = {
+                        "basis": "municipal_footprints_selected_parcel_screening_only",
+                        "separation_ft_approx": round(gap),
+                    }
+                    edge = min(g.distance(parcel.boundary) for g in (first, second))
+                    if not crossing and edge >= 1 and all(parcel.contains_properly(g) for g in (first, second)):
+                        placement.update(nearest_parcel_edge_ft_approx=round(edge),
+                                         footprints_pct_of_mapped_parcel=round(100 * on_lot / parcel.area))
+                    result["mapped_placement"] = placement
+        return result
     except (GEOSException, ValueError, TypeError, AttributeError):
         return None
 

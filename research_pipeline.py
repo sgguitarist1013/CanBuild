@@ -329,6 +329,17 @@ def public_report(report):
                 result["mapped_building_footprints"] = {k: footprints[k] for k in (
                     "source_url", "footprint_count", "crossing_footprints",
                     "approximate_footprint_sqft", "footprint_sqft_each") if k in footprints}
+                mapped = footprints.get("mapped_placement") or {}
+                gap, edge = mapped.get("separation_ft_approx"), mapped.get("nearest_parcel_edge_ft_approx")
+                share = mapped.get("footprints_pct_of_mapped_parcel")
+                if (footprints.get("footprint_count") == 2
+                        and mapped.get("basis") == "municipal_footprints_selected_parcel_screening_only"
+                        and type(gap) is int and gap > 0):
+                    placement = {"basis": mapped["basis"], "separation_ft_approx": gap}
+                    if (footprints.get("crossing_footprints") == 0 and type(edge) is int and edge > 0
+                            and type(share) is int and 0 < share <= 100):
+                        placement.update(nearest_parcel_edge_ft_approx=edge, footprints_pct_of_mapped_parcel=share)
+                    result["mapped_building_footprints"]["mapped_placement"] = placement
             if (report.get("permit_coverage") or {}).get("official_lookup_url") == "https://www.somervillema.gov/citizenserve":
                 result["permit_coverage"] = {
                     "municipality": "Somerville",

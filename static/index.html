@@ -1081,6 +1081,18 @@ function renderPartial(report) {
     const count=footprints.footprint_count;
     footprintLine.querySelector('span').textContent=(count?'City map: '+count+' building footprint(s) mostly within the parcel, approx. '+fmt(footprints.approximate_footprint_sqft)+' sq ft total. ':'')+
       (footprints.crossing_footprints?'The map also shows outlines crossing the parcel boundary. ':'')+'This does not verify lawful buildings, dwelling units, or floor area.';
+    const placement=footprints.mapped_placement;
+    if(placement?.basis==='municipal_footprints_selected_parcel_screening_only'){
+      const label=footprintLine.querySelector('span');
+      label.append(' On the map, the two outlines are about '+placement.separation_ft_approx+' ft apart.');
+      if(Number.isFinite(placement.nearest_parcel_edge_ft_approx)){
+        label.append(' The closest outline is about '+placement.nearest_parcel_edge_ft_approx+
+          ' ft from the mapped lot line; together they cover about '+placement.footprints_pct_of_mapped_parcel+
+          '% of the mapped parcel. These are not surveyed setbacks or zoning lot coverage.');
+      }else{
+        label.append(' The gap between outlines does not establish a required building separation, surveyed setback, or an encroachment.');
+      }
+    }
     footprintLine.querySelector('a').href=footprints.source_url;
   }
   const cost=report.market_cost_reference, costCard=$('partialCostReference'), costRates=$('partialCostRates');

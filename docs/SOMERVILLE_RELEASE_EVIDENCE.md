@@ -350,3 +350,16 @@ assessor match still needs sale-date condition and deed review. Rejections do
 not enter the valuation algorithm and do not expose prices. An unavailable or
 truncated query is not a result of zero sales. The City classifier is not a
 comprehensive inventory of all possible comparable transactions.
+
+For an exact mapped parcel with two detached City outlines mostly on the lot,
+the preview may show their approximate separation; the calculation does not
+depend on interpreting the lot line. It is withheld when outlines touch each
+other, cannot be separated from a boundary-crossing outline, or are split.
+The parcel-edge distance and mapped-area share are shown only when both
+outlines are inside the map boundary with readily distinguishable edge
+clearance and no separate crossing shape. At 9 Gorham the City footprint map
+shows approximately 26 ft between the two dominant outlines; edge clearance
+cannot be established from the maps. This is not wall location, zoning-defined
+coverage or setbacks, proof either building is a dwelling, or a determination
+of how an addition could fit. None of these measurements passes a redevelopment
+evidence gate.
