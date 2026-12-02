@@ -1,3 +1,5 @@
+from datetime import date
+
 from redevelopment import analyze_redevelopment
 from condo_analysis import reference_summary
 
@@ -6,7 +8,10 @@ def verified_condos(rate):
     return [
         {"project_key": str(project), "living_area_sqft": area, "distance_miles": .2,
          "bedrooms_reported": beds, "bathrooms_reported": baths, "sale_price": area * rate,
-         "price_per_living_sqft": rate, "deed_verification": {"status": "verified", "consideration": area * rate}}
+         "sale_date": date.today().isoformat(), "price_per_living_sqft": rate,
+         "deed_verification": {"status": "verified", "consideration": area * rate,
+            "finished_market_review": {"arms_length": True, "unrestricted": True,
+               "completed_new_construction": True, "verified_living_sqft": area}}}
         for project in range(3) for beds, baths, area in ((1, 1, 700), (2, 2, 1050), (3, 2, 1400))
     ]
 
@@ -174,3 +179,36 @@ def test_cambridge_modeled_area_is_not_assessor_or_syndication_area():
         assert s["status"] == "below_on_inputs_aggregation_unreviewed"
         assert not s["triggers"]
         assert r["highest_and_best_use"] is None
+
+
+def test_finished_market_pricing_rejects_deed_only_and_restriction_or_area_conflicts():
+    from copy import deepcopy
+    from redevelopment import pricing
+
+    today = date(2026, 12, 2)
+    rows = verified_condos(1700)
+    for row in rows:
+        row["sale_date"] = "2025-11-30"
+    assert pricing(rows, today=today)[0][:2] == (1700, 1700)
+    for change in ("index_only", "restricted", "related", "unfinished", "area", "rate", "stale", "future"):
+        modified = deepcopy(rows)
+        row = modified[0]
+        deed = row["deed_verification"]
+        review = deed["finished_market_review"]
+        if change == "index_only":
+            del deed["finished_market_review"]
+        elif change == "restricted":
+            review["unrestricted"] = False
+        elif change == "related":
+            review["arms_length"] = False
+        elif change == "unfinished":
+            review["completed_new_construction"] = False
+        elif change == "area":
+            review["verified_living_sqft"] = 690
+        elif change == "rate":
+            row["price_per_living_sqft"] = 1800
+        elif change == "stale":
+            row["sale_date"] = "2023-12-01"
+        else:
+            row["sale_date"] = "2026-12-03"
+        assert pricing(modified, today=today)[0][:2] == (None, None), change

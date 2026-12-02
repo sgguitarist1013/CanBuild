@@ -1,6 +1,6 @@
 """Preliminary, automatically populated Cambridge C-1 redevelopment scenarios."""
-from datetime import date
-from math import ceil, isfinite
+from datetime import date, timedelta
+from math import ceil, isclose, isfinite
 from statistics import quantiles
 
 from valuation import positive_number
@@ -75,14 +75,34 @@ def matching_condos(references, beds, baths, area):
             return list(projects.values())[:4]
     return list(projects.values())
 
-def pricing(references):
+def finished_market_reference(row, today):
+    """A recorded price alone does not prove a usable finished-condo sale."""
+    deed = row.get("deed_verification")
+    if not isinstance(deed, dict) or deed.get("status") != "verified":
+        return False
+    review = deed.get("finished_market_review")
+    if not isinstance(review, dict) or any(
+        review.get(key) is not True for key in
+        ("arms_length", "unrestricted", "completed_new_construction")
+    ):
+        return False
+    price, area, rate = (row.get(key) for key in ("sale_price", "living_area_sqft", "price_per_living_sqft"))
+    if (not all(positive_number(x) for x in (price, area, rate)) or deed.get("consideration") != price
+            or type(review.get("verified_living_sqft")) not in (int, float)
+            or review["verified_living_sqft"] != area
+            or not isclose(rate, round(price / area, 2), rel_tol=0, abs_tol=.001)):
+        return False
+    try:
+        sold = date.fromisoformat(row.get("sale_date") or "")
+    except (TypeError, ValueError):
+        return False
+    return today - timedelta(days=1096) <= sold <= today
+
+
+def pricing(references, *, today=None):
     rates = []
-    verified = [
-        row for row in references
-        if (deed := row.get("deed_verification") or {}).get("status") == "verified"
-        and positive_number(row.get("sale_price")) and deed.get("consideration") == row["sale_price"]
-        and positive_number(row.get("price_per_living_sqft"))
-    ]
+    today = today or date.today()
+    verified = [row for row in references if finished_market_reference(row, today)]
     for beds, (area, baths) in enumerate(zip(UNIT_SIZES, UNIT_BATHS), 1):
         rows = matching_condos(verified, beds, baths, area)
         if len(rows) >= 3:
