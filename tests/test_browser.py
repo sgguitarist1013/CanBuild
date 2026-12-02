@@ -492,6 +492,8 @@ def test_partial_somerville_permit_indexes_load_automatically_without_opening_pa
                  "declared_estimate": 40000, "related_construction_application": "B25-001643"}},
             ],
             "occupancy_index": {"status": "no_matches", "entries": []},
+            "historical_coverage": {"occupancy_index_earliest_observed_application_date": "2014-05-22",
+                "archive_guide_url": "https://somervillepubliclibrary.org/books-movies-music-etc/local-history-collection/researching-homes-at-the-library/"},
             "planning_decisions": {"cases": [], "notice": "Not a complete building file.",
                                    "sources": [{"name": "City zoning decision index", "status": "no_matches",
                                                 "source_url": "https://www.somervillema.gov/decisions"}]},
@@ -511,6 +513,9 @@ def test_partial_somerville_permit_indexes_load_automatically_without_opening_pa
         "Declared construction estimate: $40,000. Not an actual or total project cost.")
     expect(page.locator("#permitOccupancy")).to_contain_text("No exact address and parcel matches")
     expect(page.locator("#permitOccupancy")).to_contain_text("underlying certificate")
+    expect(page.locator("#permitOccupancy")).to_contain_text("earliest certificate applications observed in this online index date to 2014")
+    expect(page.locator("#permitOccupancy")).to_contain_text("No online match does not mean the property lacks lawful approval.")
+    expect(page.locator("#permitOccupancy").get_by_role("link", name="City library guide to older building records")).to_be_visible()
     expect(page.locator("#permitSources")).to_contain_text("Current application index: no matches")
     expect(page.locator("#permitPlanning")).to_contain_text("City zoning decision index: no matches")
     assert len(seen) == 1 and "parcel=17-A-6" in seen[0]

@@ -580,6 +580,16 @@ async function loadPermits() {
         limited:'The index returned a limited set.',needs_identity:'A confirmed address and parcel ID are needed.'};
       note.textContent=(statuses[index.status]||'City index entries are listed below.')+' The underlying certificate is needed to verify legal occupancy.';
       section.append(note);
+      const history=data.historical_coverage;
+      if(history?.occupancy_index_earliest_observed_application_date){
+        const limits=document.createElement('p');
+        const start=history.occupancy_index_earliest_observed_application_date.slice(0,4);
+        limits.textContent='The earliest certificate applications observed in this online index date to '+start+
+          '. Coverage may be incomplete even after that. No online match does not mean the property lacks lawful approval. '+
+          'Older permits and building files may still be held by Inspectional Services. ';
+        permitLink(limits,'City library guide to older building records',history.archive_guide_url);
+        section.append(limits);
+      }
       for(const entry of index.entries){
         const line=document.createElement('p');
         const issuance=entry.classification==='issued_index_entry'?'City index records issuance '+entry.date:

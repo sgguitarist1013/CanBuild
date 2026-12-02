@@ -18,6 +18,17 @@ SOMERVILLE_CURRENT = "https://data.somervillema.gov/d/nneb-s3f7"
 SOMERVILLE_CURRENT_API = "https://data.somervillema.gov/resource/nneb-s3f7.json"
 SOMERVILLE_DATA = "https://data.somervillema.gov/d/vxgw-vmky"
 SOMERVILLE_API = "https://data.somervillema.gov/resource/vxgw-vmky.json"
+SOMERVILLE_ARCHIVE_GUIDE = ("https://somervillepubliclibrary.org/books-movies-music-etc/"
+                           "local-history-collection/researching-homes-at-the-library/")
+SOMERVILLE_HISTORICAL_COVERAGE = {
+    # Verified with min(issue_date) on the City's historical permit extract
+    # and min(application_date) on the City's current occupancy entries.
+    "historical_index_earliest_observed_issue_date": "2014-05-21",
+    "occupancy_index_earliest_observed_application_date": "2014-05-22",
+    "observed_on": "2026-12-01",
+    "archive_guide_url": SOMERVILLE_ARCHIVE_GUIDE,
+}
+
 SOURCES = {
     "BOSTON": (BOSTON_DATA, "https://www.boston.gov/departments/inspectional-services/how-find-historical-permit-records",
                "The city publishes approved building permits issued after December 15, 2009."),
@@ -314,6 +325,7 @@ async def somerville_history(client, report, address, parcel):
     return {**report, "status": status, "records": prioritize(list(unique.values())),
             "coverage_sources": source_states, "occupancy_index": {**occupancy, "source_url": SOMERVILLE_CURRENT},
             "planning_decisions": planning,
+            "historical_coverage": dict(SOMERVILLE_HISTORICAL_COVERAGE),
             "checked_on": date.today().isoformat(),
             "match_note": "Street address checked; parcel IDs cross-checked in the current index when available."}
 

@@ -64,6 +64,10 @@ async def test_somerville_historical_permits_exclude_other_house_numbers_and_str
     assert [r["permit_id"] for r in result["records"]] == ["CO-X", "ET20-000006"]
     assert result["records"][0]["record_kind"] == "City application index"
     assert "not a complete building file" in result["coverage_note"]
+    assert result["historical_coverage"]["historical_index_earliest_observed_issue_date"] == "2014-05-21"
+    assert result["historical_coverage"]["occupancy_index_earliest_observed_application_date"] == "2014-05-22"
+    assert result["historical_coverage"]["archive_guide_url"] == permits.SOMERVILLE_ARCHIVE_GUIDE
+
 
 
 @pytest.mark.anyio
