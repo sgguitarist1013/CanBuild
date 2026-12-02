@@ -1,3 +1,5 @@
+from datetime import date, timedelta
+
 from valuation import current_valuation
 
 
@@ -6,6 +8,7 @@ def test_as_is_estimate_uses_three_distinct_registry_confirmed_like_sales():
     building = {"assessed_value": 900000, "residential_area_sqft": 2000,
                 "bedrooms_reported": 3, "bathrooms_reported": 2}
     base = {
+        "sale_date": (date.today() - timedelta(days=30)).isoformat(),
         "comparison_label": "Same assessor class", "arm_length_status": "City sale flag Q",
         "comparison_area_basis": "residential living area", "bedrooms_reported": 3, "bathrooms_reported": 2,
     }
@@ -44,6 +47,7 @@ def test_somerville_assessor_living_area_label_matches_residential_living_area_s
     sales = {"candidates": [
         {"parcel_number": f"comp-{n}", "address": f"{n} Example St", "comparison_area_sqft": 2700,
          "comparison_area_basis": "assessor living area", "bedrooms_reported": 5,
+         "sale_date": (date.today() - timedelta(days=30)).isoformat(),
          "bathrooms_reported": 2, "lot_area_sqft": 5000, "distance_miles": .1 * n,
          "sale_price": price, "deed_verification": {"status": "verified", "consideration": price}}
         for n, price in enumerate((1_200_000, 1_300_000, 1_400_000), start=1)
@@ -53,13 +57,11 @@ def test_somerville_assessor_living_area_label_matches_residential_living_area_s
 
 
 def test_nearby_recent_verified_cohort_beats_stale_and_far_alternatives():
-    from datetime import date, timedelta
-
     parcel = {"parcel_number": "subject", "gis_area_sqft_approx": 5000}
     building = {"residential_area_sqft": 2700, "bedrooms_reported": 5, "bathrooms_reported": 2}
     def sale(name, dist, age, status="verified"):
         return {"parcel_number": name, "address": name, "comparison_area_sqft": 2700,
-                "comparison_area_basis": "living area", "bedrooms_reported": 5, "bathrooms_reported": 2,
+                "comparison_area_basis": "assessor living area", "bedrooms_reported": 5, "bathrooms_reported": 2,
                 "lot_area_sqft": 5000, "distance_miles": dist, "sale_price": 1500000,
                 "sale_date": (date.today() - timedelta(days=age)).isoformat(),
                 "deed_verification": {"status": status, "consideration": 1500000}}
@@ -68,3 +70,30 @@ def test_nearby_recent_verified_cohort_beats_stale_and_far_alternatives():
     report = current_valuation(parcel, building, {"candidates": rows})
     assert report["market_range"]["comp_addresses"] == ["near-a", "near-b", "near-c"]
     assert report["market_range"]["radius_miles"] == .23
+
+
+def test_verified_price_does_not_validate_area_basis_or_date():
+    parcel = {"parcel_number": "subject"}
+    building = {"residential_area_sqft": 2000, "bedrooms_reported": 3, "bathrooms_reported": 2}
+    recent = (date.today() - timedelta(days=30)).isoformat()
+    template = {"comparison_area_sqft": 2000, "comparison_area_basis": "assessor living area",
+                "bedrooms_reported": 3, "bathrooms_reported": 2, "distance_miles": .10,
+                "sale_price": 1_000_000, "sale_date": recent,
+                "deed_verification": {"status": "verified", "consideration": 1_000_000}}
+
+    def comp(name, **overrides):
+        return {**template, "parcel_number": name, "address": name, **overrides}
+
+    candidates = [comp("one"), comp("two"),
+                  comp("above", comparison_area_basis="Above-grade living area"),
+                  comp("below", comparison_area_basis="Finished below-grade living area"),
+                  comp("mixed", comparison_area_basis="MLS total living area with basement"),
+                  comp("unknown", comparison_area_basis="Living area"),
+                  comp("gross", comparison_area_basis="Assessor gross building area"),
+                  comp("no-date", sale_date=None), comp("bad-date", sale_date="2026-13-01"),
+                  comp("future", sale_date=(date.today() + timedelta(days=1)).isoformat()),
+                  comp("stale", sale_date=(date.today() - timedelta(days=1097)).isoformat())]
+    assert current_valuation(parcel, building, {"candidates": candidates})["market_range"] is None
+    candidates.append(comp("third", comparison_area_basis="residential living area"))
+    result = current_valuation(parcel, building, {"candidates": candidates})["market_range"]
+    assert result["comp_addresses"] == ["one", "two", "third"]
