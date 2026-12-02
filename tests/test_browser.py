@@ -694,6 +694,9 @@ def test_cambridge_zoning_shows_inclusionary_threshold_without_unit_count(page, 
     expect(rule).to_contain_text("do not set a residential lot-area-per-unit limit")
     expect(rule).to_contain_text("5,000 sf minimum")
     expect(rule).to_contain_text("area sources disagree")
+    expect(rule).to_contain_text("10 or more dwelling units or 10,000 sf or more of gross residential floor area")
+    expect(rule).to_contain_text("20% affordability calculation uses net dwelling-unit area")
+    expect(rule.get_by_role("link", name="City inclusionary housing form")).to_be_visible()
     expect(rule.get_by_role("link", name="Cambridge multifamily zoning")).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
 

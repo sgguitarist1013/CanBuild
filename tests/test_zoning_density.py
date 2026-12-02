@@ -63,9 +63,31 @@ def test_partial_report_limits_cambridge_reference_to_exact_verified_map():
     assert result["base_zoning_unit_rule"] == {
         "basis": "no_base_residential_lot_area_per_unit", "source_url": CAMBRIDGE_C1_SOURCE,
         "inclusionary_min_lot_sqft": 5000, "approximate_lot_area_screen": "sources_disagree",
+        "inclusionary_project_thresholds": {
+            "minimum_dwelling_units": 10, "minimum_gross_residential_sqft": 10000,
+            "affordable_percent_of_dwelling_unit_net_floor_area": 20,
+            "source_url": "https://www.cambridgema.gov/-/media/files/cdd/housing/inclusionary/ihpplanform.pdf#page=2",
+        },
     }
     assert "existing_building" not in result
     assert "developer_comparison" not in result
     assert "base_zoning_unit_rule" not in public_report(dict(raw, zoning=dict(raw["zoning"], historical_reference=True)))
     assert "base_zoning_unit_rule" not in public_report(dict(raw, verification={}))
     assert "base_zoning_unit_rule" not in public_report(dict(raw, municipality_match={"municipality": "Worcester"}))
+
+def test_cambridge_project_thresholds_do_not_confuse_hunting_concept_with_verified_entitlement():
+    from zoning_density import cambridge_inclusionary_threshold as screen
+
+    counts_and_area = [(4, 900, 900), (5, 650, 700)]
+    units = sum(count for count, _, _ in counts_and_area)
+    net_low = sum(count * low for count, low, _ in counts_and_area)
+    net_high = sum(count * high for count, _, high in counts_and_area)
+    assert (units, net_low, net_high) == (9, 6850, 7100)
+    assert (9000 - net_high, 9500 - net_low) == (1900, 2650)
+    assert screen(units, 9500) == ("below_on_inputs_aggregation_unreviewed", [])
+    assert screen(9, 9999, aggregation_reviewed=True) == ("below_numeric_thresholds", [])
+    assert screen(9, 10000) == ("threshold_met", ["gross_residential_floor_area"])
+    assert screen(10, 9999) == ("threshold_met", ["dwelling_units"])
+    assert screen(10, None) == ("threshold_met", ["dwelling_units"])
+    assert screen(9, None, aggregation_reviewed=True) == ("missing_project_totals", [])
+    assert screen(True, 9999, aggregation_reviewed=True) == ("missing_project_totals", [])

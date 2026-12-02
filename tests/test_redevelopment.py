@@ -45,6 +45,8 @@ def test_area_threshold_includes_exactly_10000_sqft_below_ten_units():
     result = analyze_redevelopment({"gross_area_high_sqft": 10000, "stories": 4}, None)
     assert result["best"]["market_units"] + result["best"]["restricted_units"] < 10
     assert result["best"]["restricted_units"] > 0
+    assert result["best"]["inclusionary_threshold_screen"]["triggers"] == ["gross_residential_floor_area"]
+    assert result["best"]["inclusionary_threshold_screen"]["basis"] == "conceptual_residential_envelope_proxy"
     assert result["acquisition_proxy"] is None
 
 
@@ -162,3 +164,13 @@ def test_finished_condos_use_tightest_ring_then_newest_and_never_go_beyond_one_m
     assert [x["project_key"] for x in matches] == ["same", "b", "c"]
     assert matches[0]["sale_date"] == "2026-11-02"
     assert [x["project_key"] for x in matching_condos(rows[:3] + rows[-2:], 2, 2, 1050)] == ["same", "b"]
+
+def test_cambridge_modeled_area_is_not_assessor_or_syndication_area():
+    massing = {"gross_area_high_sqft": 9500, "stories": 4}
+    a = analyze_redevelopment(massing, {"listing_advertised_sqft": 10000})
+    b = analyze_redevelopment(massing, {"listing_advertised_sqft": 9999})
+    for r in (a, b):
+        s = r["best"]["inclusionary_threshold_screen"]
+        assert s["status"] == "below_on_inputs_aggregation_unreviewed"
+        assert not s["triggers"]
+        assert r["highest_and_best_use"] is None

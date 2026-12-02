@@ -4,9 +4,9 @@ from math import ceil, isfinite
 from statistics import quantiles
 
 from valuation import positive_number
+from zoning_density import CAMBRIDGE_IHP_FORM, CAMBRIDGE_IHP_NET_FRACTION, cambridge_inclusionary_threshold
 
 STUDY = "https://www.cambridgema.gov/-/media/Files/CDD/Housing/Inclusionary/cambridgeinclusionaryhousingstudy2026.pdf"
-INCLUSIONARY = "https://www.cambridgema.gov/CDD/housing/fordevelopersandpropmanagers/inclusionarydevelopers"
 LENDING = "https://www.occ.gov/publications-and-resources/publications/comptrollers-handbook/files/commercial-real-estate-lending/index-commercial-real-estate-lending.html"
 UNIT_SIZES = (700, 1050, 1400)
 UNIT_BATHS = (1, 2, 2)
@@ -171,7 +171,8 @@ def analyze_redevelopment(massing, building, references=(), *, current_market_ra
                              "proposed_living_area_sqft": unit_area, "proposed_units": sum(counts)})
             continue
         # Use the gross envelope as a conservative proxy for the 10,000 sq ft trigger.
-        restricted_area = ceil(.20 * unit_area) if conditional or sum(counts) >= 10 or gross >= 10000 else 0
+        eligibility, threshold_hits = cambridge_inclusionary_threshold(sum(counts), gross)
+        restricted_area = ceil(CAMBRIDGE_IHP_NET_FRACTION * unit_area) if conditional or threshold_hits else 0
         restricted = reserve_affordable(counts, restricted_area)
         mix = []
         for i, (count, affordable, area, price) in enumerate(zip(counts, restricted, UNIT_SIZES, prices), start=1):
@@ -184,6 +185,10 @@ def analyze_redevelopment(massing, building, references=(), *, current_market_ra
             "name": name, "conditional": conditional, "stories": option["stories"],
             "height_ft": option.get("height_ft"), "gross_area_sqft": gross,
             "common_area_sqft": common, "unallocated_area_sqft": gross - common - unit_area,
+            "inclusionary_threshold_screen": {
+                "status": eligibility, "triggers": threshold_hits, "basis": "conceptual_residential_envelope_proxy",
+                "modeled_required_affordable_net_sqft": restricted_area, "source_url": CAMBRIDGE_IHP_FORM,
+            },
             "market_area_sqft": sum(row["market_units"] * row["area_sqft"] for row in mix),
             "restricted_area_sqft": sum(row["restricted_units"] * row["area_sqft"] for row in mix),
             "market_units": sum(counts) - sum(restricted), "restricted_units": sum(restricted), "unit_mix": mix,
@@ -242,6 +247,6 @@ def analyze_redevelopment(massing, building, references=(), *, current_market_ra
         "restricted_proceeds_credited": 0,
         "assumptions": "18% common/service area, standard assumed unit sizes, no dedicated parking, no restricted-unit proceeds, and no subsidies. Demolition area uses the assessor building area or a one-floor footprint proxy. Budget allowances are screening assumptions. Large abatement, relocation, remediation, unusual foundations, parking, insurance or offsite work can materially change costs. Surplus is before income tax and investor distributions.",
         "sources": [{"name": "Cambridge September 2026 underwriting study · tables 27, 30 and 34", "url": STUDY},
-                    {"name": "Cambridge inclusionary requirements", "url": INCLUSIONARY},
+                    {"name": "Cambridge inclusionary requirements", "url": CAMBRIDGE_IHP_FORM},
                     {"name": "OCC construction lending and interest reserves", "url": LENDING}],
     }

@@ -10,6 +10,11 @@ from fractions import Fraction
 
 CAMBRIDGE_C1_SOURCE = "https://www.cambridgema.gov/cdd/projects/zoning/multifamilyhousing"
 CAMBRIDGE_C1_INCLUSIONARY_MIN_LOT_SQFT = 5000
+CAMBRIDGE_IHP_FORM = "https://www.cambridgema.gov/-/media/files/cdd/housing/inclusionary/ihpplanform.pdf#page=2"
+CAMBRIDGE_IHP_MIN_UNITS = 10
+CAMBRIDGE_IHP_MIN_RESIDENTIAL_GFA = 10_000
+CAMBRIDGE_IHP_NET_FRACTION = Fraction(1, 5)
+
 
 
 def _area(value):
@@ -70,11 +75,35 @@ def minimum_lot_area_screen(minimum_sqft, *observed_lot_areas):
     return "at_or_above_threshold" if True in outcomes else "below_threshold"
 
 
+def cambridge_inclusionary_threshold(proposed_units, residential_gfa, *, aggregation_reviewed=False):
+    """Numeric project screen only; inputs follow City form lines 5.d and 6.d."""
+    units = proposed_units if type(proposed_units) is int and proposed_units >= 0 else None
+    area = _area(residential_gfa)
+    flags = []
+    if units is not None and units >= CAMBRIDGE_IHP_MIN_UNITS:
+        flags.append("dwelling_units")
+    if area is not None and area >= CAMBRIDGE_IHP_MIN_RESIDENTIAL_GFA:
+        flags.append("gross_residential_floor_area")
+    if flags:
+        return "threshold_met", flags
+    if units is None or area is None:
+        return "missing_project_totals", flags
+    if aggregation_reviewed is not True:
+        return "below_on_inputs_aggregation_unreviewed", flags
+    return "below_numeric_thresholds", flags
+
+
 def cambridge_c1_base_reference(assessor_area_sqft, polygon_area_sqft):
     return {
         "basis": "no_base_residential_lot_area_per_unit",
         "source_url": CAMBRIDGE_C1_SOURCE,
         "inclusionary_min_lot_sqft": CAMBRIDGE_C1_INCLUSIONARY_MIN_LOT_SQFT,
+        "inclusionary_project_thresholds": {
+            "minimum_dwelling_units": CAMBRIDGE_IHP_MIN_UNITS,
+            "minimum_gross_residential_sqft": CAMBRIDGE_IHP_MIN_RESIDENTIAL_GFA,
+            "affordable_percent_of_dwelling_unit_net_floor_area": int(100 * CAMBRIDGE_IHP_NET_FRACTION),
+            "source_url": CAMBRIDGE_IHP_FORM,
+        },
         "approximate_lot_area_screen": minimum_lot_area_screen(
             CAMBRIDGE_C1_INCLUSIONARY_MIN_LOT_SQFT, assessor_area_sqft, polygon_area_sqft),
     }

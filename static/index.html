@@ -930,6 +930,16 @@ function renderPartial(report) {
     }[unitRule.approximate_lot_area_screen];
     if(screenText) units.append(screenText+' ');
     permitLink(units,'Cambridge multifamily zoning',unitRule.source_url);
+    const ihp=unitRule.inclusionary_project_thresholds;
+    if(ihp){
+      const screen=document.createElement('span');
+      screen.textContent=' Separately, Cambridge screens projects at '+fmt(ihp.minimum_dwelling_units)+
+        ' or more dwelling units or '+fmt(ihp.minimum_gross_residential_sqft)+
+        ' sf or more of gross residential floor area. Use proposed project totals, including qualifying linked phases or lots, not assessor or listing area. '+
+        'If applicable, the '+ihp.affordable_percent_of_dwelling_unit_net_floor_area+'% affordability calculation uses net dwelling-unit area. ';
+      units.append(screen);
+      permitLink(units,'City inclusionary housing form',ihp.source_url);
+    }
   }
   const mapped=report.mapped_site_checks||[], mapList=$('partialMappedList');
   mapList.replaceChildren();
