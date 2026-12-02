@@ -797,6 +797,10 @@ def test_somerville_nr_baseline_keeps_dimensional_limits_separate_from_site_fit(
     expect(panel).to_contain_text("not a buildable footprint")
     expect(panel.get_by_role("link", name="Adopted City lot and setback table")).to_have_attribute(
         "href", unit_rule["dimensional_reference"]["source_url"])
+    expect(panel).to_contain_text("576 sf per floor plate and 1.5 stories")
+    expect(panel).to_contain_text("Do not add this dwelling to the main-building count")
+    expect(panel.get_by_role("link", name="City cottage massing table")).to_have_attribute(
+        "href", unit_rule["local_backyard_cottage_reference"]["massing_url"])
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
 
 

@@ -1045,6 +1045,16 @@ function renderPartial(report) {
       'That does not establish either existing structure’s legal status or a right to rebuild it.',
       [['City NR building-type rules',unitRule.type_list_url]]);
   }
+  const cottage=unitRule?.basis==='principal_building_type'&&unitRule.local_backyard_cottage_reference;
+  if(cottage){
+    pathCheck('Local backyard cottage baseline: up to '+cottage.maximum_dwelling_units_in_building_type+
+      ' dwelling in that building type, '+fmt(cottage.maximum_floor_plate_sqft)+' sf per floor plate and '+cottage.maximum_stories+
+      ' stories. The base table calls for '+cottage.primary_front_setback_min_ft+' ft from the primary front lot line and '+
+      cottage.building_separation_min_ft+' ft between buildings. These are design rules, not verified measurements of the existing rear building. '+
+      'Do not add this dwelling to the main-building count without checking site fit and the applicable local or state path.',
+      [['City cottage massing table',cottage.massing_url],['City cottage placement table',cottage.placement_url],
+       ['City cottage access and design rules',cottage.design_url]]);
+  }
   if(demolition){
     const year=demolition.reported_build_year;
     const mapped=demolition.mapped_exemption;
@@ -1059,7 +1069,7 @@ function renderPartial(report) {
     'Condo conversion: check each unit’s lawful use and tenant history before counting on a sale date. City requirements differ for prior rentals, non-rentals and entirely new units.',
     [['City conversion process ↗',report.condo_conversion_rules_url]]);
   if(report.protected_adu_rules_url)pathCheck(
-    'Accessory dwelling: a duplex or triple-decker is not automatically disqualified under state rules. Verify the qualifying principal dwelling, its gross floor area, any existing accessory unit and the proposed work. No additional unit is confirmed here.',
+    'State-protected accessory dwelling: separate from the local cottage table. Check for one protected unit per qualifying lot and a maximum of 900 sf or half the qualifying principal dwelling’s gross floor area, whichever is less. A duplex or triple-decker is not automatically disqualified. Do not substitute tax-card living area for gross floor area or assume the unit can be sold separately. No additional unit is confirmed here.',
     [['State accessory dwelling rules ↗',report.protected_adu_rules_url]]);
   const affordable=report.affordable_overlay_screen;
   if(affordable?.status==='parcel_layer_flag')pathCheck(
