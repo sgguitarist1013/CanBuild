@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from developer_comparison import publish_comparison
 import cambridge_parcels
 from construction_references import (
+    cambridge_renovation_permit_reference,
     somerville_new_construction_reference,
     somerville_renovation_permit_reference,
 )
@@ -257,6 +258,9 @@ def public_report(report):
         if municipality == "CAMBRIDGE" and district and zoning.get("map_feed") in {"city_arcgis", "city_socrata"}:
             result["mapped_zoning"]["map_feed"] = zoning["map_feed"]
         if verified and municipality == "CAMBRIDGE":
+            renovation = cambridge_renovation_permit_reference(parcel["parcel_number"], parcel["assessor_site_address"])
+            if renovation:
+                result["renovation_permit_reference"] = renovation
             measured = report.get("cambridge_assessor_areas") or {}
             if (measured.get("parcel_number") == parcel.get("parcel_number")
                     and measured.get("source_url") == cambridge_parcels.ASSESSOR_SOURCE

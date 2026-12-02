@@ -68,7 +68,7 @@
 <div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostSource"></p></div>
 <div id="partialRenovationReference" hidden><h3>Historical renovation permit examples</h3>
 <p>These are approximate values from selected city permit records, not final costs, a current bid, or a budget for this property. Each covers a different scope; the permitted work area and all-in costs are not shown here.</p>
-<ul id="partialRenovationList"></ul><p id="partialRenovationSource"></p></div>
+<p id="partialRenovationNotice" hidden></p><ul id="partialRenovationList"></ul><p id="partialRenovationSource"></p></div>
 </details>
 <details id="partialSales" class="small" hidden><summary>Deed-verified comparable sales</summary><ul id="partialSaleList"></ul>
 <a href="https://www.masslandrecords.com/" target="_blank" rel="noopener noreferrer">Massachusetts Registry of Deeds ↗</a></details>
@@ -1146,6 +1146,9 @@ function renderPartial(report) {
   const renovationList=$('partialRenovationList'), renovationSource=$('partialRenovationSource');
   renovationList.replaceChildren();
   renovationSource.replaceChildren();
+  const renovationNotice=$('partialRenovationNotice');
+  renovationNotice.hidden=!renovation?.notice;
+  renovationNotice.textContent=renovation?.notice||'';
   if(renovation){
     for(const project of renovation.projects){
       const li=document.createElement('li');

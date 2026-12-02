@@ -424,3 +424,23 @@ def test_reviewed_assessor_map_labels_require_exact_parcel_address_and_municipal
     raw["parcel"]["assessor_site_address"] = "9 Gorham Street, Cambridge, MA"
     raw["municipality_match"]["municipality"] = "Cambridge"
     assert "assessor_map_dimensions" not in public_report(raw)
+
+
+def test_cambridge_scoped_cost_benchmark_does_not_imply_subject_budget():
+    from research_pipeline import public_report
+    from cambridge_parcels import VERIFICATION
+
+    report = {"verification":{"parcel":VERIFICATION}, "municipality_match":{"municipality":"Cambridge"},
+              "parcel":{"parcel_number":"36-13", "assessor_site_address":"21–23 Hunting St"},
+              "renovation_permit_reference": {"projects":[{"usd":1}]}}
+    result = public_report(report)
+    reference = result["renovation_permit_reference"]
+    assert reference["basis"] == "historical_permit_declared_scope_values"
+    assert [r["usd"] for r in reference["projects"]] == [865000, 360000]
+    assert len({r["address"] for r in reference["projects"]}) == 1
+    assert "estimated_total" not in reference and "developer_comparison" not in result
+    assert result["ready"] is False
+    for wrong in ("15 Hunting St", "21–23 Hunting Ave", "21–23 Brighton St"):
+        assert "renovation_permit_reference" not in public_report(
+            {**report, "parcel":{**report["parcel"], "assessor_site_address":wrong}})
+    assert "renovation_permit_reference" not in public_report({**report, "verification":{}})

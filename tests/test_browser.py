@@ -863,3 +863,26 @@ def test_cambridge_permit_panel_does_not_promote_reported_units_to_legal_count(p
     expect(panel).to_contain_text("Applicant reported 2 existing dwelling(s)")
     expect(panel).to_contain_text("not a certificate or parcel-wide legal count")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_cambridge_cost_example_keeps_two_scopes_at_one_project(page, app_url):
+    from construction_references import cambridge_renovation_permit_reference
+
+    addr="21–23 Hunting Street"
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "status": "incomplete",
+        "parcel_record": {"match": "verified_address", "parcel_number": "36-13", "assessor_site_address": addr},
+        "renovation_permit_reference": cambridge_renovation_permit_reference("36-13",addr),
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("21-23 Hunting St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel=page.locator("#partialCostReference")
+    panel.locator("summary").click()
+    expect(panel).to_contain_text("$865,000")
+    expect(panel).to_contain_text("$360,000")
+    expect(panel).to_contain_text("not two independent cost examples")
+    expect(panel).to_contain_text("does not isolate the cost of basement work")
+    expect(panel).not_to_contain_text("$1,225,000")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
