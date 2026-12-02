@@ -14,7 +14,7 @@ def card_url(pid):
     return f"{CARD}?pid={pid}" if type(pid) is int and 0 < pid <= 99_999_999 else None
 
 
-def parse_card(html, parcel_number, address, pid):
+def parse_card(html, parcel_number, address, pid, *, allow_single=False):
     source = card_url(pid)
     if not source:
         return None
@@ -69,12 +69,12 @@ def parse_card(html, parcel_number, address, pid):
             if value is not None:
                 building[key] = value
         buildings.append(building)
-    if not 1 < len(buildings) <= 12 or [b["number"] for b in buildings] != list(range(1, len(buildings) + 1)):
+    if not (1 if allow_single else 2) <= len(buildings) <= 12 or [b["number"] for b in buildings] != list(range(1, len(buildings) + 1)):
         return None
     return {"source_url": source, "parcel_number": parcel_number, "buildings": buildings}
 
 
-async def retrieve_card(client, parcel_number, address, pid):
+async def retrieve_card(client, parcel_number, address, pid, *, allow_single=False):
     source = card_url(pid)
     if not source:
         return None
@@ -86,7 +86,7 @@ async def retrieve_card(client, parcel_number, address, pid):
             raw.extend(chunk)
             if len(raw) > MAX_CARD_BYTES:
                 return None
-    return parse_card(bytes(raw), parcel_number, address, pid)
+    return parse_card(bytes(raw), parcel_number, address, pid, allow_single=allow_single)
 
 
 

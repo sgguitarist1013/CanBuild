@@ -209,6 +209,32 @@ async def permit_history(municipality: str = Query(min_length=2, max_length=80, 
         return {**(permit_research.coverage(municipality) or {}), "status": "unavailable", "records": []}
 
 
+@app.get("/api/somerville/nearby-multifamily")
+async def nearby_multifamily(address: str = Query(min_length=3, max_length=180),
+                             parcel: str = Query(pattern=r"^[0-9]{1,4}-[A-Z]-[0-9]{1,5}[A-Z]?$")):
+    empty = {"status": "unavailable", "entries": []}
+    if "," in address:
+        return empty
+    request = address + ", Somerville, MA"
+    try:
+        async with asyncio.timeout(17), httpx.AsyncClient() as client:
+            match = await municipal_zoning.somerville_parcel(client, request)
+            if not match or match[0].get("parcel_number") != parcel:
+                return empty
+            record, polygon, civic, _lon, lat, _source = match
+            building = await somerville.subject_building(client, parcel)
+            if not building or somerville.assessor_class(building) != "1090":
+                return empty
+            card = await somerville_assessor.retrieve_card(client, parcel, civic, building.get("card_pid"))
+            if not card:
+                return empty
+            async def subject_card():
+                return card
+            return await somerville.nearby_multifamily_context(client, record, polygon, lat, subject_card())
+    except (httpx.HTTPError, TimeoutError, ValueError, TypeError, KeyError):
+        return empty
+
+
 @app.get("/api/somerville/nr-amendments")
 async def nr_amendments():
     async with httpx.AsyncClient() as client:

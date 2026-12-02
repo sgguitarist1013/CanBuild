@@ -63,7 +63,7 @@
 <details id="partialAssessorBuildings" class="small" hidden><summary>Assessor's building details</summary>
 <p>These are tax assessment records. They do not establish approved units, zoning floor area, or permission to replace a building.</p>
 <p id="partialAssessorBuildingTotals" hidden></p><ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
-<p id="partialValue" hidden></p>
+<div id="partialValue" hidden></div>
 <details id="partialCostReference" class="small" hidden><summary>Local construction cost reference</summary>
 <div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostSource"></p></div>
 <div id="partialRenovationReference" hidden><h3>Historical renovation permit examples</h3>
@@ -1226,6 +1226,41 @@ function renderPartial(report) {
       permitLink(value,'City assessor card',closest.source_url);
     }
     permitLink(value,'City sales index',wholeScreen.source_url);
+  }
+  if(wholeParcelReview&&record?.match==='verified_address'&&record.parcel_number&&record.assessor_site_address){
+    const details=document.createElement('details'), summary=document.createElement('summary');
+    summary.textContent='Nearby multifamily sales for context';details.append(summary);
+    const note=document.createElement('p');
+    note.textContent='These sale leads match the general size but have one assessor-reported building. They are not direct matches for the full property and do not set its value. Deeds and sale-date condition have not been reviewed.';
+    details.append(note);
+    const data=document.createElement('div');details.append(data);
+    let loaded=false, active=false;
+    details.addEventListener('toggle',async ()=>{
+      if(!details.open||active||loaded) return;
+      active=true;data.textContent='Checking nearby city records…';
+      const params=new URLSearchParams({address:record.assessor_site_address.split(',')[0],parcel:record.parcel_number});
+      try{
+        const context=await jsonResponse('/api/somerville/nearby-multifamily?'+params);
+        if(!details.isConnected)return;
+        if(context.status!=='checked') throw new Error('Source unavailable');
+        loaded=true;
+        data.textContent=context.entries.length?'Showing checked records within '+context.radius_miles+' mile.':
+          context.card_review_incomplete?'No displayable matches from the available cards. Some records could not be reviewed.':
+          'No size-matched records surfaced in the checked half-mile screen.';
+        if(context.entries.length&&context.card_review_incomplete) data.append(' Some other cards could not be reviewed.');
+        for(const row of context.entries){
+          const item=document.createElement('p');
+          item.textContent=row.address+' · '+row.distance_miles+' mi · '+row.assessor_class+' · '+
+            fmt(row.assessor_living_sqft)+' living sf · '+fmt(row.mapped_lot_sqft_approx)+' approximate lot sf · '+
+            row.beds_reported+' beds · '+row.full_baths_reported+' full / '+row.half_baths_reported+' half baths · '+
+            row.assessor_sale_date+' · Book '+row.book+', page '+row.page+'. ';
+          permitLink(item,'City assessor card',row.source_url);data.append(item);
+        }
+      }catch(error){
+        if(details.isConnected)data.textContent='City records did not load. Close and reopen to try again.';
+      }finally{active=false;}
+    });
+    value.append(details);
   }
   const saleList=$('partialSaleList'), sales=market?.sale_references||[];
   saleList.replaceChildren();

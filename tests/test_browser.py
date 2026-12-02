@@ -665,6 +665,12 @@ def test_somerville_assessor_card_separates_structures_from_approved_units(page,
                                    "reported_totals": {"living_sqft": 3863, "reported_beds": 6, "reported_full_baths": 4, "reported_half_baths": 0},
                                    "buildings": [{"number": 1, "living_sqft": 2722, "reported_occupancy": 2},
                                                  {"number": 2, "living_sqft": 1141, "reported_occupancy": 1}]}}
+    page.route("**/api/somerville/nearby-multifamily?*", lambda route: route.fulfill(json={"status": "checked", "radius_miles": 0.25, "entries": [{
+          "address": "53 Paulina St", "distance_miles": 0.165, "assessor_class": "Three-family",
+          "assessor_living_sqft": 3345, "mapped_lot_sqft_approx": 4004, "beds_reported": 5,
+          "full_baths_reported": 3, "half_baths_reported": 0, "assessor_sale_date": "2025-11-18",
+          "book": 84894, "page": 222, "source_url": "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=3313",
+        }]}))
     page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
     page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
     page.goto(app_url)
@@ -674,6 +680,12 @@ def test_somerville_assessor_card_separates_structures_from_approved_units(page,
     expect(page.locator("#partialValue")).to_contain_text("20.7% larger, outside the 15% band")
     expect(page.locator("#partialValue").get_by_role("link", name="City assessor card")).to_have_attribute(
         "href", "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=6534")
+    panel = page.locator("#partialValue")
+    expect(panel.get_by_text("53 Paulina St", exact=False)).to_be_hidden()
+    panel.get_by_text("Nearby multifamily sales for context").click()
+    expect(panel).to_contain_text("not direct matches for the full property and do not set its value")
+    expect(panel).to_contain_text("53 Paulina St · 0.165 mi · Three-family")
+    expect(panel).to_contain_text("Book 84894, page 222")
     expect(page.locator("#partialAssessorBuildingList")).to_be_hidden()
     page.get_by_text("Assessor's building details").click()
     expect(page.locator("#partialAssessorBuildingList")).to_contain_text("Building 2 · 1,141 sq ft")

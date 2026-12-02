@@ -123,3 +123,43 @@ async def test_whole_parcel_sale_screen_filters_combined_card_area_and_keeps_pri
     assert result["nearest_exclusion"]["living_area_difference_pct"] == 20.7
     assert "sale_price" not in result["nearest_exclusion"]
     assert "1230000" not in str(result)
+
+
+@pytest.mark.anyio
+async def test_nearby_context_stays_in_tight_ring_and_never_discloses_prices(monkeypatch):
+    import asyncio
+    from datetime import date
+    from shapely.geometry import box
+    import municipal_zoning
+    import somerville as s
+    import somerville_assessor
+
+    subject = {"parcel_number": "17-A-6", "gis_area_sqft_approx": 4996}
+    def building(sf, beds, baths):
+        return {"living_sqft": sf, "reported_beds": beds, "reported_full_baths": baths, "reported_half_baths": 0}
+    pivot = -71.125
+    def sale(n, x, **overrides):
+        raw = {"AddNum": str(n), "Street": "EXAMPLE ST", "MBL": f"20-A-{n}", "TaxParMBL": f"20-A-{n}",
+               "PCC": "1050", "SALE_DATE": "2026-03-02", "SALE_VALID": "Q", "AV_PID": n,
+               "BOOK_PAGE": f"85700/{n}", "SALE_PRICE": 2345678, **overrides}
+        return {"attributes": raw, "centroid": {"x": pivot+x, "y": 42.4}}
+    async def rows(_client, params):
+        assert "BETWEEN 3284 AND 4442" in params["where"] and "geometry" in params
+        return {"features": [sale(1,.001),sale(2,.002),sale(3,.003),
+                  sale(4,.0062),sale(5,.002,SALE_DATE="2027-01-01"),sale(6,.002,TaxParMBL="OTHER"),
+                  sale(7,.002),sale(8,.002,BOOK_PAGE=""),sale(9,.002),sale(9,.002)]}
+    async def card(_client, parcel, address, pid, *, allow_single):
+        assert allow_single and pid not in (5, 6, 8, 9)
+        pieces = [building(3700, 6, 3)] if pid != 7 else [building(2700,4,2),building(1000,2,1)]
+        return {"buildings": pieces, "source_url": somerville_assessor.card_url(pid)}
+    monkeypatch.setattr(s, "query", rows)
+    monkeypatch.setattr(s, "parcel_area_sqft", lambda _: 4900)
+    monkeypatch.setattr(somerville_assessor, "retrieve_card", card)
+    monkeypatch.setattr(municipal_zoning, "lonlat_geometry", lambda *_: box(pivot-.00005,42.39995,pivot+.00005,42.40005))
+    card_future = asyncio.get_running_loop().create_future()
+    card_future.set_result({"buildings": [building(2722,5,2),building(1141,1,2)]})
+    result = await s.nearby_multifamily_context(None,subject,box(0,0,10,10),42.4,card_future,date(2026,12,2))
+    assert result["radius_miles"] == .25
+    assert [row["address"] for row in result["entries"]] == ["1 Example St","2 Example St","3 Example St"]
+    assert [row["book"] for row in result["entries"]] == [85700,85700,85700]
+    assert "2345678" not in str(result) and "sale_price" not in str(result)

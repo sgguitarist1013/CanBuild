@@ -369,3 +369,20 @@ evidence gate.
 - The City’s 26-1336 local amendment to align with the protected-use ADU law remained tabled when checked. 760 CMR 71 is independently operative; the statutory gross-area cap and treatment of existing nonconformity can differ from the local cottage form. Do not sum the two routes or apply the local floor-plate limit as the state gross-area limit. Do not count a protected ADU as separate condo sellout without verifying the applicable ownership restrictions.
 - The mapped 796-sq-ft rear outline and assessor-reported 1,141 living sq ft at 9 Gorham are not the local-defined floor plate or state-defined gross floor area. Neither establishes whether the existing use is lawful, its permit basis, or whether an enlargement or replacement can be approved. An actual project needs its exact qualified floor areas, parcel dimensions and approvals.
 - The City’s corrected [17 Hudson decision](https://www.somervillema.gov/departments/planning-board/reports-and-decisions/zp25-000094) is a different property and lot-split appeal, not 9 Gorham precedent establishing an entitlement. Its [supplemental staff memo](https://s3.amazonaws.com/somervillema-live/s3fs-public/2026-01/HudsonSt17_ZP25-000094_StaffMemo_Supplemental_01302026.pdf#page=5) illustrates that the local story test uses grade measurements rather than whether space is finished. Neither local story treatment nor assessor floor area determines the State protected-use ADU gross-area calculation.
+
+### Quarter-mile single-building market context (Dec. 2, 2026)
+
+A separate City assessor screen uses qualified last transfers on full parcels,
+recent dates, approximately ±15% of the multi-building subject's combined
+living area, approximately ±30% lot area, and exact residential assessor cards.
+It shows up to four single-building two- and three-family context leads, starting
+at 0.25 mile and widening no farther than 0.5 mile if fewer than three are found.
+The report loads this section separately so these checks do not block parcel
+and zoning results. They never feed an as-is estimate or sellout.
+
+For 9 Gorham, the first ring returned 53 Paulina (roughly 0.166 mi; 3,345
+assessor living sf; deed locator 84894/222), 1097 Broadway (0.229 mi; 3,981 sf;
+84255/501), and 23 Packard (0.248 mi; 3,329 sf; 82934/50). Each exact assessor
+card has one building section; all differ from the subject's two buildings.
+The book and page point to records, not cleared deed consideration, condition,
+arms-length status, current occupancy, or verified sale scope.

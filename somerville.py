@@ -419,3 +419,91 @@ async def whole_parcel_sales_screen(client, parcel, polygon, latitude, subject_c
     return {**source, "status": "checked", "indexed_leads": len(leads),
             "screened_cards": screened, "further_review": further_review,
             "nearest_exclusion": rejected[0] if rejected else None}
+
+
+async def nearby_multifamily_context(client, parcel, polygon, latitude, subject_card_task, today=None):
+    """Find close size matches in a separate, non-valuation single-building cohort."""
+    import asyncio
+    from municipal_zoning import lonlat_geometry
+    from somerville_assessor import comparison_profile, retrieve_card
+
+    source = {"source_url": GIS, "status": "unavailable", "entries": []}
+    if polygon is None or not polygon.is_valid or polygon.is_empty:
+        return source
+    subject = await asyncio.shield(subject_card_task)
+    target = comparison_profile(subject)
+    lot = parcel.get("gis_area_sqft_approx")
+    if (not target or target["living_sqft"] <= 0 or len(subject["buildings"]) < 2
+            or type(lot) not in (int, float) or not 0 < lot < 1e9):
+        return source
+    center = lonlat_geometry(polygon, latitude).centroid
+    today = today or date.today()
+    start = (today - timedelta(days=1096)).isoformat()
+    minimum = ceil(target["living_sqft"] * .85)
+    maximum = floor(target["living_sqft"] * 1.15)
+    radius, limit = .5, 101
+    # A bounding square is applied server-side; exact center distance below
+    # determines whether a lead falls inside the two display rings.
+    dx, dy = radius / (68 * cos(radians(center.y))), radius / 68
+    data = await query(client, {
+        "where": ("PolyType = 'PARCEL' AND PCC IN ('1040','1050') AND SALE_VALID = 'Q'"
+                  f" AND SALE_PRICE >= 10000 AND SALE_DATE >= timestamp '{start} 00:00:00'"
+                  f" AND LIVING_AREA BETWEEN {minimum} AND {maximum}"),
+        "outFields": "MBL,TaxParMBL,AddNum,Street,PCC,SALE_DATE,SALE_VALID,AV_PID,BOOK_PAGE",
+        "geometry": f"{center.x-dx},{center.y-dy},{center.x+dx},{center.y+dy}", "inSR": 4326,
+        "geometryType": "esriGeometryEnvelope", "spatialRel": "esriSpatialRelIntersects",
+        "outSR": 4326, "returnGeometry": "true", "resultRecordCount": limit,
+    })
+    if data.get("exceededTransferLimit") or len(data["features"]) >= limit:
+        return {**source, "status": "limited"}
+    leads, duplicates = {}, set()
+    for item in data["features"]:
+        raw = item.get("attributes") or {}
+        pid, code = raw.get("MBL"), raw.get("PCC")
+        if (not pid or pid != raw.get("TaxParMBL") or pid == parcel.get("parcel_number")
+                or code not in {"1040", "1050"} or raw.get("SALE_VALID") != "Q"):
+            continue
+        if pid in leads:
+            duplicates.add(pid)
+            continue
+        point, size = candidate_point(item), parcel_area_sqft(item)
+        sold = boston.sale_date(raw.get("SALE_DATE"))
+        reference = registry.reference_pair(raw.get("BOOK_PAGE"))
+        if (not point or not size or abs(size - lot) > .30 * lot or not sold
+                or not 0 <= (today - sold).days <= 1096 or not reference
+                or not raw.get("AddNum") or not raw.get("Street")):
+            continue
+        x, y = radians(point[0] - center.x), radians(point[1] - center.y)
+        h = sin(y / 2)**2 + cos(radians(center.y)) * cos(radians(point[1])) * sin(x / 2)**2
+        miles = 2 * 3958.8 * asin(sqrt(max(0, min(1, h))))
+        if miles <= radius:
+            leads[pid] = (miles, pid, f"{raw['AddNum']} {raw['Street']}", raw.get("AV_PID"),
+                          code, sold, reference, size)
+    ordered = sorted(row for pid, row in leads.items() if pid not in duplicates)[:10]
+
+    async def review(lead):
+        miles, pid, address, card_pid, code, sold, reference, size = lead
+        card = await retrieve_card(client, pid, address, card_pid, allow_single=True)
+        profile = comparison_profile(card)
+        if not card:
+            return "card_unavailable"
+        if (len(card["buildings"]) != 1 or not profile
+                or not minimum <= profile["living_sqft"] <= maximum
+                or abs(profile["reported_beds"] - target["reported_beds"]) > 1
+                or abs(profile["reported_full_baths"] - target["reported_full_baths"]) > 2):
+            return None
+        return {"address": address.title(), "distance_miles": round(miles, 3),
+                "assessor_class": CLASSES[code], "assessor_living_sqft": profile["living_sqft"],
+                "mapped_lot_sqft_approx": round(size), "beds_reported": profile["reported_beds"],
+                "full_baths_reported": profile["reported_full_baths"],
+                "half_baths_reported": profile["reported_half_baths"], "assessor_sale_date": sold.isoformat(),
+                "inside_quarter_mile": miles <= .25,
+                "book": reference[0], "page": reference[1], "source_url": card["source_url"]}
+
+    checked = await asyncio.gather(*(review(row) for row in ordered), return_exceptions=True)
+    entries = [row for row in checked if isinstance(row, dict)]
+    first_ring = [row for row in entries if row["inside_quarter_mile"]]
+    incomplete = (len(leads) - len(duplicates) > len(ordered)
+                  or any(isinstance(row, Exception) or row == "card_unavailable" for row in checked))
+    return {**source, "status": "checked", "entries": (first_ring if len(first_ring) >= 3 else entries)[:4],
+            "radius_miles": .25 if len(first_ring) >= 3 else .5, "card_review_incomplete": incomplete}
