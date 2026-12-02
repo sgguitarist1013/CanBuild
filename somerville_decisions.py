@@ -1,6 +1,7 @@
 """Read the City's public Planning & Zoning decision indexes by exact address."""
 import asyncio
 from datetime import date, datetime
+import gzip
 from io import BytesIO
 import json
 from pathlib import Path
@@ -21,6 +22,9 @@ MAX_PAGES = 3
 ARCHIVE_TTL = 86400
 CERT_LINKS = Path(__file__).parent / "static_data" / "somerville_certificate_links.json"
 CERT_LINKS_MAX_AGE_DAYS = 14
+LEGACY_LINKS = Path(__file__).parent / "static_data" / "somerville_legacy_decision_links.json.gz"
+LEGACY_LINKS_SCOPE = "archived_decision_links_only"
+LEGACY_LINKS_MAX_BYTES = 550_000
 _archive_cache = None
 
 
@@ -247,6 +251,32 @@ def fallback_certificate_links(subject, today=None):
         return None, []
 
 
+def fallback_legacy_links(subject):
+    """Return dated exact-address links only; never infer absence or occupancy."""
+    try:
+        with gzip.open(LEGACY_LINKS, "rb") as fh:
+            raw = fh.read(LEGACY_LINKS_MAX_BYTES + 1)
+        if len(raw) > LEGACY_LINKS_MAX_BYTES:
+            return None, []
+        data = json.loads(raw)
+        captured = date.fromisoformat(data["captured_on"])
+        if (data["source_url"] != ARCHIVE or data["scope"] != LEGACY_LINKS_SCOPE
+                or captured > date.today()):
+            return None, []
+        rows = data["addresses"].get(" ".join(subject), [])
+        matches = []
+        for address, identifier, links in rows[:8]:
+            if street_tokens(address) != subject or not re.fullmatch(r"[A-Za-z0-9& /-]{3,40}", identifier):
+                continue
+            urls = list(dict.fromkeys(url for link in links if (url := decision_url(link, ARCHIVE))))[:4]
+            if urls:
+                matches.append({"address": address, "case_id": identifier,
+                                "decision_urls": urls, "certificate_documents": []})
+        return captured.isoformat(), matches
+    except (OSError, EOFError, TypeError, ValueError, KeyError, AttributeError):
+        return None, []
+
+
 async def lookup(client, address, parcel=None):
     subject = street_tokens(address.split(",", 1)[0])
     if len(subject) < 2 or not re.fullmatch(r"[0-9]+[A-Z]?(?:-[0-9]+[A-Z]?)?", subject[0]):
@@ -260,6 +290,10 @@ async def lookup(client, address, parcel=None):
         captured, matches = fallback_certificate_links(subject)
         if matches:
             lookups.append(((matches, False), "City certificate links (dated fallback)", CITY, captured))
+    if isinstance(results[1], Exception):
+        captured, matches = fallback_legacy_links(subject)
+        if matches:
+            lookups.append(((matches, False), "Archived decision links (dated fallback)", ARCHIVE, captured))
     for result, name, url, captured in lookups:
         if isinstance(result, Exception):
             status = "unavailable"

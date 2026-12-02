@@ -154,3 +154,34 @@ async def test_city_outage_uses_fresh_exact_positive_links_only(tmp_path, monkey
     assert live["sources"][0]["status"] == "no_matches" and not live["cases"]
     tomorrow = date.today() + timedelta(days=s.CERT_LINKS_MAX_AGE_DAYS + 1)
     assert s.fallback_certificate_links(street_tokens("118 College Ave"), tomorrow) == (None, [])
+
+
+@pytest.mark.anyio
+async def test_legacy_outage_has_exact_dated_document_links_but_no_occupancy(monkeypatch):
+    async def current(*args):
+        return [], False
+
+    async def offline(*args):
+        raise httpx.ReadTimeout("City archive timed out")
+
+    monkeypatch.setattr(s, "current_lookup", current)
+    monkeypatch.setattr(s, "archive_lookup", offline)
+    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(404))) as client:
+        positive = await s.lookup(client, "38 GORHAM STREET, Somerville, MA")
+        for address in ("9 Gorham Street", "9R Gorham Street", "38 Gorham Place"):
+            negative = await s.lookup(client, address)
+            assert [x["status"] for x in negative["sources"]] == ["no_matches", "unavailable"]
+            assert negative["cases"] == []
+        monkeypatch.setattr(s, "archive_lookup", current)
+        live = await s.lookup(client, "38 Gorham St")
+        assert [x["status"] for x in live["sources"]] == ["no_matches", "no_matches"]
+        assert live["cases"] == []
+
+    assert [x["status"] for x in positive["sources"]] == ["no_matches", "unavailable", "found"]
+    assert positive["sources"][-1]["captured_on"]
+    assert positive["cases"] == [{
+        "address": "38 Gorham St", "case_id": "ZBA2009-49", "source_url": s.ARCHIVE,
+        "decision_urls": ["https://somervillema-live.s3.us-east-1.amazonaws.com/s3fs-public/"
+                          "d6archive/sites/default/files/documents/old_rnd/GorhamSt%2038.pdf"],
+        "certificate_documents": [],
+    }]

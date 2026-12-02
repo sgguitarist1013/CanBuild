@@ -321,3 +321,20 @@ $10,000 declared), and B26-001172 (main building) with B26-001173
 permit B25-001643 with issued foundation-only B25-001644. Its separate
 appeal and condominium records do not establish completed occupancy.
 9 Gorham (17-A-6) does not inherit any application from those addresses.
+
+### Archived zoning links during source outages
+
+The City describes its archived Reports & Decisions page as a separate lookup
+for older applications. If that page is unavailable at search time, the app
+can still show exact-address links from a dated, positive-only capture. Refresh
+with `python scripts/refresh_somerville_legacy_links.py`. The live lookup
+status remains visible; absence from the capture is never interpreted as an
+answer. The capture contains only address, case ID and public decision links,
+not applicant names, background files, or conclusions.
+
+For 38 Gorham, the archived ZBA 2009-49 case is a regression against interpreting
+the proposal as the result. The initial application described a third unit,
+but the revised plan kept two and the final numbered conditions did not
+approve a third. This historical decision does not establish completed work,
+present legal use, or anything about a different address. The capture has no
+exact links for 9 Gorham or 9R Gorham.
