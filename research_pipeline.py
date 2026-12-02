@@ -281,7 +281,7 @@ def public_report(report):
             if mapped_dimensions:
                 result["assessor_map_dimensions"] = mapped_dimensions
             result["market_cost_reference"] = somerville_new_construction_reference()
-            result["renovation_permit_reference"] = somerville_renovation_permit_reference()
+            result["renovation_permit_reference"] = somerville_renovation_permit_reference(parcel["parcel_number"])
             if (result.get("mapped_zoning") or {}).get("district", "").strip().upper() in {"NR", "NEIGHBORHOOD RESIDENCE"}:
                 result["municipal_amendments_available"] = True
                 result["base_zoning_unit_rule"] = nr_base_unit_rule()

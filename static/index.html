@@ -1054,6 +1054,11 @@ function renderPartial(report) {
     for(const project of renovation.projects){
       const li=document.createElement('li');
       li.textContent=project.address+' ('+project.year+'): '+money(project.usd)+' · '+project.scope+'.';
+      if(Number.isFinite(project.distance_miles)) li.append(' About '+
+        new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(project.distance_miles)+' mi from this parcel.');
+      if(project.scope_limit) li.append(' '+project.scope_limit);
+      if(project.permit_id&&project.permit_source_url) permitLink(li,
+        'City permit '+project.permit_id+' (issued '+project.issued_on+')',project.permit_source_url);
       renovationList.append(li);
     }
     permitLink(renovationSource,renovation.source_name,renovation.source_url);

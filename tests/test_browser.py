@@ -531,7 +531,7 @@ def test_somerville_cost_reference_is_collapsed_and_distinct_from_a_budget(page,
     payload = {"ready": False, "parcel_record": {
         "match": "verified_address", "assessor_site_address": "9 GORHAM ST", "parcel_number": "17-A-6",
     }, "market_cost_reference": somerville_new_construction_reference(),
-        "renovation_permit_reference": somerville_renovation_permit_reference()}
+        "renovation_permit_reference": somerville_renovation_permit_reference("17-A-6")}
     page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
     page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
     page.goto(app_url)
@@ -544,6 +544,12 @@ def test_somerville_cost_reference_is_collapsed_and_distinct_from_a_budget(page,
     expect(page.locator("#partialCostContext")).to_contain_text("not a range, a current bid, or a budget")
     expect(page.locator("#partialCostSource a")).to_have_attribute("href", payload["market_cost_reference"]["source_url"])
     expect(page.locator("#partialRenovationList")).to_contain_text("20 Gorham St (2023): $763,712")
+    expect(page.locator("#partialRenovationList")).to_contain_text("19 Gorham St (2021): $521,700")
+    expect(page.locator("#partialRenovationList")).to_contain_text("0.02 mi from this parcel")
+    expect(page.locator("#partialRenovationList")).to_contain_text("does not isolate excavation cost")
+    expect(page.locator("#partialRenovationList").get_by_role("link", name="City permit B21-001796 (issued 2021-11-03)")).to_have_attribute(
+        "href", "https://data.somervillema.gov/resource/nneb-s3f7.json?application_number=B21-001796",
+    )
     expect(page.locator("#partialRenovationReference")).to_contain_text("not final costs, a current bid, or a budget")
     expect(page.locator("#partialRenovationSource a")).to_have_attribute(
         "href", payload["renovation_permit_reference"]["source_url"],

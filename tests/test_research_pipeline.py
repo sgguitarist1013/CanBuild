@@ -319,8 +319,15 @@ def test_somerville_cost_reference_is_context_not_parcel_economics():
     assert [(row["address"], row["year"], row["usd"]) for row in renovation["projects"]] == [
         ("20 Gorham St", 2023, 763712), ("557 Somerville Ave", 2023, 514300),
         ("63 Putnam St", 2023, 573000), ("207 Morrison Ave", 2021, 610700),
+        ("19 Gorham St", 2021, 521700),
     ]
+    excavation, neighbor = renovation["projects"][-2:]
+    assert excavation["distance_miles"] == 0.3355 and "does not isolate excavation" in excavation["scope_limit"]
+    assert neighbor["distance_miles"] == 0.0236 and neighbor["issued_on"] == "2021-07-29"
+    assert neighbor["permit_source_url"].endswith("application_number=B21-000569")
     assert not result["ready"] and "redevelopment" not in result
+    report["parcel"] = {"parcel_number": "17-A-9", "assessor_site_address": "19 GORHAM ST"}
+    assert all("distance_miles" not in p for p in public_report(report)["renovation_permit_reference"]["projects"])
     report["verification"] = {}
     assert {"market_cost_reference", "renovation_permit_reference"}.isdisjoint(public_report(report))
     report["verification"] = {"parcel": "MassGIS address-verified parcel record; not a legal survey"}
