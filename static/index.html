@@ -59,6 +59,7 @@
 <ul id="partialDevelopmentList"></ul></details>
 <p id="partialLotDimensions" class="small" hidden><span></span> <a target="_blank" rel="noopener noreferrer"></a></p>
 <p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
+<p id="partialCambridgeAreas" class="small" hidden></p>
 <details id="partialAssessorBuildings" class="small" hidden><summary>Assessor's building details</summary>
 <p>These are tax assessment records. They do not establish approved units, zoning floor area, or permission to replace a building.</p>
 <p id="partialAssessorBuildingTotals" hidden></p><ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
@@ -1141,6 +1142,19 @@ function renderPartial(report) {
     permitLink(renovationSource,renovation.source_name,renovation.source_url);
   }
   const market=report.as_is_market_range, value=$('partialValue');
+  const cityAreas=report.cambridge_assessor_areas, cityAreaLine=$('partialCambridgeAreas');
+  cityAreaLine.replaceChildren();
+  cityAreaLine.hidden=!cityAreas;
+  if(cityAreas){
+    let measurements=[fmt(cityAreas.assessor_living_sqft)+' sf reported living area'];
+    if(cityAreas.assessor_finished_basement_gross_sqft!=null)
+      measurements.push(fmt(cityAreas.assessor_finished_basement_gross_sqft)+' sf reported gross finished basement area');
+    if(cityAreas.assessor_unfinished_basement_gross_sqft!=null)
+      measurements.push(fmt(cityAreas.assessor_unfinished_basement_gross_sqft)+' sf reported gross unfinished basement area');
+    cityAreaLine.textContent='Cambridge FY '+cityAreas.fiscal_year+' assessor: '+measurements.join(' · ')+
+      '. Do not add these figures together or use them as zoning floor area, sellable area, or proof of lawful occupancy. ';
+    permitLink(cityAreaLine,'City assessor data',cityAreas.source_url);
+  }
   const buildingCard=report.assessor_building_card, assessList=$('partialAssessorBuildingList'), assessSource=$('partialAssessorBuildingSource');
   $('partialAssessorBuildings').hidden=!buildingCard;
   $('partialAssessorBuildings').open=false;

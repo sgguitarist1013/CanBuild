@@ -65,6 +65,12 @@ def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(mo
             assert req.url.params["where"]=="ML='36-13'"
             return httpx.Response(200,json=geometry(pt))
         if req.url.path.endswith("4xjz-zvc9.json"):
+            if "interior_livingarea" in req.url.params.get("$select", ""):
+                return httpx.Response(200, json=[{
+                    "yearofassessment":"2027", "map_lot":"36-13", "gisid":"36-13",
+                    "address":"21-23 Hunting St", "bldgnum":"1", "stateclasscode":"109",
+                    "interior_livingarea":"2040", "finishedbasementgross":"0", "unfinishedbasementgross":"920",
+                }])
             return httpx.Response(200,json=[{"yearofassessment":"2027","map_lot":"36-13","landarea":"4410"}])
         raise AssertionError(req.url)
     factory=httpx.AsyncClient
@@ -86,7 +92,8 @@ def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(mo
     else:
         monkeypatch.setattr(server,"search_zoning_sources",overlays)
     result=TestClient(server.app).get("/api/property",params={"address":"21–23 Hunting Street, Cambridge, MA"}).json()
-    assert len(seen)==4
+    assert len(seen)==5
+    assert result["cambridge_assessor_areas"]["assessor_unfinished_basement_gross_sqft"] == 920
     assert result["parcel_record"]["parcel_number"]=="36-13"
     assert result["parcel_record"]["approximate_lot_sqft"]==4410
     assert result["parcel_record"]["address_source_url"]==city.ADDR_SOURCE
@@ -96,3 +103,33 @@ def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(mo
     assert result["base_zoning_unit_rule"]["basis"]=="no_base_residential_lot_area_per_unit"
     assert any("lawful" in label.lower() for label in result["remaining_checks"])
     assert not any(k in result for k in ("existing_building","current_valuation","developer_comparison"))
+
+
+def test_assessor_area_screen_never_mixes_basement_living_or_occupancy():
+    from research_pipeline import public_report
+
+    row = {"map_lot": "36-13", "gisid": "36-13", "bldgnum": "1", "address": "21-23 Hunting St",
+           "stateclasscode": "109", "yearofassessment": "2027", "interior_livingarea": "2040",
+           "finishedbasementgross": "0", "unfinishedbasementgross": "920", "interior_numunits": 0}
+
+    async def query(rows):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+                lambda _: httpx.Response(200, json=rows))) as client:
+            return await city.assessor_building_areas(client, "36-13", "21–23 Hunting St, Cambridge, MA")
+
+    areas = asyncio.run(query([row]))
+    assert areas["assessor_living_sqft"] == 2040
+    assert areas["assessor_finished_basement_gross_sqft"] == 0
+    assert areas["assessor_unfinished_basement_gross_sqft"] == 920
+    assert "interior_numunits" not in areas and "zoning_gfa" not in areas
+    for alternate in ([], [row, {**row, "bldgnum": "2"}], [{**row, "unit": "1"}],
+                      [{**row, "address": "23 Hunting Ave"}],
+                      [{**row, "gisid": "36-99"}], [{**row, "stateclasscode": "102"}]):
+        assert asyncio.run(query(alternate)) is None
+    report = {"parcel": {"parcel_number": "36-13", "assessor_site_address": "21–23 Hunting St"},
+              "municipality_match": {"municipality": "Cambridge"},
+              "verification": {"parcel": city.VERIFICATION}, "cambridge_assessor_areas": areas}
+    rendered = public_report(report)
+    assert rendered["cambridge_assessor_areas"] == areas and rendered["ready"] is False
+    report["verification"] = {}
+    assert "cambridge_assessor_areas" not in public_report(report)

@@ -356,6 +356,12 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 result["sources"].append({"name": "Somerville city parcel GIS", "url": source})
             elif not geocoded:
                 result["warnings"].append("The municipal parcel search could not confirm the requested Somerville street address.")
+        cambridge_areas_task = None
+        if parts.get("city", "").upper() == "CAMBRIDGE" and result.get("parcel"):
+            cp = result["parcel"]
+            cambridge_areas_task = asyncio.create_task(cambridge_parcels.assessor_building_areas(
+                client, cp.get("parcel_number"), cp.get("assessor_site_address"),
+            ))
         somerville_multi_house = False
         card_task = whole_sales_task = None
         if parts.get("city", "").upper() == "SOMERVILLE" and result.get("parcel"):
@@ -464,6 +470,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             sections = zoning_research.somerville_section_urls(matched_zoning.get("regulatory_links", ())) if city.upper() == "SOMERVILLE" else ()
             result["on_demand_zoning_research"] = await search_zoning_sources(city, district, zoning_sources.get("code_url"), sections)
         result["multifamily_screen"] = await atlas_task
+        if cambridge_areas_task:
+            result["cambridge_assessor_areas"] = await cambridge_areas_task
         if card_task:
             try:
                 result["assessor_building_card"] = await card_task

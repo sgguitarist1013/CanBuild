@@ -163,3 +163,48 @@ async def lookup(client, address):
     if assessed is not None:
         parcel["fiscal_year"] = 2027
     return parcel, polygon, label, lon, lat
+
+
+async def assessor_building_areas(client, parcel_id, civic_address):
+    """Exact single assessor row only. Measurements are not zoning GFA."""
+    if not isinstance(parcel_id, str) or not re.fullmatch(r"[0-9]{1,4}-[0-9]{1,5}[A-Z]?", parcel_id):
+        return None
+    identity = split_address(str(civic_address or "").split(",", 1)[0])
+    if not identity[0] or not identity[1]:
+        return None
+    try:
+        r = await client.get(ASSESSOR, params={
+            "$select": ("map_lot,gisid,bldgnum,address,unit,yearofassessment,stateclasscode,"
+                        "interior_livingarea,finishedbasementgross,unfinishedbasementgross"),
+            "$where": f"map_lot='{parcel_id}' AND gisid='{parcel_id}' AND yearofassessment=2027",
+            "$limit": 2,
+        }, timeout=httpx.Timeout(5, connect=2))
+        r.raise_for_status()
+        rows = r.json()
+        if not isinstance(rows, list) or len(rows) != 1:
+            return None
+        row = rows[0]
+        # Parent lots only: never represent one condo account or one of
+        # several buildings as the total. Exclude mixed/nonresidential classes.
+        if (row.get("map_lot") != parcel_id or row.get("gisid") != parcel_id
+                or str(row.get("yearofassessment")) != "2027" or str(row.get("bldgnum")) != "1"
+                or str(row.get("unit") or "").strip()
+                or split_address(row.get("address")) != identity
+                or str(row.get("stateclasscode")) not in {"101", "104", "105", "109"}):
+            return None
+
+        def integer(field, minimum=0):
+            text = str(row.get(field, ""))
+            return int(text) if re.fullmatch(r"\d{1,8}", text) and int(text) >= minimum else None
+
+        living = integer("interior_livingarea", 1)
+        if living is None:
+            return None
+        return {
+            "parcel_number": parcel_id, "source_url": ASSESSOR_SOURCE, "fiscal_year": 2027,
+            "assessor_living_sqft": living,
+            "assessor_finished_basement_gross_sqft": integer("finishedbasementgross"),
+            "assessor_unfinished_basement_gross_sqft": integer("unfinishedbasementgross"),
+        }
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+        return None

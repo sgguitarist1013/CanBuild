@@ -707,6 +707,9 @@ def test_cambridge_zoning_shows_inclusionary_threshold_without_unit_count(page, 
     page.route("**/api/property?*", lambda route: route.fulfill(json={
         "ready": False, "status": "incomplete",
         "base_zoning_unit_rule": cambridge_c1_base_reference(4999.8, 5200),
+        "cambridge_assessor_areas": {"parcel_number":"test-95", "fiscal_year":2027,
+            "source_url":"https://www.cambridgema.gov/propertydatabase", "assessor_living_sqft":2040,
+            "assessor_unfinished_basement_gross_sqft":920, "assessor_finished_basement_gross_sqft":0},
         "cambridge_overlay_map": {"status": "none_in_this_layer", "intersections": [],
             "source_url": "https://www.cambridgema.gov/gis/gisdatadictionary/cdd/cdd_zoningoverlaydistricts"},
         "parcel_record": {"parcel_number": "test-95", "assessor_site_address": "95 MAGAZINE ST",
@@ -716,6 +719,10 @@ def test_cambridge_zoning_shows_inclusionary_threshold_without_unit_count(page, 
     page.goto(app_url)
     page.get_by_role("combobox").fill("95 Magazine St, Cambridge, MA")
     page.get_by_role("button", name="Explore property").click()
+    assessed = page.locator("#partialCambridgeAreas")
+    expect(assessed).to_contain_text("2,040 sf reported living area")
+    expect(assessed).to_contain_text("920 sf reported gross unfinished basement area")
+    expect(assessed).to_contain_text("Do not add these figures together")
     rule = page.locator("#partialUnitRule")
     expect(rule).to_contain_text("do not set a residential lot-area-per-unit limit")
     expect(rule).to_contain_text("5,000 sf minimum")

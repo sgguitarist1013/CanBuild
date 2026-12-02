@@ -257,6 +257,11 @@ def public_report(report):
         if municipality == "CAMBRIDGE" and district and zoning.get("map_feed") in {"city_arcgis", "city_socrata"}:
             result["mapped_zoning"]["map_feed"] = zoning["map_feed"]
         if verified and municipality == "CAMBRIDGE":
+            measured = report.get("cambridge_assessor_areas") or {}
+            if (measured.get("parcel_number") == parcel.get("parcel_number")
+                    and measured.get("source_url") == cambridge_parcels.ASSESSOR_SOURCE
+                    and measured.get("fiscal_year") == 2027):
+                result["cambridge_assessor_areas"] = measured
             overlay = report.get("cambridge_overlay_map") or {}
             if overlay.get("source_url") == CAMBRIDGE_OVERLAY_SOURCE and overlay.get("status") in {
                     "mapped_intersections", "none_in_this_layer", "unavailable"}:
