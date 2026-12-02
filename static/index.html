@@ -990,6 +990,20 @@ function renderPartial(report) {
     for(const [label,url] of links)permitLink(li,label,url);
     developmentList.append(li);
   }
+  const c1Dimensions=unitRule?.dimensional_reference;
+  if(unitRule?.basis==='no_base_residential_lot_area_per_unit'&&c1Dimensions){
+    pathCheck('C-1 residential base standards: up to '+c1Dimensions.base_max_stories_above_grade+
+      ' stories and '+c1Dimensions.base_max_height_ft+' ft above grade; typically '+
+      c1Dimensions.base_front_setback_ft+' ft front and '+c1Dimensions.base_side_or_rear_setback_ft+
+      ' ft side or rear setbacks. Check the adjoining buildings for applicable setback exceptions. This does not establish the buildable footprint.',
+      [['Adopted City dimensional table',c1Dimensions.source_url],['Setback footnotes',c1Dimensions.footnotes_url]]);
+    pathCheck('New buildings or a larger footprint: '+c1Dimensions.open_space_pct_of_lot+
+      '% qualifying open space. At least '+c1Dimensions.private_pct_of_required_open_space+
+      '% of the required open space must qualify as private and at least '+c1Dimensions.permeable_pct_of_required_open_space+
+      '% as permeable. The same area may serve both requirements but is counted once toward the total. '+
+      'Check the separate Green Factor requirements for new buildings, qualifying additions and new surface parking.',
+      [['Adopted City open-space rules',c1Dimensions.open_space_url]]);
+  }
   if(demolition){
     const year=demolition.reported_build_year;
     const mapped=demolition.mapped_exemption;

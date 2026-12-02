@@ -10,6 +10,12 @@ from fractions import Fraction
 
 CAMBRIDGE_C1_SOURCE = "https://www.cambridgema.gov/cdd/projects/zoning/multifamilyhousing"
 CAMBRIDGE_C1_INCLUSIONARY_MIN_LOT_SQFT = 5000
+_CAMBRIDGE_2025_AMENDMENTS = ("https://www.cambridgema.gov/-/media/files/cdd/zoningdevel/"
+                              "amendments/2024/multifamilyhousing/")
+CAMBRIDGE_C1_TABLE = (_CAMBRIDGE_2025_AMENDMENTS +
+    "250210ord20251multifamilyhousingzoningpetitionpartoneordainedasamendedfeb102025final.pdf")
+CAMBRIDGE_OPEN_SPACE_ORDINANCE = (_CAMBRIDGE_2025_AMENDMENTS +
+    "250210ord20252multifamilyhousingzoningpetitionparttwoordainedfebruary102025finalpubli.pdf")
 CAMBRIDGE_IHP_FORM = "https://www.cambridgema.gov/-/media/files/cdd/housing/inclusionary/ihpplanform.pdf#page=2"
 CAMBRIDGE_IHP_MIN_UNITS = 10
 CAMBRIDGE_IHP_MIN_RESIDENTIAL_GFA = 10_000
@@ -98,6 +104,18 @@ def cambridge_c1_base_reference(assessor_area_sqft, polygon_area_sqft):
         "basis": "no_base_residential_lot_area_per_unit",
         "source_url": CAMBRIDGE_C1_SOURCE,
         "inclusionary_min_lot_sqft": CAMBRIDGE_C1_INCLUSIONARY_MIN_LOT_SQFT,
+        "dimensional_reference": {
+            "base_max_stories_above_grade": 4,
+            "base_max_height_ft": 45,
+            "base_front_setback_ft": 10,
+            "base_side_or_rear_setback_ft": 5,
+            "open_space_pct_of_lot": 30,
+            "private_pct_of_required_open_space": 50,
+            "permeable_pct_of_required_open_space": 50,
+            "source_url": CAMBRIDGE_C1_TABLE + "#page=14",
+            "footnotes_url": CAMBRIDGE_C1_TABLE + "#page=16",
+            "open_space_url": CAMBRIDGE_OPEN_SPACE_ORDINANCE + "#page=3",
+        },
         "inclusionary_project_thresholds": {
             "minimum_dwelling_units": CAMBRIDGE_IHP_MIN_UNITS,
             "minimum_gross_residential_sqft": CAMBRIDGE_IHP_MIN_RESIDENTIAL_GFA,

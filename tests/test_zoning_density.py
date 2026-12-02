@@ -60,7 +60,17 @@ def test_partial_report_limits_cambridge_reference_to_exact_verified_map():
     }
     result = public_report(raw)
     assert result["ready"] is False
-    assert result["base_zoning_unit_rule"] == {
+    rule = dict(result["base_zoning_unit_rule"])
+    from zoning_density import CAMBRIDGE_C1_TABLE, CAMBRIDGE_OPEN_SPACE_ORDINANCE
+    assert rule.pop("dimensional_reference") == {
+        "base_max_stories_above_grade": 4, "base_max_height_ft": 45,
+        "base_front_setback_ft": 10, "base_side_or_rear_setback_ft": 5,
+        "open_space_pct_of_lot": 30, "private_pct_of_required_open_space": 50,
+        "permeable_pct_of_required_open_space": 50,
+        "source_url": CAMBRIDGE_C1_TABLE + "#page=14", "footnotes_url": CAMBRIDGE_C1_TABLE + "#page=16",
+        "open_space_url": CAMBRIDGE_OPEN_SPACE_ORDINANCE + "#page=3",
+    }
+    assert rule == {
         "basis": "no_base_residential_lot_area_per_unit", "source_url": CAMBRIDGE_C1_SOURCE,
         "inclusionary_min_lot_sqft": 5000, "approximate_lot_area_screen": "sources_disagree",
         "inclusionary_project_thresholds": {
@@ -74,6 +84,7 @@ def test_partial_report_limits_cambridge_reference_to_exact_verified_map():
     assert "base_zoning_unit_rule" not in public_report(dict(raw, zoning=dict(raw["zoning"], historical_reference=True)))
     assert "base_zoning_unit_rule" not in public_report(dict(raw, verification={}))
     assert "base_zoning_unit_rule" not in public_report(dict(raw, municipality_match={"municipality": "Worcester"}))
+    assert "base_zoning_unit_rule" not in public_report(dict(raw, zoning=dict(raw["zoning"], district="C-1A")))
 
 def test_cambridge_project_thresholds_do_not_confuse_hunting_concept_with_verified_entitlement():
     from zoning_density import cambridge_inclusionary_threshold as screen

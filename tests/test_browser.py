@@ -715,6 +715,14 @@ def test_cambridge_zoning_shows_inclusionary_threshold_without_unit_count(page, 
     expect(mapped).to_contain_text("No intersection in this City layer.")
     expect(mapped).to_contain_text("Other layers, current law and project-specific rules still need review.")
     expect(rule.get_by_role("link", name="Cambridge multifamily zoning")).to_be_visible()
+    dimensions = page.locator("#partialDevelopmentChecks")
+    expect(dimensions.locator("li").first).to_be_hidden()
+    dimensions.locator("summary").click()
+    expect(dimensions).to_contain_text("4 stories and 45 ft above grade")
+    expect(dimensions).to_contain_text("10 ft front and 5 ft side or rear setbacks")
+    expect(dimensions).to_contain_text("30% qualifying open space")
+    expect(dimensions).to_contain_text("does not establish the buildable footprint")
+    expect(dimensions.get_by_role("link", name="Adopted City open-space rules")).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
 
 
