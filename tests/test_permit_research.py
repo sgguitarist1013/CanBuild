@@ -221,7 +221,8 @@ async def test_occupancy_index_shows_city_scope_and_flags_restrictions_without_v
 async def test_cambridge_typed_scope_preserves_index_vs_applicant_evidence():
     co = {"id":"1188383", "mbl":"36-116", "full_address":"747 Cambridge St, Cambridge, MA",
           "permit_type":"Certificate of Occupancy", "status":"Complete", "issue_date":"2025-11-04",
-          "num_residential_units":"7", "bldg_permit_number":"115390"}
+          "num_residential_units":"7", "bldg_permit_number":"115390",
+          "type_cert_occ":"Floors/Units", "insp_temporary": True}
     alteration = {"id":"23574", "mbl":"36-13", "full_address":"23 Hunting St, Cambridge, MA",
           "permit_type":"Building: Alteration and Addition", "status":"Active", "issue_date":"2018-10-17",
           "current_number_of_dwelling":"2", "total_cost":"9250", "isd_approved_description":"Replace side steps"}
@@ -248,6 +249,9 @@ async def test_cambridge_typed_scope_preserves_index_vs_applicant_evidence():
     assert set(items) == {"1188383", "2", "5", "6"}
     assert items["1188383"]["city_index_residential_units"] == 7
     assert items["1188383"]["linked_building_permit"] == "115390"
+    assert items["1188383"]["certificate_scope"] == "floors_or_units"
+    assert items["1188383"]["temporary_index_flag"] is True
+    assert all("certificate_scope" not in items[id] for id in ("2", "5", "6"))
     assert all("city_index_residential_units" not in items[id] for id in ("2", "5", "6"))
     assert items["6"]["classification"] == "conflicting_index_entries"
     assert subject["occupancy_index"]["status"] == "no_matches"
@@ -255,3 +259,30 @@ async def test_cambridge_typed_scope_preserves_index_vs_applicant_evidence():
     assert alt["address"] == "23 Hunting St" and alt["approved_work"] == "Replace side steps"
     assert alt["applicant_reported_existing_dwellings"] == 2 and alt["declared_estimate"] == 9250
     assert "city_index_residential_units" not in alt
+
+
+@pytest.mark.anyio
+async def test_cambridge_housing_rows_do_not_combine_separate_civic_scopes():
+    a = {"project_id":"909", "permit_order":"2", "map_lot":"36-13", "address":"21 Hunting St",
+         "year_permitted":"2023", "permit_type":"New Construction",
+         "prior_residential_units":"1", "permitted_residential_units":"2"}
+    b = {**a, "permit_order":"1", "address":"23 Hunting St", "permit_type":"Addition/Alteration",
+         "prior_residential_units":"2", "permitted_residential_units":"1"}
+
+    def handler(request):
+        assert request.url.params["$where"] == "map_lot='36-13'"
+        return httpx.Response(200, json=[a, b, {**b, "map_lot":"36-17", "permit_order":"3"},
+              {**b, "address":"25 Hunting St", "permit_order":"4"},
+              {**b, "year_permitted":"2199", "permit_order":"5"},
+              {**b, "permit_order":"6", "permitted_residential_units":"0"},
+              {**b, "permit_order":"6", "permitted_residential_units":"5"}])
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        parcel = await permits.cambridge_housing_index(client, "21-23 Hunting Street", "36-13")
+        one = await permits.cambridge_housing_index(client, "21 Hunting Street", "36-13")
+    assert parcel["status"] == "found" and one["status"] == "found"
+    assert [(r["address"], r["prior_units_in_city_row"], r["permitted_units_in_city_row"])
+            for r in parcel["entries"]] == [("21 Hunting St", 1, 2), ("23 Hunting St", 2, 1)]
+    assert [r["address"] for r in one["entries"]] == ["21 Hunting St"]
+    assert "current_legal_units" not in parcel
+    assert all("project_id%3D909" in r["source_url"] for r in parcel["entries"])

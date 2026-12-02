@@ -597,6 +597,9 @@ async function loadPermits() {
           entry.classification==='conflicting_index_entries'?'Conflicting city index entries; issuance not verified':
           'Not verified issued'+(entry.status?' (city status: '+entry.status+')':'');
         line.textContent=entry.id+(entry.address?' · '+entry.address:'')+' · '+issuance+'. ';
+        if(entry.certificate_scope==='floors_or_units') line.append('Scope: specific floors or units, not the entire building. ');
+        if(entry.certificate_scope==='entire_building') line.append('City index marks the scope as the entire building. ');
+        if(entry.temporary_index_flag) line.append('City index flags this entry as temporary. ');
         if(entry.city_index_residential_units!=null) line.append('City index lists '+entry.city_index_residential_units+
           ' residential units for this entry, not a verified current legal count. ');
         if(entry.linked_building_permit) line.append('Linked building permit '+entry.linked_building_permit+'. ');
@@ -619,6 +622,22 @@ async function loadPermits() {
         if(entry.declared_estimate) line.append('Declared permit cost: '+money(entry.declared_estimate)+
           '. Not an actual or total project cost. ');
         permitLink(line,'Exact city alteration entry',entry.source_url);
+        section.append(line);
+      }
+    }
+    if(data.cambridge_housing_index?.entries?.length){
+      const section=$('permitOccupancy');
+      const heading=document.createElement('strong');heading.textContent='Housing permit history';section.append(heading);
+      const note=document.createElement('p');
+      note.textContent='These are the City’s records of permitted work, not proof that work was completed or a verified current legal count. Rows for the same project may cover different buildings or stages. Do not add their unit counts.';
+      section.append(note);
+      for(const row of data.cambridge_housing_index.entries){
+        const line=document.createElement('p');
+        line.textContent=[row.address,row.year,row.permit_type,row.work_description].filter(Boolean).join(' · ')+'. ';
+        if(row.prior_units_in_city_row!=null && row.permitted_units_in_city_row!=null){
+          line.append('Units in this City record: '+row.prior_units_in_city_row+' before, '+row.permitted_units_in_city_row+' permitted. ');
+        }
+        permitLink(line,'Exact City housing permit entry',row.source_url);
         section.append(line);
       }
     }

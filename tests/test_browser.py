@@ -835,7 +835,7 @@ def test_arlington_b5_reports_the_lot_area_divisor_without_implying_overlay_yiel
 
 
 def test_cambridge_permit_panel_does_not_promote_reported_units_to_legal_count(page, app_url):
-    from permit_research import CAMBRIDGE_CO_DATA, CAMBRIDGE_ALTERATIONS_API
+    from permit_research import CAMBRIDGE_CO_DATA, CAMBRIDGE_ALTERATIONS_API, CAMBRIDGE_HOUSING_API
 
     page.route("**/api/property?*", lambda route: route.fulfill(json={
         "ready": False, "status": "incomplete", "parcel_record": {
@@ -846,6 +846,12 @@ def test_cambridge_permit_panel_does_not_promote_reported_units_to_legal_count(p
     page.route("**/api/permits?*", lambda route: route.fulfill(json={
         "status": "partial", "records": [], "source_url": CAMBRIDGE_CO_DATA,
         "occupancy_index": {"status": "no_matches", "entries": [], "source_url": CAMBRIDGE_CO_DATA},
+        "cambridge_housing_index": {"status": "found", "entries": [
+            {"address": "21 Hunting St", "year": 2023, "permit_type": "New Construction",
+             "prior_units_in_city_row": 1, "permitted_units_in_city_row": 2, "source_url": CAMBRIDGE_HOUSING_API},
+            {"address": "23 Hunting St", "year": 2023, "permit_type": "Addition/Alteration",
+             "prior_units_in_city_row": 2, "permitted_units_in_city_row": 1, "source_url": CAMBRIDGE_HOUSING_API},
+        ]},
         "cambridge_alteration_index": {"status": "found", "entries": [{
             "id": "23574", "address": "23 Hunting St", "date": "2018-10-17",
             "classification": "issued_index_entry", "approved_work": "Replace existing side steps",
@@ -862,6 +868,10 @@ def test_cambridge_permit_panel_does_not_promote_reported_units_to_legal_count(p
     expect(panel).to_contain_text("23574 · 23 Hunting St")
     expect(panel).to_contain_text("Applicant reported 2 existing dwelling(s)")
     expect(panel).to_contain_text("not a certificate or parcel-wide legal count")
+    expect(panel).to_contain_text("Housing permit history")
+    expect(panel).to_contain_text("Do not add their unit counts")
+    expect(panel).to_contain_text("1 before, 2 permitted")
+    expect(panel).to_contain_text("2 before, 1 permitted")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
 
 

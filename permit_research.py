@@ -19,6 +19,8 @@ CAMBRIDGE_CO_API = "https://data.cambridgema.gov/resource/qwvv-deed.json"
 CAMBRIDGE_CO_DATA = "https://data.cambridgema.gov/d/qwvv-deed"
 CAMBRIDGE_ALTERATIONS_API = "https://data.cambridgema.gov/resource/qu2z-8suj.json"
 CAMBRIDGE_ALTERATIONS_DATA = "https://data.cambridgema.gov/d/qu2z-8suj"
+CAMBRIDGE_HOUSING_API = "https://data.cambridgema.gov/resource/6nxj-uqfe.json"
+CAMBRIDGE_HOUSING_DATA = "https://data.cambridgema.gov/d/6nxj-uqfe"
 SOMERVILLE_CURRENT = "https://data.somervillema.gov/d/nneb-s3f7"
 SOMERVILLE_CURRENT_API = "https://data.somervillema.gov/resource/nneb-s3f7.json"
 SOMERVILLE_DATA = "https://data.somervillema.gov/d/vxgw-vmky"
@@ -157,7 +159,7 @@ async def cambridge_typed_index(client, address, parcel, *, certificate):
         return empty
     api = CAMBRIDGE_CO_API if certificate else CAMBRIDGE_ALTERATIONS_API
     kind = "Certificate of Occupancy" if certificate else "Building: Alteration and Addition"
-    fields = ("num_residential_units,bldg_permit_number" if certificate else
+    fields = ("num_residential_units,bldg_permit_number,type_cert_occ,insp_temporary" if certificate else
               "isd_approved_description,current_number_of_dwelling,total_cost")
     try:
         data = await rows(client, api, {"$select": "id,full_address,mbl,permit_type,issue_date,status," + fields,
@@ -179,6 +181,12 @@ async def cambridge_typed_index(client, address, parcel, *, certificate):
             "classification": "issued_index_entry" if is_issued else "not_confirmed_issued"}
         if is_issued and certificate:
             result["city_index_residential_units"] = _cambridge_whole_number(row.get("num_residential_units"), 10000)
+            scope = {"entire building": "entire_building", "floors/units": "floors_or_units"}.get(
+                compact(row.get("type_cert_occ"), 80).casefold())
+            if scope:
+                result["certificate_scope"] = scope
+            if row.get("insp_temporary") is True:
+                result["temporary_index_flag"] = True
             pid = compact(row.get("bldg_permit_number"), 40)
             if re.fullmatch(r"[A-Za-z0-9-]{1,40}", pid):
                 result["linked_building_permit"] = pid
@@ -197,11 +205,61 @@ async def cambridge_typed_index(client, address, parcel, *, certificate):
     return {**empty, "status": "found" if unique else "no_matches", "entries": list(unique.values())[:8]}
 
 
+async def cambridge_housing_index(client, address, parcel):
+    """Housing-unit-changing permit history. Individual rows are not additive."""
+    identity = _cambridge_typed_identity(address, parcel)
+    empty = {"status": "needs_identity", "entries": [], "source_url": CAMBRIDGE_HOUSING_DATA}
+    if not identity:
+        return empty
+    try:
+        data = await rows(client, CAMBRIDGE_HOUSING_API, {
+            "$select": ("project_id,permit_order,address,map_lot,year_permitted,permit_type,"
+                        "prior_residential_units,permitted_residential_units,project_description"),
+            "$where": f"map_lot='{parcel}'", "$order": "year_permitted DESC,project_id,permit_order",
+            "$limit": 51,
+        })
+    except (httpx.HTTPError, TypeError, ValueError):
+        return {**empty, "status": "unavailable"}
+    if len(data) >= 51:
+        return {**empty, "status": "limited"}
+
+    def unit(value):
+        value = str(value)
+        return int(value) if re.fullmatch(r"[0-9]{1,4}", value) else None
+
+    found, conflicts = {}, set()
+    for row in data:
+        civic = compact(row.get("address"), 180).split(",", 1)[0]
+        n, st = cambridge_address(civic)
+        if row.get("map_lot") != parcel or n not in identity[0] or st != identity[1]:
+            continue
+        project = _cambridge_whole_number(row.get("project_id"), 1_000_000_000)
+        order = _cambridge_whole_number(row.get("permit_order"), 1_000_000)
+        year = _cambridge_whole_number(row.get("year_permitted"), date.today().year)
+        if project is None or order is None or year is None or year < 1996:
+            continue
+        key = (project, order)
+        entry = {"project_id": project, "permit_order": order, "address": civic, "year": year,
+                "permit_type": compact(row.get("permit_type"), 110),
+                "work_description": compact(row.get("project_description"), 350),
+                "prior_units_in_city_row": unit(row.get("prior_residential_units")),
+                "permitted_units_in_city_row": unit(row.get("permitted_residential_units")),
+                "source_url": CAMBRIDGE_HOUSING_API + "?" + urlencode(
+                    {"$where": f"map_lot='{parcel}' AND project_id={project} AND permit_order={order}"})}
+        if key in found and found[key] != entry:
+            conflicts.add(key)
+        found[key] = entry
+    entries = [row for key, row in found.items() if key not in conflicts][:8]
+    return {**empty, "status": "found" if entries else "conflicting" if conflicts else "no_matches",
+            "entries": entries}
+
+
 async def cambridge_history(client, report, address, parcel):
-    general, occupancy, alterations = await asyncio.gather(
+    general, occupancy, alterations, housing = await asyncio.gather(
         cambridge_permits(client, parcel),
         cambridge_typed_index(client, address, parcel, certificate=True),
         cambridge_typed_index(client, address, parcel, certificate=False),
+        cambridge_housing_index(client, address, parcel),
         return_exceptions=True,
     )
     if isinstance(general, Exception):
@@ -209,14 +267,21 @@ async def cambridge_history(client, report, address, parcel):
     else:
         found, match = general
         state = "needs_identity" if found is None else "found" if found else "no_matches"
-    checked = {occupancy["status"], alterations["status"]}
+    occupancy, alterations, housing = (
+        {"status": "unavailable", "entries": [], "source_url": source}
+        if isinstance(item, Exception) else item
+        for item, source in zip((occupancy, alterations, housing),
+                               (CAMBRIDGE_CO_DATA, CAMBRIDGE_ALTERATIONS_DATA, CAMBRIDGE_HOUSING_DATA))
+    )
+    checked = {x["status"] for x in (occupancy, alterations, housing)}
     if state != "found" and (checked & {"found", "limited"} or
                               (state == "unavailable" and checked & {"no_matches"})):
         state = "partial"
     seen = {(r["permit_type"], r["permit_id"]): r for r in found or []}
     return {**report, "status": state, "records": prioritize(list(seen.values())),
             "match_note": match, "checked_on": date.today().isoformat(),
-            "occupancy_index": occupancy, "cambridge_alteration_index": alterations}
+            "occupancy_index": occupancy, "cambridge_alteration_index": alterations,
+            "cambridge_housing_index": housing}
 
 
 async def somerville_permits(client, address):
