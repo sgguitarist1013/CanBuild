@@ -920,3 +920,38 @@ def test_cambridge_cost_example_keeps_two_scopes_at_one_project(page, app_url):
     expect(panel).to_contain_text("does not isolate the cost of basement work")
     expect(panel).not_to_contain_text("$1,225,000")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_exact_cambridge_flood_levels_load_only_when_development_checks_open(page, app_url):
+    from cambridge_flood import SOURCE
+    from zoning_density import cambridge_c1_base_reference
+
+    queries = []
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "status": "incomplete",
+        "base_zoning_unit_rule": cambridge_c1_base_reference(4410, 4263),
+        "parcel_record": {"parcel_number": "36-13", "assessor_site_address": "21-23 HUNTING ST, Cambridge, MA",
+                          "match": "verified_address", "source": "City parcel map"},
+    }))
+    def flood(route):
+        queries.append(route.request.url)
+        route.fulfill(json={"status": "verified_map_record", "parcel_number": "36-13",
+                            "datum": "Cambridge City Base", "projection_year": 2070,
+                            "ltfe_10pct_ft": 21.2, "ltfe_1pct_ft": 23.3,
+                            "modeled_ground_min_ft": 20.8, "modeled_ground_max_ft": 22.2,
+                            "source_url": SOURCE})
+    page.route("**/api/cambridge/flood-elevations?*", flood)
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("21-23 Hunting St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    checks = page.locator("#partialDevelopmentChecks")
+    expect(checks.locator("summary")).to_be_visible()
+    assert not queries
+    checks.locator("summary").click()
+    expect(checks).to_contain_text("10% annual chance elevation 21.2 ft; 1% annual chance elevation 23.3 ft")
+    expect(checks).to_contain_text("Modeled parcel ground: 20.8 ft to 22.2 ft")
+    expect(checks).to_contain_text("not surveyed grades, proof of basement eligibility, or flood-compliance approval")
+    expect(checks.get_by_role("link", name="Official FloodViewer")).to_have_attribute("href", SOURCE)
+    assert len(queries) == 1 and "parcel=36-13" in queries[0] and "address=21-23+HUNTING+ST" in queries[0]
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

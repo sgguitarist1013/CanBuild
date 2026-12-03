@@ -65,3 +65,26 @@ No development scenario, frontage measurement or occupancy is inferred.
   floor elevations. Proposed occupiable basement space can require flood
   review even when excluded from zoning GFA. The 21–23 Hunting concept has no
   finished site plan, use determination for a basement, or compliance sign-off.
+
+### Cambridge parcel flood lookup (FloodViewer 2025)
+
+The City [FloodViewer](https://www.cambridgema.gov/services/floodmap) and its
+[promulgated final parcel table](https://www.cambridgema.gov/-/media/files/publicworksdepartment/stormwatermanagement/floodviewerupdate2025/fv2025_parcels_final20251104.pdf#page=241)
+list the same record for 21–23 Hunting (36-13, indexed as 21). On Dec. 2 the
+2070 10% annual chance elevation was 21.2 ft and the 1% annual chance elevation
+was 23.3 ft; modeled ground was 20.8–22.2 ft. All are feet above Cambridge City
+Base, not NAVD88. The City uses the higher applicable precipitation or
+sea-level-rise/storm-surge projection separately for each probability. These
+are model and regulatory reference elevations, not a survey or finished-floor
+design. Under Section 22.84, covered occupiable space generally needs
+10% protection; habitable residential space needs 1% protection. Confirm exact
+project coverage, protective design, and exceptions separately; no inference of
+a legal or saleable basement.
+
+For an address-verified Cambridge C-1 report, the collapsed development checks
+can query the City's published FloodViewer layer without delaying parcel or zoning
+lookup. Match the current City address and parcel first, then verify the City's
+parcel ID and civic label (one verified endpoint of a civic range is allowed).
+An explicit City N/A remains an unlisted level, never zero. A missing exact row
+does not show that a property has no flood risk. Nothing from this screen enters
+the pro forma or overrides FEMA, building-code requirements, or DPW review.

@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from parcel_engine import resolve_parcel, conceptual_massing, normalize_address, same_street
 import boston
+import cambridge_flood
 import cambridge_parcels
 import ma_sales
 import municipal_zoning
@@ -207,6 +208,23 @@ async def permit_history(municipality: str = Query(min_length=2, max_length=80, 
             return await permit_research.search(client, municipality, address, parcel)
     except (httpx.HTTPError, ValueError, TypeError):
         return {**(permit_research.coverage(municipality) or {}), "status": "unavailable", "records": []}
+
+
+@app.get("/api/cambridge/flood-elevations")
+async def cambridge_flood_elevations(address: str = Query(min_length=3, max_length=180),
+                                     parcel: str = Query(pattern="^" + cambridge_flood.LOT + "$")):
+    empty = {"status": "unavailable", "source_url": cambridge_flood.SOURCE}
+    if "," in address:
+        return empty
+    try:
+        async with asyncio.timeout(17), httpx.AsyncClient() as client:
+            request = address + ", Cambridge, MA"
+            match = await cambridge_parcels.lookup(client, request)
+            if not match or match[0].get("parcel_number") != parcel:
+                return empty
+            return await cambridge_flood.lookup(client, parcel, address)
+    except (httpx.HTTPError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
+        return empty
 
 
 @app.get("/api/somerville/nearby-multifamily")

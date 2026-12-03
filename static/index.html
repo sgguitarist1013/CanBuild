@@ -1039,6 +1039,7 @@ function renderPartial(report) {
   const development=$('partialDevelopmentChecks'), developmentList=$('partialDevelopmentList');
   const demolition=report.demolition_review_screen;
   developmentList.replaceChildren();
+  development.ontoggle=null;
   development.open=false;
   function pathCheck(note, links){
     const li=document.createElement('li');
@@ -1072,6 +1073,40 @@ function renderPartial(report) {
       pathCheck('Check City flood elevations and the separate Green Factor review for new construction. '+
         'Basements proposed for occupancy can trigger flood-resilience review even if excluded from zoning gross floor area.',
         [['City climate resilience requirements',design.climate_url]]);
+      if(record?.match==='verified_address'&&record?.parcel_number&&record?.assessor_site_address){
+        const data=document.createElement('li');
+        data.textContent='City FloodViewer: checking parcel elevations…';
+        developmentList.append(data);
+        let loaded=false, active=false;
+        const loadFlood=async ()=>{
+          if(!data.isConnected||!development.open||active||loaded) return;
+          active=true;
+          data.textContent='City FloodViewer: checking parcel elevations…';
+          const params=new URLSearchParams({address:record.assessor_site_address.split(',')[0],parcel:record.parcel_number});
+          try{
+            const flood=await jsonResponse('/api/cambridge/flood-elevations?'+params);
+            if(!data.isConnected) return;
+            if(flood.status==='verified_map_record'&&flood.parcel_number===record.parcel_number&&flood.datum==='Cambridge City Base'){
+              const level=v=>Number.isFinite(v)?v.toFixed(1)+' ft':'not listed for this probability';
+              data.textContent='City FloodViewer, 2070: 10% annual chance elevation '+level(flood.ltfe_10pct_ft)+
+                '; 1% annual chance elevation '+level(flood.ltfe_1pct_ft)+'. Modeled parcel ground: '+
+                level(flood.modeled_ground_min_ft)+' to '+level(flood.modeled_ground_max_ft)+
+                '. All elevations use Cambridge City Base. Compare a surveyed design in the same datum. '+
+                'These are not surveyed grades, proof of basement eligibility, or flood-compliance approval. ';
+              permitLink(data,'Official FloodViewer',flood.source_url);
+              permitLink(data,'City flood elevation regulations',flood.regulations_url);
+              loaded=true;
+            }else if(flood.status==='no_exact_record'){
+              data.textContent='The City flood layer returned no exact parcel row. This is not an absence of flood risk. ';
+              permitLink(data,'Official FloodViewer',flood.source_url);
+              loaded=true;
+            }else throw new Error('Flood layer unavailable');
+          }catch(error){
+            if(data.isConnected)data.textContent='City FloodViewer did not return a verified parcel result. Close and reopen to try again.';
+          }finally{active=false;}
+        };
+        development.ontoggle=loadFlood;
+      }
     }
   }
   const nr=unitRule?.basis==='principal_building_type'&&unitRule.dimensional_reference;
