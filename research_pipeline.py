@@ -309,10 +309,11 @@ def public_report(report):
                 profile = comparison_profile(card)
                 if profile is not None:
                     result["assessor_building_card"]["reported_totals"] = profile
-                if match == "Somerville municipal parcel GIS; not a legal survey":
-                    tax_reference = residential_tax_reference(card)
-                    if tax_reference:
-                        result["somerville_residential_tax_reference"] = tax_reference
+                # The independently matched City assessor card establishes
+                # the assessment even when MassGIS confirmed the street address.
+                tax_reference = residential_tax_reference(card)
+                if tax_reference:
+                    result["somerville_residential_tax_reference"] = tax_reference
             if report.get("whole_parcel_sales_review_needed") is True:
                 result["whole_parcel_sales_review_needed"] = True
                 sale_screen = report.get("whole_parcel_sales_screen") or {}

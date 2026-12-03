@@ -398,6 +398,11 @@ def test_somerville_multi_building_card_does_not_confirm_use_or_release_old_esti
     assert public["somerville_residential_tax_reference"]["historical"]
     assert public["ready"] is False
     assert "Verify existing buildings and lawful dwelling units" in public["remaining_checks"]
+    raw["verification"]["parcel"] = "MassGIS address-verified parcel record; not a legal survey"
+    assert public_report(raw)["somerville_residential_tax_reference"] == public["somerville_residential_tax_reference"]
+    raw["verification"]["parcel"] = "Unverified"
+    assert "somerville_residential_tax_reference" not in public_report(raw)
+    raw["verification"]["parcel"] = "Somerville municipal parcel GIS; not a legal survey"
     raw["assessor_building_card"]["parcel_number"] = "17-A-60"
     assert {"assessor_building_card", "somerville_residential_tax_reference"}.isdisjoint(public_report(raw))
 
