@@ -1150,9 +1150,21 @@ function renderPartial(report) {
       'The separate lot coverage cap is '+nr.max_lot_coverage_percent+'%, with a minimum Green Score of '+nr.minimum_green_score+
       '. These are individual limits, not a buildable footprint. Verify driveway, side setbacks, current amendments, overlays and site fit.',
       [['Adopted City massing table',nr.massing_url],['Lot coverage and Green Score',nr.source_url]]);
+  }
+  const placement=unitRule?.basis==='principal_building_type'&&unitRule.building_placement_reference;
+  if(placement?.basis==='adopted_ordinance_2023_23_baseline'){
     pathCheck('Multiple buildings: base NR lists one principal building and one accessory building on a lot. '+
       'That does not establish either existing structure’s legal status or a right to rebuild it.',
-      [['City NR building-type rules',unitRule.type_list_url]]);
+      [['Adopted NR building-type rules',placement.source_url]]);
+    if(placement.prior_triple_decker_neighbor_rule==='deleted_in_23_1198'){
+      pathCheck('New detached triple-decker: Somerville deleted the old rule requiring an existing triple-decker next door or directly across the street. '+
+        'This does not establish site fit, legal occupancy or approval to replace either existing building.',
+        [['Adopted City amendment showing the deletion',placement.source_url]]);
+    }
+    pathCheck('Retain versus replace: verify lawful existing use and any nonconformities for each building. '+
+      'Keeping a lawful existing structure and changing, enlarging or replacing it are different zoning checks. '+
+      'Do not carry an existing use, footprint or unit count into a rebuild without checking the project-specific approval path.',
+      [['Massachusetts law on existing nonconforming structures and uses',placement.nonconforming_work_source_url]]);
   }
   const cottage=unitRule?.basis==='principal_building_type'&&unitRule.local_backyard_cottage_reference;
   if(cottage){

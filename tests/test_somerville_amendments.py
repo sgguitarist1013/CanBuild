@@ -135,3 +135,15 @@ def test_dormer_scope_requires_adoption_and_the_exact_reviewed_attachment():
     assert "reviewed_text" not in parse_status(recorded + link.replace(b"15487493", b"15487494"), "26-0287")
     assert "reviewed_text" not in parse_status(
         ledger("Approved, Awaiting Mayoral Review", votes[:1], "26-0287") + link, "26-0287")
+
+
+def test_nr_base_adopted_redline_does_not_restore_deleted_neighbor_rule():
+    from somerville import nr_base_unit_rule
+
+    rule = nr_base_unit_rule()
+    baseline = rule["building_placement_reference"]
+    assert baseline["prior_triple_decker_neighbor_rule"] == "deleted_in_23_1198"
+    assert baseline["source_url"].endswith("#page=3")
+    assert baseline["principal_buildings_per_lot"] == baseline["accessory_buildings_per_lot"] == 1
+    assert rule["maximum_units_in_this_building_type"] == 3
+    assert "existing_units" not in rule and "eligible" not in baseline and "max_units_per_lot" not in baseline

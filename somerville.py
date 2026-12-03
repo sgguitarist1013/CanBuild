@@ -21,6 +21,7 @@ CONDO_PROCESS = "https://www.somervillema.gov/condo-conversion-process"
 AFFORDABLE_OVERLAY_ORDINANCE = "https://mcclibraryfunctions.azurewebsites.us/api/ordinanceDownload/14682/1059787/pdf"
 AFFORDABLE_OVERLAY_ACTION = ("https://somervillema.legistar.com/LegislationDetail.aspx"
                              "?GUID=A062D641-4702-434B-9AFC-B00169E9E478&ID=7927982")
+STATE_NONCONFORMING = "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleVII/Chapter40A/Section6"
 ADU_FAQ = "https://www.mass.gov/info-details/accessory-dwelling-unit-adu-faqs"
 CLASSES = {"1010": "Single-family", "1040": "Two-family", "1050": "Three-family",
            "1090": "Multiple houses on one parcel"}
@@ -71,6 +72,14 @@ def nr_base_unit_rule():
         "source_url": NR_CAPACITY_SOURCE,
         "type_list_url": NR_TYPES,
         "section": "§3.1.11(d)",
+        "building_placement_reference": {
+            "basis": "adopted_ordinance_2023_23_baseline",
+            "principal_buildings_per_lot": 1,
+            "accessory_buildings_per_lot": 1,
+            "prior_triple_decker_neighbor_rule": "deleted_in_23_1198",
+            "source_url": NR_UNIT_RULE_TEXT + "#page=3",
+            "nonconforming_work_source_url": STATE_NONCONFORMING,
+        },
         "local_backyard_cottage_reference": {
             "maximum_dwelling_units_in_building_type": 1,
             "maximum_floor_plate_sqft": 576,

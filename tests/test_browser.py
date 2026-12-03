@@ -837,6 +837,10 @@ def test_somerville_nr_baseline_keeps_dimensional_limits_separate_from_site_fit(
     expect(panel).to_contain_text("36 ft with front driveway access")
     expect(panel).to_contain_text("Tax-map frontage is not a verified zoning width")
     expect(panel).to_contain_text("one principal building and one accessory building")
+    expect(panel).to_contain_text("deleted the old rule requiring an existing triple-decker")
+    expect(panel).to_contain_text("Do not carry an existing use, footprint or unit count into a rebuild")
+    expect(panel.get_by_role("link", name="Adopted City amendment showing the deletion")).to_have_attribute(
+        "href", unit_rule["building_placement_reference"]["source_url"])
     expect(panel).to_contain_text("not a buildable footprint")
     expect(panel.get_by_role("link", name="Adopted City lot and setback table")).to_have_attribute(
         "href", unit_rule["dimensional_reference"]["source_url"])

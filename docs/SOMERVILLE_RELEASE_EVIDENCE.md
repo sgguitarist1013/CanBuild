@@ -418,3 +418,26 @@ development inputs.
 The [City process](https://www.somervillema.gov/condo-conversion-process) lists $800 per unit for a **preliminary** rental or non-rental filing. Its summary distinguishes most currently rented units (generally one year) from vacant units (generally two years), but the [amended §7-64](https://s3.amazonaws.com/somervillema-live/s3fs-public/amendments-to-Condo-ordinance-effective20251001.pdf) controls. The vacancy clock starts at preliminary approval and enumerated exceptions include qualifying owner-occupancy history; a non-rental label alone is not sufficient. Enhanced protections can extend notice. Entirely new units take a separate courtesy-permit path. A board vote or occupancy certificate alone does not establish all requirements for individual sales.
 
 The [February 2026 City relocation schedule](https://s3.amazonaws.com/somervillema-live/s3fs-public/condominium-conversion-relocation-fees_0.pdf) states $14,378 per unit ($18,486 under enhanced protections) when an eligible tenant vacates from Feb. 1, 2026 through Jan. 31, 2027 for applications submitted on or after Oct. 1, 2025. The 2019 cohort has different rates; the applicable rate depends on when the tenant vacates, and the figures are reset in February. The ordinance PDF's strikethrough and replacement figures can be concatenated by text extraction; do not use such extracted strings as dollar amounts. The preview displays dated City references only; none is assigned to 9 Gorham without unit-by-unit lawful use, tenancy history, permit-path review and actual timing.
+
+### NR triple-decker: a deleted neighbor test is not a current blocker
+
+The older enCodePlus e-reader page 55 (printed July 12, 2023) predates the
+adopted [23-1198 amendment](https://somervillema.legistar.com/LegislationDetail.aspx?GUID=EA73CB27-5E5D-41C9-B862-53E1E2FA3F43&ID=6366045).
+The Council passed the file November 21, 2023 and the Mayor approved it
+November 30. Visually reviewed [adopted redline, PDF page 3](https://somervillema.legistar.com/View.ashx?GUID=92451B2E-15F8-4E7E-BC43-4AF8FC152038&ID=12473641&M=F#page=3):
+the entire former §3.1.6(c) neighbor condition is struck; the front sheet
+directs deletion of stricken text. Text-only extraction misleadingly returns
+the obsolete condition. Baseline §3.1.6(a) still lists one principal and one
+accessory building on a lot. Do not scan for a triple-decker across from
+9 Gorham to satisfy the removed condition or assume it authorizes a second
+principal building. Check the remainder of the operative zoning, dimensions,
+overlays, survey and any parcel-specific approvals separately.
+
+For retention versus a rebuild, separate the existing lawful structure and
+use from any proposed change, addition or replacement. [M.G.L. c.40A §6](https://malegislature.gov/Laws/GeneralLaws/PartI/TitleVII/Chapter40A/Section6)
+distinguishes lawfully existing structures and uses and their alterations,
+with specific treatment for single- and two-family residential structures.
+It is not proof that either building at 9 Gorham qualifies or that its
+current footprint and units can be rebuilt. The City's 45 Trull staff memo
+(P&Z 22-168) illustrates the principal/accessory distinction on a different
+lot; no decision for Trull was inferred from that staff recommendation.
