@@ -1536,6 +1536,19 @@ function renderPartial(report) {
               permitLink(detail,'State accessibility vote',mixed.state_hearing_url);
               row.append(detail);
             }
+            const historic=r.historical_transfer_context;
+            if(historic?.status==='older_assessor_transfer'){
+              const note=document.createElement('div');
+              note.textContent='An earlier City snapshot also reports a transfer on '+historic.prior_date_reported+
+                ' (Book '+historic.prior_book+', page '+historic.prior_page+'). Do not treat the recent sale as a first sale of new construction without deed review. ';
+              permitLink(note,'Prior City assessment snapshots',historic.source_url);row.append(note);
+            }
+            const covenant=r.inclusionary_project_context;
+            if(covenant?.status==='known_project_covenant_only'){
+              const note=document.createElement('div');
+              note.textContent='City records identify an affordability covenant for this project. They do not say whether this unit is restricted or market-rate. ';
+              permitLink(note,'City project covenant status',covenant.source_url);row.append(note);
+            }
             list.append(row);
           }
         }

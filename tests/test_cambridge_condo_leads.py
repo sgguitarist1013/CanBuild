@@ -199,3 +199,25 @@ def test_hunting_checks_newer_project_scope_before_cutting_four_cards(monkeypatc
     assert observed == [12] * 3
     assert all(g["radius_miles"] == .25 and g["distinct_parent_parcels"] == 7 for g in j["groups"])
     assert all([r["label"] for r in g["records"]] == [6,1,2,3] for g in j["groups"])
+
+def test_prior_assessor_snapshot_does_not_turn_the_sale_into_verified_comparable():
+    from cambridge_condo_leads import prior_assessed_transfer, inclusionary_project_context
+    lead = {"parent_parcel":"81-20","unit_parcel":"81-20-204","unit":"204","address":"305 Webster Ave",
+            "assessor_sale_date":"2024-11-12","book":83461,"page":582}
+    prior = {"gisid":"81-20","map_lot":"81-20-204","unit":"204","address":"305 Webster Ave",
+             "yearofassessment":"2025","stateclasscode":"102","saledate":"2021-02-23T00:00:00.000",
+             "saleprice":"540300","book_page":"77038/148"}
+    noise = [{**prior,"yearofassessment":"2026","book_page":"83461/582"},
+             {**prior,"yearofassessment":"2024","gisid":"None"},
+             {**prior,"yearofassessment":"2023","address":"307 Webster Ave"},
+             {**prior,"yearofassessment":"2022","saleprice":"0"}]
+    output = prior_assessed_transfer(lead, [prior,*noise])
+    assert output["prior_date_reported"] == "2021-02-23"
+    assert (output["prior_book"], output["prior_page"]) == (77038,148)
+    assert all(term not in str(output) for term in ("540300","saleprice","deed_verified"))
+    assert prior_assessed_transfer(lead, noise) is None
+    assert prior_assessed_transfer(lead, [prior, prior]) is None
+    assert inclusionary_project_context(lead)["recorded_date_reported"] == "2017-08-11"
+    assert inclusionary_project_context({**lead,"address":"307 Webster Ave"}) is None
+    assert inclusionary_project_context({**lead,"parent_parcel":"81-107","address":"1043-1065 Cambridge Street"})[
+        "recorded_date_reported"] == "2022-05-04"

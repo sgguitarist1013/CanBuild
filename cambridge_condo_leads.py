@@ -11,6 +11,7 @@ from cambridge_parcels import ASSESSOR, ASSESSOR_SOURCE, split_address
 from permit_research import CAMBRIDGE_CO_API, CAMBRIDGE_HOUSING_API
 from registry import reference_pair
 
+PAST_ASSESSORS = "https://data.cambridgema.gov/resource/eey2-rv59.json"
 MAX_ROWS = 500
 TIMEOUT = httpx.Timeout(12, connect=3)
 FIELDS = (
@@ -164,8 +165,10 @@ def _civic(value):
     return number, tuple(street or ())
 
 
-async def _project_rows(client, api, parcel_field, lots, select):
+async def _project_rows(client, api, parcel_field, lots, select, *, fiscal_history=False):
     where = parcel_field + " IN (" + ",".join(f"'{lot}'" for lot in sorted(lots)) + ")"
+    if fiscal_history:
+        where += " AND yearofassessment between 2022 and 2026"
     try:
         async with asyncio.timeout(5):
             response = await client.get(api, params={"$where": where, "$select": select, "$limit": 241})
@@ -288,6 +291,75 @@ async def _add_project_context(client, groups):
                 lead["mixed_use_hearing_context"] = mixed_use
 
 
+def prior_assessed_transfer(lead, rows):
+    """Use an exact former snapshot as a warning, never as sale verification."""
+    prior = {}
+    seen = set()
+    current_ref = (lead.get("book"), lead.get("page"))
+    civic = _civic(lead.get("address"))
+    current_date = lead["assessor_sale_date"]
+    for r in rows:
+        if (r.get("map_lot") != lead["unit_parcel"] or r.get("gisid") != lead["parent_parcel"]
+                or _civic(r.get("address")) != civic or r.get("unit") != lead["unit"]
+                or _integer(r.get("stateclasscode")) != 102):
+            continue
+        year = _integer(r.get("yearofassessment"))
+        if year not in range(2022, 2027):
+            continue
+        if year in seen:
+            return None
+        seen.add(year)
+        try:
+            date_text = date.fromisoformat(str(r.get("saledate")).split("T", 1)[0]).isoformat()
+        except ValueError:
+            continue
+        price = _integer(r.get("saleprice"))
+        ref = reference_pair(r.get("book_page"))
+        if date_text >= current_date or not price or price < 100_000 or not ref or ref == current_ref:
+            continue
+        if ref in prior and prior[ref] != date_text:
+            return None
+        prior[ref] = date_text
+    if not prior:
+        return None
+    ref, when = max(prior.items(), key=lambda row: (row[1], row[0]))
+    fields = "map_lot,gisid,address,unit,yearofassessment,stateclasscode,saledate,book_page"
+    return {"status": "older_assessor_transfer", "prior_date_reported": when,
+            "source_url": PAST_ASSESSORS + "?" + urlencode({
+                "$where": f"map_lot='{lead['unit_parcel']}' AND (yearofassessment between 2022 and 2026)",
+                "$select": fields}),
+            "prior_book": ref[0], "prior_page": ref[1]}
+
+
+def inclusionary_project_context(lead):
+    """Report a documented project covenant, never infer this unit's status."""
+    parent, address = lead["parent_parcel"], _civic(lead["address"])
+    if parent == "81-20" and address == ("305", ("WEBSTER", "AVENUE")):
+        return {"status": "known_project_covenant_only", "recorded_date_reported": "2017-08-11",
+                "source_url": "https://www.cambridgema.gov/-/media/files/cdd/housing/trust/2021/8%2C-d-%2C25%2C-d-%2C2021/20210825trustmeetingmaterials.pdf#page=6"}
+    if parent == "81-107" and address == ("1043-1065", ("CAMBRIDGE", "STREET")):
+        return {"status": "known_project_covenant_only", "recorded_date_reported": "2022-05-04",
+                "source_url": "https://www.cambridgema.gov/-/media/files/cdd/housing/trust/2024/11%2C-d-%2C21%2C-d-%2C2024/trust_materials_11_21_2024.pdf#page=9"}
+    return None
+
+
+async def _add_transfer_and_covenant_context(client, groups):
+    leads = [r for g in groups if g.get("beds") == 1 for r in g["records"]
+             if isinstance(r.get("unit_parcel"), str) and re.fullmatch(r"[0-9A-Za-z-]{1,40}", r["unit_parcel"])]
+    if not leads:
+        return
+    fields = "map_lot,gisid,address,unit,yearofassessment,stateclasscode,saledate,book_page,saleprice"
+    history = await _project_rows(client, PAST_ASSESSORS, "map_lot",
+                                  {r["unit_parcel"] for r in leads}, fields, fiscal_history=True)
+    for lead in leads:
+        prior = prior_assessed_transfer(lead, history)
+        if prior:
+            lead["historical_transfer_context"] = prior
+        inclusionary = inclusionary_project_context(lead)
+        if inclusionary:
+            lead["inclusionary_project_context"] = inclusionary
+
+
 async def hunting_public_research(client, parcel, civic_address, lat, lon):
     targets = hunting_research_targets(parcel, civic_address)
     groups = await asyncio.gather(*(find(client, parcel=parcel, lat=lat, lon=lon, beds=beds, area=area)
@@ -296,7 +368,8 @@ async def hunting_public_research(client, parcel, civic_address, lat, lon):
     # ring before capping the display; closer existing condos must not use
     # every slot if a nearby, City-supported new-build lead is available.
     public_groups = [_public_group(g, *target, selection_limit=12) for g, target in zip(groups, targets)]
-    await _add_project_context(client, public_groups)
+    await asyncio.gather(_add_project_context(client, public_groups),
+                         _add_transfer_and_covenant_context(client, public_groups))
     for group in public_groups:
         group["records"].sort(key=lambda lead: "city_new_construction_context" not in lead)
         group["records"] = group["records"][:4]

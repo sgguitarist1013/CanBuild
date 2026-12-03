@@ -1072,7 +1072,15 @@ def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page,
         seen.append(route.request.url)
         route.fulfill(json={"status": "research_only", "parcel_number": "36-13",
             "source_url": "https://data.cambridgema.gov/Assessing/Cambridge-Property-Database-FY2027/4xjz-zvc9",
-            "groups": [{"status": "assessor_leads_only", "beds": 2, "example_living_sqft": 900,
+            "groups": [{"status":"assessor_leads_only", "beds":1, "example_living_sqft":650,
+                "radius_miles":.25, "distinct_parent_parcels":3, "records":[{
+                    "address":"305 Webster Ave","unit":"204","distance_miles":.19,"assessor_living_sqft":568,
+                    "assessor_sale_date":"2024-11-12","book":83461,"page":582,
+                    "historical_transfer_context":{"status":"older_assessor_transfer","prior_date_reported":"2021-02-23",
+                        "prior_book":77038,"prior_page":148,"source_url":"https://data.cambridgema.gov/resource/eey2-rv59.json"},
+                    "inclusionary_project_context":{"status":"known_project_covenant_only",
+                        "source_url":"https://www.cambridgema.gov/cdd/housing"}
+                }]}, {"status": "assessor_leads_only", "beds": 2, "example_living_sqft": 900,
                 "radius_miles": 0.25, "distinct_parent_parcels": 3, "records": [{
                     "address": "747 Cambridge St", "unit": "3", "distance_miles": 0.126,
                     "assessor_living_sqft": 1000, "full_baths": 2, "half_baths": 0,
@@ -1117,6 +1125,9 @@ def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page,
     expect(panel.get_by_role("link", name="State accessibility vote")).to_have_attribute(
         "href", "https://www.mass.gov/doc/architectural-access-board-minutes-82624/download#page=2")
     expect(panel).not_to_contain_text("1,195,000")
+    expect(panel).to_contain_text("2021-02-23 (Book 77038, page 148)")
+    expect(panel).to_contain_text("not treat the recent sale as a first sale")
+    expect(panel).to_contain_text("do not say whether this unit is restricted or market-rate")
     expect(panel).to_contain_text("not verified comparables")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
     assert len(seen) == 1 and "parcel=36-13" in seen[0]
