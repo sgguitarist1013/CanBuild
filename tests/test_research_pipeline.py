@@ -351,6 +351,10 @@ def test_somerville_development_checkpoints_cannot_release_an_option():
     assert result["demolition_review_screen"]["mapped_exemption"] == "not_mapped_exempt"
     assert result["protected_adu_rules_url"].startswith("https://www.mass.gov/")
     assert "condo_conversion_rules_url" in result
+    assert result["somerville_conversion_reference"]["preliminary_application_fee_per_unit_usd"] == 800
+    raw["municipality_match"] = {"municipality": "Cambridge"}
+    assert "somerville_conversion_reference" not in public_report(raw)
+    raw["municipality_match"] = {"municipality": "Somerville"}
     assert not result["ready"] and "redevelopment" not in result
     raw["verification"] = {}
     assert "demolition_review_screen" not in public_report(raw)
@@ -462,3 +466,16 @@ def test_cambridge_city_cost_references_are_separate_from_underwriting():
     assert reference["building_fee_reference"]["small_residential_max_units"] == 3
     assert "renovation_permit_reference" in result
     assert not result["ready"] and "redevelopment" not in result
+
+
+def test_somerville_conversion_reference_expires_dated_relocation_amounts():
+    from datetime import date
+    from construction_references import somerville_conversion_reference
+
+    fee = somerville_conversion_reference(date(2026, 12, 3))["relocation_schedule"]
+    assert fee["applications_from"] == "2025-10-01"
+    assert (fee["ordinary_per_unit_usd"], fee["enhanced_per_unit_usd"]) == (14378, 18486)
+    assert "relocation_schedule" in somerville_conversion_reference(date(2027, 1, 31))
+    for missing_rate in [date(2026, 1, 31), date(2027, 2, 1)]:
+        assert "relocation_schedule" not in somerville_conversion_reference(missing_rate)
+    assert "parcel_cost" not in fee and "unit_count" not in fee and "sellout_date" not in fee

@@ -12,6 +12,7 @@ import cambridge_parcels
 from construction_references import (
     cambridge_new_construction_reference,
     cambridge_renovation_permit_reference,
+    somerville_conversion_reference,
     somerville_new_construction_reference,
     somerville_renovation_permit_reference,
 )
@@ -322,6 +323,7 @@ def public_report(report):
                         "amendment_url": AFFORDABLE_OVERLAY_ACTION,
                     }
             result["condo_conversion_rules_url"] = CONDO_PROCESS
+            result["somerville_conversion_reference"] = somerville_conversion_reference()
             demolition = report.get("demolition_review_screen") or {}
             if demolition.get("source_url") == SOMERVILLE_GIS:
                 flag = demolition.get("mapped_exemption")

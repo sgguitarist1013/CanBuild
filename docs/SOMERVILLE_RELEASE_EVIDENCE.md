@@ -412,3 +412,9 @@ These are index entries, not deed-image or sale-condition reviews; they do not
 establish arm’s-length status, legal occupancy, or applicable sale scope.
 Keep these amounts in the separate context panel and out of all valuation or
 development inputs.
+
+### Condo conversion can change carry and sellout timing
+
+The [City process](https://www.somervillema.gov/condo-conversion-process) lists $800 per unit for a **preliminary** rental or non-rental filing. Its summary distinguishes most currently rented units (generally one year) from vacant units (generally two years), but the [amended §7-64](https://s3.amazonaws.com/somervillema-live/s3fs-public/amendments-to-Condo-ordinance-effective20251001.pdf) controls. The vacancy clock starts at preliminary approval and enumerated exceptions include qualifying owner-occupancy history; a non-rental label alone is not sufficient. Enhanced protections can extend notice. Entirely new units take a separate courtesy-permit path. A board vote or occupancy certificate alone does not establish all requirements for individual sales.
+
+The [February 2026 City relocation schedule](https://s3.amazonaws.com/somervillema-live/s3fs-public/condominium-conversion-relocation-fees_0.pdf) states $14,378 per unit ($18,486 under enhanced protections) when an eligible tenant vacates from Feb. 1, 2026 through Jan. 31, 2027 for applications submitted on or after Oct. 1, 2025. The 2019 cohort has different rates; the applicable rate depends on when the tenant vacates, and the figures are reset in February. The ordinance PDF's strikethrough and replacement figures can be concatenated by text extraction; do not use such extracted strings as dollar amounts. The preview displays dated City references only; none is assigned to 9 Gorham without unit-by-unit lawful use, tenancy history, permit-path review and actual timing.

@@ -1176,6 +1176,24 @@ function renderPartial(report) {
   if(report.condo_conversion_rules_url)pathCheck(
     'Condo conversion: check each unit’s lawful use and tenant history before counting on a sale date. City requirements differ for prior rentals, non-rentals and entirely new units.',
     [['City conversion process ↗',report.condo_conversion_rules_url]]);
+  const conversion=report.somerville_conversion_reference;
+  if(conversion?.basis==='city_process_and_dated_fee_reference_not_parcel_cost'){
+    const fee=conversion.relocation_schedule;
+    const refs=[['City conversion amendment',conversion.amendment_url],['City relocation schedule',conversion.relocation_source_url]];
+    const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+    let notes='City conversion timing and filing costs: '+usd(conversion.preliminary_application_fee_per_unit_usd)+
+      ' per unit for a preliminary rental or non-rental filing. Most currently rented units have a '+
+      conversion.typical_currently_rented_notice_years+'-year wait; vacant units generally have a '+
+      conversion.vacant_wait_years_if_no_exception+'-year wait from preliminary approval unless an exception applies. '+
+      'Enhanced tenant protections can extend the timetable. Entirely new units follow a separate courtesy-permit process. ';
+    if(fee){
+      notes+='For applications filed on or after '+fee.applications_from+', the published amount when an eligible tenant vacates '+
+        'from '+fee.vacates_from+' through '+fee.vacates_through+' is '+usd(fee.ordinary_per_unit_usd)+' per unit, or '+
+        usd(fee.enhanced_per_unit_usd)+' with enhanced protections. The date the tenant vacates controls; the City adjusts rates annually. ';
+    }else notes+='Check the City schedule for the rate applicable to the actual move-out date. ';
+    notes+='No permit path, property cost, or sellout date is assumed.';
+    pathCheck(notes,refs);
+  }
   if(report.protected_adu_rules_url)pathCheck(
     'State-protected accessory dwelling: separate from the local cottage table. Check for one protected unit per qualifying lot and a maximum of 900 sf or half the qualifying principal dwelling’s gross floor area, whichever is less. A duplex or triple-decker is not automatically disqualified. Do not substitute tax-card living area for gross floor area or assume the unit can be sold separately. No additional unit is confirmed here.',
     [['State accessory dwelling rules ↗',report.protected_adu_rules_url]]);

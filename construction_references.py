@@ -1,6 +1,7 @@
 """Source-backed municipal references, not parcel-level cost evidence."""
 
 from copy import deepcopy
+from datetime import date
 from urllib.parse import urlencode
 
 _SOMERVILLE = {
@@ -128,3 +129,30 @@ _CAMBRIDGE_NEW = {
 
 def cambridge_new_construction_reference():
     return deepcopy(_CAMBRIDGE_NEW)
+
+
+_SOMERVILLE_CONVERSION = {
+    "source_url": "https://www.somervillema.gov/condo-conversion-process",
+    "amendment_url": ("https://s3.amazonaws.com/somervillema-live/s3fs-public/"
+                      "amendments-to-Condo-ordinance-effective20251001.pdf"),
+    "relocation_source_url": ("https://s3.amazonaws.com/somervillema-live/s3fs-public/"
+                              "condominium-conversion-relocation-fees_0.pdf"),
+    "basis": "city_process_and_dated_fee_reference_not_parcel_cost",
+    "preliminary_application_fee_per_unit_usd": 800,
+    "typical_currently_rented_notice_years": 1,
+    "vacant_wait_years_if_no_exception": 2,
+}
+
+
+def somerville_conversion_reference(on_date=None):
+    """Publish dated examples only, never choose a permit path or sum costs."""
+    result = deepcopy(_SOMERVILLE_CONVERSION)
+    today = on_date if on_date is not None else date.today()
+    start, end = date(2026, 2, 1), date(2027, 1, 31)
+    if start <= today <= end:
+        result["relocation_schedule"] = {
+            "applications_from": "2025-10-01",
+            "vacates_from": start.isoformat(), "vacates_through": end.isoformat(),
+            "ordinary_per_unit_usd": 14378, "enhanced_per_unit_usd": 18486,
+        }
+    return result
