@@ -61,6 +61,13 @@ def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(mo
         if "Zoning_Overlay_Districts" in req.url.path:
             assert req.url.params["geometryType"] == "esriGeometryEnvelope"
             return httpx.Response(200, json={"features": []})
+        if "/Buildings/" in req.url.path:
+            if slow_ordinance_source:
+                return httpx.Response(503)
+            data = geometry(pt)
+            g = data["features"][0]
+            g["attributes"] = {"TYPE": "BLDG", "OBJECTID": 7315}
+            return httpx.Response(200, json=data)
         if req.url.path.endswith("/query"):
             assert req.url.params["where"]=="ML='36-13'"
             return httpx.Response(200,json=geometry(pt))
@@ -92,7 +99,12 @@ def test_hunting_range_uses_cambridge_sources_without_census_or_assumed_units(mo
     else:
         monkeypatch.setattr(server,"search_zoning_sources",overlays)
     result=TestClient(server.app).get("/api/property",params={"address":"21–23 Hunting Street, Cambridge, MA"}).json()
-    assert len(seen)==5
+    if slow_ordinance_source:
+        assert "cambridge_mapped_building_outlines" not in result
+    else:
+        assert result["cambridge_mapped_building_outlines"]["primary_map_outlines"] == 1
+        assert result["cambridge_mapped_building_outlines"]["parcel_number"] == "36-13"
+    assert len(seen)==6
     assert result["cambridge_assessor_areas"]["assessor_unfinished_basement_gross_sqft"] == 920
     assert result["parcel_record"]["parcel_number"]=="36-13"
     assert result["parcel_record"]["approximate_lot_sqft"]==4410
@@ -144,3 +156,41 @@ def test_assessor_area_screen_never_mixes_basement_living_or_occupancy():
     report["verification"] = {}
     assert "cambridge_assessor_areas" not in public_report(report)
     assert "cambridge_demolition_reference" not in public_report(report)
+
+
+@pytest.mark.anyio
+async def test_cambridge_outlines_use_ground_overlap_not_neighbors_or_sheds():
+    from shapely.geometry import box
+
+    lat = 42.37
+    parcel = city.to_ground(box(0, 0, 20, 20), lat)
+
+    def outline(oid, kind, x1, x2, y1, y2):
+        return {"attributes": {"OBJECTID": oid, "TYPE": kind}, "geometry": {"rings": [[
+            [x1, y1], [x1, y2], [x2, y2], [x2, y1], [x1, y1],
+        ]]}}
+
+    data = {"spatialReference": {"wkid": 102100}, "features": [
+        outline(1, "BLDG", 2, 10, 3, 12),
+        outline(2, "BLDG", 13, 20.5, 3, 12),
+        outline(3, "OUTBLDG", 15, 19, 15, 19),
+        outline(4, "BLDG", -10, 0.05, 0, 3),
+    ]}
+
+    def handler(request):
+        assert str(request.url).startswith(city.BUILDINGS)
+        assert request.url.params["inSR"] == "3857"
+        return httpx.Response(200, json=data)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await city.mapped_building_outlines(client, "36-13", parcel, lat)
+        assert result["primary_map_outlines"] == 2
+        assert result["outbuilding_map_outlines"] == 1
+        assert result["primary_overlap_sqft_approx"] == round(city.to_ground(box(0, 0, 15, 9), lat).area)
+        assert result["outlines_cross_mapped_boundary"]
+        assert "dwelling_units" not in result
+        data["exceededTransferLimit"] = True
+        assert await city.mapped_building_outlines(client, "36-13", parcel, lat) is None
+        data["exceededTransferLimit"] = False
+        data["spatialReference"]["wkid"] = 4326
+        assert await city.mapped_building_outlines(client, "36-13", parcel, lat) is None

@@ -59,6 +59,7 @@
 <ul id="partialDevelopmentList"></ul></details>
 <p id="partialLotDimensions" class="small" hidden><span></span> <a target="_blank" rel="noopener noreferrer"></a></p>
 <p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
+<p id="partialCambridgeOutlines" hidden><span></span> <a target="_blank" rel="noopener noreferrer">Cambridge building map ↗</a></p>
 <p id="partialCambridgeAreas" class="small" hidden></p>
 <details id="partialAssessorBuildings" class="small" hidden><summary>Assessor's building details</summary>
 <p>These are tax assessment records. They do not establish approved units, zoning floor area, or permission to replace a building.</p>
@@ -1191,6 +1192,16 @@ function renderPartial(report) {
     const mapLink=dimensionsLine.querySelector('a');
     mapLink.href=dimensions.source_url;
     mapLink.textContent=dimensions.source_name+' ↗';
+  }
+  const cOutlines=report.cambridge_mapped_building_outlines, cOutlineLine=$('partialCambridgeOutlines');
+  cOutlineLine.hidden=!cOutlines;
+  if(cOutlines){
+    cOutlineLine.querySelector('span').textContent='Cambridge basemap: '+cOutlines.primary_map_outlines+
+      ' main building outline(s), about '+fmt(cOutlines.primary_overlap_sqft_approx)+
+      ' sq ft inside the mapped lot, excluding '+cOutlines.outbuilding_map_outlines+' mapped outbuilding outline(s). '+
+      (cOutlines.outlines_cross_mapped_boundary?'Some outlines extend beyond the mapped lot line. ':'')+
+      'A map outline does not verify current structures, legal units, open space, or a surveyed site fit.';
+    cOutlineLine.querySelector('a').href=cOutlines.source_url;
   }
   const footprints=report.mapped_building_footprints, footprintLine=$('partialFootprints');
   footprintLine.hidden=!footprints;

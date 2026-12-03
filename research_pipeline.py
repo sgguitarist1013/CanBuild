@@ -270,6 +270,10 @@ def public_report(report):
                     and measured.get("fiscal_year") == 2027):
                 result["cambridge_assessor_areas"] = measured
             if match == cambridge_parcels.VERIFICATION:
+                outlines = report.get("cambridge_mapped_building_outlines") or {}
+                if (outlines.get("source_url") == cambridge_parcels.BUILDINGS_SOURCE
+                        and outlines.get("parcel_number") == parcel["parcel_number"]):
+                    result["cambridge_mapped_building_outlines"] = outlines
                 result["cambridge_demolition_reference"] = cambridge_parcels.demolition_reference(
                     parcel["parcel_number"], parcel["assessor_site_address"], result.get("cambridge_assessor_areas"))
             overlay = report.get("cambridge_overlay_map") or {}

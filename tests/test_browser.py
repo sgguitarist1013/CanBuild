@@ -989,6 +989,9 @@ def test_cambridge_archival_building_evidence_does_not_clear_demolition(page, ap
                   "assessor_year_built": 1873}
     reference = demolition_reference("36-13", "21-23 Hunting St", assessment)
     payload = {"ready": False, "cambridge_demolition_reference": reference,
+               "cambridge_mapped_building_outlines": {"parcel_number": "36-13", "primary_map_outlines": 2,
+                 "outbuilding_map_outlines": 1, "primary_overlap_sqft_approx": 1993,
+                 "outlines_cross_mapped_boundary": True, "source_url": "https://www.cambridgema.gov/gis/gisdatadictionary/basemap/basemap_buildings"},
                "parcel_record": {"parcel_number": "36-13", "assessor_site_address": "21-23 HUNTING ST",
                                  "match": "verified_address", "source": "City parcel map"}}
     page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
@@ -1002,6 +1005,9 @@ def test_cambridge_archival_building_evidence_does_not_clear_demolition(page, ap
     expect(checks).to_contain_text("1964 architectural inventory describes a residential double")
     expect(checks).to_contain_text("not a present unit count")
     expect(checks).to_contain_text("not an automatic delay")
+    outlines = page.locator("#partialCambridgeOutlines")
+    expect(outlines).to_contain_text("2 main building outline(s), about 1,993 sq ft")
+    expect(outlines).to_contain_text("does not verify current structures, legal units, open space, or a surveyed site fit")
     expect(checks.get_by_role("link", name="Historical Commission inventory")).to_have_attribute(
         "href", reference["historical_inventory"]["source_url"])
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

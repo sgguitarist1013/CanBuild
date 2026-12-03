@@ -1,10 +1,12 @@
 """Exact Cambridge civic address -> municipal parcel geometry, not occupancy."""
 import asyncio
-from math import atan, degrees, isfinite, pi, radians, sinh, log, tan
+from math import atan, cos, degrees, isfinite, pi, radians, sinh, log, tan
 import re
 
 import httpx
+from shapely.errors import GEOSException
 from shapely.geometry import Point
+from shapely.ops import unary_union
 
 from municipal_zoning import esri_polygon, to_ground
 from parcel_engine import DIRECTIONS, ORDINALS, requested_house_number, street_tokens
@@ -16,6 +18,8 @@ PARCEL_SOURCE = "https://www.cambridgema.gov/gis/gisdatadictionary/assessing/fy2
 ASSESSOR = "https://data.cambridgema.gov/resource/4xjz-zvc9.json"
 ASSESSOR_SOURCE = "https://data.cambridgema.gov/Assessing/Cambridge-Property-Database-FY2027/4xjz-zvc9"
 AREA_SOURCE = "Cambridge FY2027 assessor export"
+BUILDINGS = "https://services1.arcgis.com/WnzC35krSYGuYov4/ArcGIS/rest/services/Buildings/FeatureServer/0/query"
+BUILDINGS_SOURCE = "https://www.cambridgema.gov/gis/gisdatadictionary/basemap/basemap_buildings"
 DEMOLITION_SOURCE = "https://www.cambridgema.gov/historic/districtshistoricproperties/demolitionreview"
 _HUNTING_INVENTORY_IMAGE = ("https://cdash.cambridgema.gov/files/large/"
                             "d1eb317eff31170e4ff8a3f127896c4566405ba1.jpg")
@@ -166,6 +170,60 @@ async def lookup(client, address):
     if assessed is not None:
         parcel["fiscal_year"] = 2027
     return parcel, polygon, label, lon, lat
+
+
+async def mapped_building_outlines(client, parcel_id, parcel, latitude):
+    """Measure City basemap outlines, never lawful buildings or open space."""
+    if (not re.fullmatch(r"[0-9]{1,4}-[0-9]{1,5}[A-Z]?", parcel_id or "")
+            or parcel.is_empty or not parcel.is_valid or not 42.30 < latitude < 42.45):
+        return None
+    scale = 3.280839895 * cos(radians(latitude))
+    envelope = ",".join(str(round(v / scale, 3)) for v in parcel.buffer(1).bounds)
+    try:
+        resp = await client.get(BUILDINGS, params={
+            "f": "json", "where": "TYPE IN ('BLDG','OUTBLDG')", "geometry": envelope,
+            "geometryType": "esriGeometryEnvelope", "inSR": 3857, "outSR": 3857,
+            "spatialRel": "esriSpatialRelIntersects", "outFields": "OBJECTID,TYPE",
+            "returnGeometry": "true", "resultRecordCount": 80,
+        }, timeout=httpx.Timeout(5, connect=2))
+        resp.raise_for_status()
+        data = resp.json()
+        features = data.get("features")
+        sr = data.get("spatialReference") or {}
+        if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(features, list)
+                or not features or len(features) >= 80
+                or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100, 102113}):
+            return None
+        seen, main, outbuildings = set(), [], []
+        clipped = False
+        for feature in features:
+            attrs = feature.get("attributes") or {}
+            identifier, kind = attrs.get("OBJECTID"), attrs.get("TYPE")
+            if type(identifier) is not int or identifier in seen or kind not in {"BLDG", "OUTBLDG"}:
+                return None
+            seen.add(identifier)
+            shape = to_ground(esri_polygon(feature.get("geometry")), latitude)
+            if shape.is_empty or not shape.is_valid or shape.area <= 0:
+                return None
+            overlap = parcel.intersection(shape)
+            # Do not assign slivers or predominantly neighboring outlines to the site.
+            if overlap.area < 10:
+                continue
+            if shape.area - overlap.area >= 10:
+                clipped = True
+            if overlap.area / shape.area >= 0.90:
+                (main if kind == "BLDG" else outbuildings).append(overlap)
+        if not main:
+            return None
+        area = unary_union(main).area
+        if not 0 < area <= parcel.area + 0.001:
+            return None
+        return {"parcel_number": parcel_id, "source_url": BUILDINGS_SOURCE,
+                "primary_map_outlines": len(main), "outbuilding_map_outlines": len(outbuildings),
+                "primary_overlap_sqft_approx": round(area),
+                "outlines_cross_mapped_boundary": clipped}
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError, GEOSException):
+        return None
 
 
 async def assessor_building_areas(client, parcel_id, civic_address):
