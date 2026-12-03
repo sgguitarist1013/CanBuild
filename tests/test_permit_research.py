@@ -347,3 +347,31 @@ async def test_cambridge_housing_rows_do_not_combine_separate_civic_scopes():
     assert [r["address"] for r in one["entries"]] == ["21 Hunting St"]
     assert "current_legal_units" not in parcel
     assert all("project_id%3D909" in r["source_url"] for r in parcel["entries"])
+
+
+@pytest.mark.anyio
+async def test_cambridge_completed_service_scope_is_not_occupancy_or_whole_project_cost():
+    row = {"id": "1155841", "full_address": "23 Hunting St, Cambridge, MA 02141",
+           "mbl": "36-13", "permit_type": "Electrical", "issue_date": "2025-03-18", "status": "Complete",
+           "building_permit": True, "new_service": True, "estimated_value": "32000",
+           "proposed_work_description": "wire new single family home to code"}
+    def handler(request):
+        assert "mbl='36-13'" in request.url.params["$where"]
+        return httpx.Response(200, json=[
+            row, row, {**row, "id": "5", "mbl": "36-31"},
+            {**row, "id": "6", "full_address": "25 Hunting St"}, {**row, "id": "7", "status": "Active"},
+            {**row, "id": "8", "building_permit": "true"}, {**row, "id": "9", "permit_type": "Gas"},
+            {**row, "id": "10", "issue_date": "2099-01-01"}, {**row, "id": "11"},
+            {**row, "id": "11", "status": "Cancelled"},
+        ])
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await permits.cambridge_electrical_index(client, "21-23 Hunting St", "36-13")
+        mismatch = await permits.cambridge_electrical_index(client, "21 Hunting St", "36-13")
+    assert result["status"] == "found"
+    assert result["entries"] == [{
+        "id": "1155841", "address": "23 Hunting St", "issued_on": "2025-03-18",
+        "applicant_trade_scope": "wire new single family home to code",
+        "declared_electrical_estimate": 32000,
+        "source_url": permits.CAMBRIDGE_ELECTRICAL_API + "?%24where=id%3D%271155841%27",
+    }]
+    assert mismatch["entries"] == []

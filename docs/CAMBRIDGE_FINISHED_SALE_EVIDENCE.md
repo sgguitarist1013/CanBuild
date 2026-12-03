@@ -98,3 +98,35 @@ The collapsed condo screen now checks up to 12 distinct parent lots per size wit
 [City FY2016–2027 assessment snapshots](https://data.cambridgema.gov/Assessing/Cambridge-Property-Database-FY2016-FY2027/eey2-rv59) show earlier, distinct nonnominal transfers on both Webster condo accounts. For `81-20-107`, the verified matching FY25 row reports November 15, 2021 Book 79137 p25, before the FY27 reported July 8, 2024 Book 82976 p171. For `81-20-204` the FY25 row reports February 23, 2021 Book 77038 p148, before November 12, 2024 Book 83461 p582. Its earlier snapshots lack stable parent identity, and the Feb. 2021 date predates the Nov. 2021 occupancy index; check whether deed chronology is accurate. Neither 2024 record belongs in a first-sale cohort without deed review. Assessor living areas are 795 and 568, vs 785 and 573 on the historical proposal, respectively.
 
 [PB316 City Trust packet](https://www.cambridgema.gov/-/media/files/cdd/housing/trust/2021/8%2C-d-%2C25%2C-d-%2C2021/20210825trustmeetingmaterials.pdf#page=6) confirms four project ownership units and a covenant recorded Aug. 11, 2017. The 2019 developer purchase form lists a notice and master covenant at 69759/427 and 69759/432; use as search leads until recorded documents are viewed. The older design highlights 102/208/305/402, not 107/204, but does not clear the selected units. [Cambridge City Trust packet](https://www.cambridgema.gov/-/media/files/cdd/housing/trust/2024/11%2C-d-%2C21%2C-d-%2C2024/trust_materials_11_21_2024.pdf#page=9) identifies three ownership units and May 4, 2022 covenant for the 1043–1059/1055 Cambridge project. The official lottery describes two two-bedrooms and one three-bedroom subject to resale restrictions. Three assessor records match the published lottery amounts, but Unit 204's City fields conflict in area/bedroom count with the lottery sheet; do not assume exact legal coverage based on amount. The 201 and 205 one-bedroom sale leads are not described by that lottery, which does not clear their deeds. No restricted or unidentified price enters market underwriting.
+
+### 21–23 Hunting: permit and transfer context checked December 3, 2026
+
+- The [City electrical entry 1155841](https://data.cambridgema.gov/resource/hvtc-3ab9.json?%24where=id%3D%271155841%27)
+  is an exact 23 Hunting / 36-13 match, issued March 18, 2025 and marked
+  Complete. It flags a related building permit and new electric service;
+  the applicant describes wiring a new single-family home. The $32,000 is
+  a trade estimate, not an invoiced cost or the redevelopment budget. It
+  does not resolve which 2023 housing permit scopes were built or establish
+  lawful occupancy, the state of the other building, or future service
+  capacity. Separate gas and mechanical records do not resolve building type.
+- The typed City's certificate, demolition, curb-cut and flood-compliance
+  index queries returned no exact subject match, which does not rule out
+  certificates, existing access, or approvals outside the digital records.
+  The City's December 2025 Water Department engineering update
+  [lists utility design feedback for the address](https://www.cambridgema.gov/-/media/files/waterdepartment/waterboardagendas/water_board_12026.pdf#page=14),
+  not a capacity determination or a final utility approval. The 2021 and
+  2023 excavation rows are public roadway stormwater and gas scopes, not
+  on-site development or excavation-cost evidence.
+- The historical municipal assessor series for PID 2056 connects older
+  "23 Hunting" and "21–23 Hunting" assessor addresses to the same map-lot
+  and to the May 2022 book/page, 80106/508. The
+  [mortgagee's 2024 public notice](https://www.pesco.com/servlet/PrepareDownloadContent.do?auctionId=9564&documentSerialNumber=4319.0#page=1)
+  independently references the same 2022 instrument and a 1969 plan
+  (11641/431), describes 70 feet of frontage and 63-foot sides, and was an
+  advertised sale, not proof a sale closed. The
+  [Registry's historical grantor index](https://massrods.com/files/MiddlesexSouth/Grantor%201968%20-%201973/Gober%20-%20Gywnn%20-%20Vol.%2018.pdf#page=93)
+  cross-references that plan for Hunting Street. Neither is the original
+  plan or a current survey. Neither establishes the 2025 transaction terms;
+  assessor index 84782/331 must stay out of market pricing pending deed
+  review. Do not treat an earlier advertised auction as current property
+  or ownership status.

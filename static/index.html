@@ -658,6 +658,23 @@ async function loadPermits() {
         section.append(line);
       }
     }
+    if(data.cambridge_electrical_index?.entries?.length){
+      const section=$('permitOccupancy');
+      const heading=document.createElement('strong');
+      heading.textContent='Completed electrical permit records';
+      const note=document.createElement('p');
+      note.textContent='A completed trade record does not establish construction completion, lawful occupancy, or utility capacity for a new project.';
+      section.append(heading,note);
+      for(const entry of data.cambridge_electrical_index.entries){
+        const line=document.createElement('p');
+        line.textContent=entry.id+' · '+entry.address+' · issued '+entry.issued_on+
+          '. Applicant’s electrical scope: '+entry.applicant_trade_scope+'. ';
+        if(entry.declared_electrical_estimate) line.append('Declared electrical estimate: '+
+          money(entry.declared_electrical_estimate)+'. Not a total project cost. ');
+        permitLink(line,'Exact City electrical permit',entry.source_url);
+        section.append(line);
+      }
+    }
     if(data.planning_decisions?.sources?.length){
       const planning=data.planning_decisions, section=$('permitPlanning');
       const heading=document.createElement('strong');

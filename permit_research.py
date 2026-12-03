@@ -21,6 +21,8 @@ CAMBRIDGE_ALTERATIONS_API = "https://data.cambridgema.gov/resource/qu2z-8suj.jso
 CAMBRIDGE_ALTERATIONS_DATA = "https://data.cambridgema.gov/d/qu2z-8suj"
 CAMBRIDGE_HOUSING_API = "https://data.cambridgema.gov/resource/6nxj-uqfe.json"
 CAMBRIDGE_HOUSING_DATA = "https://data.cambridgema.gov/d/6nxj-uqfe"
+CAMBRIDGE_ELECTRICAL_API = "https://data.cambridgema.gov/resource/hvtc-3ab9.json"
+CAMBRIDGE_ELECTRICAL_DATA = "https://data.cambridgema.gov/d/hvtc-3ab9"
 SOMERVILLE_CURRENT = "https://data.somervillema.gov/d/nneb-s3f7"
 SOMERVILLE_CURRENT_API = "https://data.somervillema.gov/resource/nneb-s3f7.json"
 SOMERVILLE_DATA = "https://data.somervillema.gov/d/vxgw-vmky"
@@ -263,12 +265,56 @@ async def cambridge_housing_index(client, address, parcel):
             "entries": entries}
 
 
+async def cambridge_electrical_index(client, address, parcel):
+    """Retain completed, building-linked service work as trade evidence only."""
+    identity = _cambridge_typed_identity(address, parcel)
+    empty = {"status": "needs_identity", "entries": [], "source_url": CAMBRIDGE_ELECTRICAL_DATA}
+    if not identity:
+        return empty
+    try:
+        data = await rows(client, CAMBRIDGE_ELECTRICAL_API, {
+            "$select": ("id,full_address,mbl,permit_type,issue_date,status,building_permit,new_service,"
+                        "estimated_value,proposed_work_description"),
+            "$where": f"mbl='{parcel}' AND building_permit=true AND new_service=true",
+            "$order": "issue_date DESC NULL LAST,id DESC", "$limit": 51,
+        })
+    except (httpx.HTTPError, TypeError, ValueError):
+        return {**empty, "status": "unavailable"}
+    if len(data) >= 51:
+        return {**empty, "status": "limited"}
+    found, conflicts = {}, set()
+    for row in data:
+        civic = _cambridge_typed_address(row, parcel, identity, "Electrical")
+        identifier = str(row.get("id") or "")
+        if not civic or not re.fullmatch(r"[0-9]{1,12}", identifier):
+            continue
+        issued = permit_date(row.get("issue_date"))
+        work = compact(row.get("proposed_work_description"), 350)
+        entry = None
+        if (row.get("building_permit") is True and row.get("new_service") is True
+                and compact(row.get("status"), 80).casefold() == "complete"
+                and issued and issued <= date.today().isoformat() and work):
+            amount = str(row.get("estimated_value") or "")
+            estimated = (_cambridge_whole_number(amount.split(".")[0], 1_000_000_000)
+                         if re.fullmatch(r"[0-9]{1,10}(?:\.00)?", amount) else None)
+            entry = {"id": identifier, "address": civic, "issued_on": issued,
+                     "applicant_trade_scope": work, "declared_electrical_estimate": estimated,
+                     "source_url": CAMBRIDGE_ELECTRICAL_API + "?" + urlencode({"$where": f"id='{identifier}'"})}
+        if identifier in found and found[identifier] != entry:
+            conflicts.add(identifier)
+        found[identifier] = entry
+    entries = [r for k, r in found.items() if r is not None and k not in conflicts][:5]
+    return {**empty, "status": "found" if entries else "conflicting" if conflicts else "no_matches",
+            "entries": entries}
+
+
 async def cambridge_history(client, report, address, parcel):
-    general, occupancy, alterations, housing = await asyncio.gather(
+    general, occupancy, alterations, housing, electrical = await asyncio.gather(
         cambridge_permits(client, parcel),
         cambridge_typed_index(client, address, parcel, certificate=True),
         cambridge_typed_index(client, address, parcel, certificate=False),
         cambridge_housing_index(client, address, parcel),
+        cambridge_electrical_index(client, address, parcel),
         return_exceptions=True,
     )
     if isinstance(general, Exception):
@@ -276,13 +322,14 @@ async def cambridge_history(client, report, address, parcel):
     else:
         found, match = general
         state = "needs_identity" if found is None else "found" if found else "no_matches"
-    occupancy, alterations, housing = (
+    occupancy, alterations, housing, electrical = (
         {"status": "unavailable", "entries": [], "source_url": source}
         if isinstance(item, Exception) else item
-        for item, source in zip((occupancy, alterations, housing),
-                               (CAMBRIDGE_CO_DATA, CAMBRIDGE_ALTERATIONS_DATA, CAMBRIDGE_HOUSING_DATA))
+        for item, source in zip((occupancy, alterations, housing, electrical),
+                               (CAMBRIDGE_CO_DATA, CAMBRIDGE_ALTERATIONS_DATA, CAMBRIDGE_HOUSING_DATA,
+                                CAMBRIDGE_ELECTRICAL_DATA))
     )
-    checked = {x["status"] for x in (occupancy, alterations, housing)}
+    checked = {x["status"] for x in (occupancy, alterations, housing, electrical)}
     if state != "found" and (checked & {"found", "limited"} or
                               (state == "unavailable" and checked & {"no_matches"})):
         state = "partial"
@@ -290,7 +337,7 @@ async def cambridge_history(client, report, address, parcel):
     return {**report, "status": state, "records": prioritize(list(seen.values())),
             "match_note": match, "checked_on": date.today().isoformat(),
             "occupancy_index": occupancy, "cambridge_alteration_index": alterations,
-            "cambridge_housing_index": housing}
+            "cambridge_housing_index": housing, "cambridge_electrical_index": electrical}
 
 
 async def somerville_permits(client, address):
