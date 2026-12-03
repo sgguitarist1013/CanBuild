@@ -533,7 +533,7 @@ To test a pre-digital path for the assessor-reported 1990 rear building,
 the text layers of official [Aldermen minutes](https://www.somervillema.gov/departments/city-council/city-council-archived-meeting-minutes)
 from 1989 through 1992 were checked for Gorham. No address-specific approval
 for 9 Gorham surfaced. The 1989 entry concerns a different zoning change that
-failed; the 1992 entry concerns 63 Gorham. These OCR minutes do not index
+failed; the 1991 entry concerns 63 Gorham. These OCR minutes do not index
 building permits or verify legal use. The [Somerville Public Library’s
 research guide](https://somervillepubliclibrary.org/books-movies-music-etc/local-history-collection/researching-homes-at-the-library/)
 describes older building-permit and jacket files without an address-searchable
