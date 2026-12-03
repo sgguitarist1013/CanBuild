@@ -1420,7 +1420,17 @@ function renderPartial(report) {
             row.textContent=[r.address+' · Unit '+r.unit,r.distance_miles+' mi',fmt(r.assessor_living_sqft)+' assessor living sq ft',
               Number.isInteger(r.full_baths)?r.full_baths+' full / '+(r.half_baths??'unknown')+' half baths':null,
               r.assessor_sale_date+' City-reported date','Book '+r.book+', page '+r.page+' (City reference)'].filter(Boolean).join(' · ')+' ';
-            permitLink(row,'City assessor row',r.assessor_record_url);list.append(row);
+            permitLink(row,'City assessor row',r.assessor_record_url);
+            const project=r.city_new_construction_context;
+            if(project?.status==='city_indexes_linked'){
+              const evidence=document.createElement('div');
+              const scope=project.certificate_scope==='entire_building'?'entire building':'floors/units';
+              evidence.textContent='City indexes show new construction and a '+scope+' occupancy entry dated '+
+                project.certificate_issue_date+'. Not a signed certificate or a verified comparable. ';
+              permitLink(evidence,'City housing project',project.project_source_url);
+              permitLink(evidence,'City occupancy index',project.occupancy_source_url);row.append(evidence);
+            }
+            list.append(row);
           }
         }
         permitLink(data,'City FY2027 assessor snapshot',result.source_url);

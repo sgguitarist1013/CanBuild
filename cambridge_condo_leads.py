@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 import httpx
 
 from cambridge_parcels import ASSESSOR, ASSESSOR_SOURCE, split_address
+from permit_research import CAMBRIDGE_CO_API, CAMBRIDGE_HOUSING_API
 from registry import reference_pair
 
 MAX_ROWS = 500
@@ -158,10 +159,103 @@ def _public_group(result, beds, area):
     return {**grouped, "records": picked, "radius_miles": radius, "distinct_parent_parcels": len(seen)}
 
 
+def _civic(value):
+    number, street = split_address(str(value or "").split(",", 1)[0])
+    return number, tuple(street or ())
+
+
+async def _project_rows(client, api, parcel_field, lots, select):
+    where = parcel_field + " IN (" + ",".join(f"'{lot}'" for lot in sorted(lots)) + ")"
+    try:
+        async with asyncio.timeout(5):
+            response = await client.get(api, params={"$where": where, "$select": select, "$limit": 241})
+            response.raise_for_status()
+            data = response.json()
+            if isinstance(data, list) and len(data) < 241 and all(isinstance(row, dict) for row in data):
+                return data
+    except (TimeoutError, httpx.HTTPError, ValueError, TypeError):
+        pass
+    return []
+
+
+def _project_context(lead, housing, occupancy):
+    """Affirmative index evidence only: no proof of legal use, sale eligibility or scope of a unit."""
+    lot, sale = lead["parent_parcel"], lead["assessor_sale_date"]
+    address = _civic(lead["address"])
+    if not all(address):
+        return None
+    projects = [r for r in housing if r.get("map_lot") == lot and _civic(r.get("address")) == address]
+    starts = [r for r in projects if r.get("permit_type") == "New Construction"
+              and _integer(r.get("prior_residential_units")) == 0]
+    if len(starts) != 1:
+        return None
+    start = starts[0]
+    project, order, year = (_integer(start.get(k)) for k in ("project_id", "permit_order", "year_permitted"))
+    if not project or not order or not year or not 1996 <= year <= int(sale[:4]):
+        return None
+    steps = [r for r in projects if _integer(r.get("project_id")) == project]
+    orders = [_integer(r.get("permit_order")) for r in steps]
+    if not all(orders) or len(orders) != len(set(orders)):
+        return None
+    found = []
+    for r in occupancy:
+        if (r.get("mbl") != lot or _civic(r.get("full_address")) != address
+                or r.get("permit_type") != "Certificate of Occupancy" or r.get("status") != "Complete"
+                or r.get("insp_temporary") not in (None, False) or r.get("is_related_to_bldg_permit") is not True):
+            continue
+        scope = {"Floors/Units": "floors_or_units", "Entire Building": "entire_building"}.get(r.get("type_cert_occ"))
+        ident, permit, units = (_integer(r.get(k)) for k in ("id", "bldg_permit_number", "num_residential_units"))
+        try:
+            issued = date.fromisoformat(str(r.get("issue_date")).split("T")[0])
+            permit_date = date.fromisoformat(str(r.get("bldg_permit_issue_date")).split("T")[0])
+        except ValueError:
+            continue
+        if not ident or not permit or not units or not scope or not (
+            permit_date.year == year and permit_date <= issued and issued.isoformat() <= sale
+        ):
+            continue
+        # Reconcile against the last same-project stage visible by certificate year,
+        # not the sum of unit counts across demolition, construction and amendments.
+        stages = [step for step in steps if (_integer(step.get("permit_order")) or 0) >= order
+                  and year <= (_integer(step.get("year_permitted")) or 0) <= issued.year]
+        final_stage = max(stages, key=lambda step: _integer(step["permit_order"]))
+        if _integer(final_stage.get("permitted_residential_units")) != units:
+            continue
+        found.append({"status": "city_indexes_linked", "certificate_scope": scope,
+                      "certificate_issue_date": issued.isoformat(),
+                      "city_index_residential_units": units, "linked_building_permit": permit,
+                      "project_source_url": CAMBRIDGE_HOUSING_API + "?" + urlencode(
+                          {"$where": f"map_lot='{lot}' AND project_id={project}"}),
+                      "occupancy_source_url": CAMBRIDGE_CO_API + "?" + urlencode({"$where": f"id='{ident}'"})})
+    return found[0] if len(found) == 1 else None
+
+
+async def _add_project_context(client, groups):
+    leads = [r for group in groups for r in group["records"]
+             if re.fullmatch(r"[0-9]+[A-Za-z]?-[0-9]+[A-Za-z]?", r["parent_parcel"])]
+    lots = {r["parent_parcel"] for r in leads}
+    if not lots:
+        return
+    housing, occupancy = await asyncio.gather(
+        _project_rows(client, CAMBRIDGE_HOUSING_API, "map_lot", lots,
+                      "map_lot,address,project_id,permit_order,year_permitted,permit_type,"
+                      "prior_residential_units,permitted_residential_units"),
+        _project_rows(client, CAMBRIDGE_CO_API, "mbl", lots,
+                      "id,mbl,full_address,permit_type,status,insp_temporary,is_related_to_bldg_permit,type_cert_occ,"
+                      "bldg_permit_number,bldg_permit_issue_date,issue_date,num_residential_units"),
+    )
+    for lead in leads:
+        context = _project_context(lead, housing, occupancy)
+        if context:
+            lead["city_new_construction_context"] = context
+
+
 async def hunting_public_research(client, parcel, civic_address, lat, lon):
     targets = hunting_research_targets(parcel, civic_address)
     groups = await asyncio.gather(*(find(client, parcel=parcel, lat=lat, lon=lon, beds=beds, area=area)
                                     for beds, area in targets))
+    public_groups = [_public_group(g, *target) for g, target in zip(groups, targets)]
+    await _add_project_context(client, public_groups)
     return {"status": "research_only" if any(g["status"] == "assessor_leads_only" for g in groups) else "unavailable",
             "parcel_number": parcel, "source_url": ASSESSOR_SOURCE,
-            "groups": [_public_group(g, *target) for g, target in zip(groups, targets)]}
+            "groups": public_groups}

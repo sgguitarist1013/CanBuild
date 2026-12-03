@@ -94,3 +94,54 @@ def test_condo_endpoint_rechecks_municipal_parcel_before_search(monkeypatch):
     result = client.get(endpoint, params={"parcel": "36-13", "address": "21-23 Hunting St"}).json()
     assert result["status"] == "unavailable" and not result["groups"]
     assert visited == ["21-23 Hunting St, Cambridge, MA"]
+
+
+def test_crosswalk_requires_matching_civic_lot_chronology_and_final_unit_count():
+    from cambridge_condo_leads import _project_context
+
+    lead = {"parent_parcel": "36-116", "address": "747 Cambridge Street",
+            "assessor_sale_date": "2025-12-02", "assessor_year_built": 1873}
+    initial = {"map_lot": "36-116", "address": "747 Cambridge St", "project_id": "825",
+               "permit_order": "1", "year_permitted": "2021", "permit_type": "New Construction",
+               "prior_residential_units": "0", "permitted_residential_units": "6"}
+    amended = {**initial, "permit_order": "2", "year_permitted": "2024",
+               "permit_type": "Application to Modify Building Plans", "permitted_residential_units": "7"}
+    co = {"mbl": "36-116", "full_address": "747 Cambridge St, Cambridge, MA",
+          "permit_type": "Certificate of Occupancy", "status": "Complete", "is_related_to_bldg_permit": True,
+          "type_cert_occ": "Floors/Units", "id": "1188383", "bldg_permit_number": "115390",
+          "num_residential_units": "7", "issue_date": "2025-11-04T00:00:00.000",
+          "bldg_permit_issue_date": "2021-10-18T00:00:00.000"}
+    evidence = _project_context(lead, [initial, amended], [co])
+    assert evidence["city_index_residential_units"] == 7
+    assert evidence["certificate_scope"] == "floors_or_units"
+    assert evidence["linked_building_permit"] == 115390
+    assert "project_id%3D825" in evidence["project_source_url"]
+    assert "1188383" in evidence["occupancy_source_url"]
+    for update in ({"num_residential_units": "6"}, {"mbl": "36-14"}, {"full_address": "749 Cambridge St"},
+                   {"insp_temporary": True}, {"issue_date": "2025-12-03"}, {"status": "Pending"},
+                   {"type_cert_occ": "Temporary"}, {"bldg_permit_issue_date": "2024-05-02"}):
+        assert _project_context(lead, [initial, amended], [{**co, **update}]) is None
+    assert _project_context(lead, [initial, amended, initial], [co]) is None
+    assert _project_context(lead, [initial, amended], [co, {**co, "id": "123"}]) is None
+    assert _project_context(lead, [amended], [co]) is None
+
+
+def test_city_crosswalk_failure_leaves_assessor_research_intact():
+    from cambridge_condo_leads import _add_project_context
+
+    record = {"parent_parcel": "36-14", "address": "145 Willow St",
+              "assessor_sale_date": "2024-04-05"}
+    seen = set()
+
+    def respond(request):
+        seen.add(request.url.path)
+        assert "'36-14'" in request.url.params["$where"]
+        assert "36-14-1" not in request.url.params["$where"]
+        return httpx.Response(503)
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            await _add_project_context(client, [{"records": [record, record]}])
+
+    asyncio.run(check())
+    assert len(seen) == 2 and "city_new_construction_context" not in record

@@ -46,3 +46,27 @@ The scoped CO index now preserves the City's stated certificate type. For exampl
 ### Dec. 3 screening: current online basemap, not existing legal buildings
 
 The [City BASEMAP Buildings layer](https://www.cambridgema.gov/gis/gisdatadictionary/basemap/basemap_buildings) intersects exact map-lot 36-13. City feature 7315 has approximately 1,095 square feet inside the mapped lot (about 94% of the outline) and 17955 has about 898 square feet inside (essentially all). Union area is about 1,993 square feet. Feature 941 is a separate outbuilding outline about 85 square feet inside the lot; it is not included in the primary area. Feature 7341 has only about 2 square feet of overlap and is not attributed to the parcel. The feed is a photogrammetric map, not a current as-built certification, survey, evidence of encroachment or permission to build. In particular, this is not the qualifying open-space area and does not validate a four-story test fit. Do not infer project 909 was completed from these outlines or match a building to either 2023 permit without independent evidence.
+
+### 145 Willow: new construction despite legacy tax-card year
+
+City housing project 877 for 36-14 identifies demolition and three-family
+replacement (2022). The city occupancy index 240643 lists a September 12, 2023
+Floors/Units entry for permit 148371, three residences and one parking space
+onsite. It reports 1,030 net square feet on the first floor for Unit 1 versus
+1,004 living square feet in the FY2027 assessor row (1873 assessor year).
+Area definitions and any garage rights remain unreconciled. City plan
+amendment [241678](https://data.cambridgema.gov/resource/tdg3-whvc.json?$where=id%3D%27241678%27)
+issued February 26, 2024, says no added units and records window, ramp overhang,
+and parking-width/access changes. Assessor-reported April 5, 2024 last-sale
+reference 82641/125 is still not independently Registry-confirmed. This is not
+a vetted price input. Neither the applicant's area field nor the occupancy
+index is a substitute for plans, a signed certificate or title review.
+
+The collapsed research panel now batches only displayed condo parents across
+the City housing and occupancy indexes. It links affirmative new-construction
+context only after civic/parcel matching, matching permit year, a complete
+issued occupancy index entry no later than the reported sale, and a count
+consistent with the same project's indexed stages. Empty, incomplete or
+conflicting index results do not classify a building as older or renovated.
+The crosswalk does not confirm a signed certificate, a unit's scope or terms,
+restrictions, comparability, or projected sellout.

@@ -235,7 +235,7 @@ async def cambridge_nearby_condo_research(address: str = Query(min_length=3, max
     if "," in address or not cambridge_condo_leads.hunting_research_targets(parcel, address):
         return {**empty, "status": "not_configured"}
     try:
-        async with asyncio.timeout(19), httpx.AsyncClient() as client:
+        async with asyncio.timeout(24), httpx.AsyncClient() as client:
             match = await cambridge_parcels.lookup(client, address + ", Cambridge, MA")
             if not match or match[0].get("parcel_number") != parcel:
                 return empty
