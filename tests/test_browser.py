@@ -682,6 +682,8 @@ def test_somerville_assessor_card_separates_structures_from_approved_units(page,
     }, "whole_parcel_sales_review_needed": True,
         "whole_parcel_sales_screen": {"status": "checked", "indexed_leads": 1, "radius_miles": 1,
           "source_url": "https://www.somervillema.gov",
+          "matching_leads": [{"address": "12 EXAMPLE ST", "distance_miles": .12,
+             "source_url": "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=5555"}],
           "nearest_exclusion": {"reason": "outside_living_area_tolerance", "address": "156 ALBION ST",
             "distance_miles": 0.918, "living_area_difference_pct": 20.7,
             "source_url": "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=6534"}},
@@ -706,6 +708,9 @@ def test_somerville_assessor_card_separates_structures_from_approved_units(page,
     expect(page.locator("#partialValue").get_by_role("link", name="City assessor card")).to_have_attribute(
         "href", "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=6534")
     panel = page.locator("#partialValue")
+    expect(panel).to_contain_text("still need deed and condition review")
+    expect(panel.get_by_role("link", name="12 EXAMPLE ST (0.12 mi) · assessor card")).to_have_attribute(
+        "href", "https://gis.vgsi.com/somervillema/Parcel.aspx?pid=5555")
     expect(panel.get_by_text("53 Paulina St", exact=False)).to_be_hidden()
     panel.get_by_text("Nearby multifamily sales for context").click()
     expect(panel).to_contain_text("not direct matches for the full property and do not set its value")

@@ -343,12 +343,17 @@ async def whole_parcel_sales_screen(client, parcel, polygon, latitude, subject_c
     today = today or date.today()
     cutoff = (today - timedelta(days=1096)).isoformat()
     limit = 25
+    radius = source["radius_miles"]
+    dx, dy = radius / (68 * cos(radians(center.y))), radius / 68
     async def municipal_rows():
         return await query(client, {
             "where": ("PolyType = 'PARCEL' AND PCC = '1090' AND SALE_VALID = 'Q'"
                       f" AND SALE_PRICE >= 10000 AND SALE_DATE >= timestamp '{cutoff} 00:00:00'"),
             "outFields": "MBL,TaxParMBL,AddNum,Street,PCC,SALE_DATE,SALE_VALID,SALE_PRICE,AV_PID,BOOK_PAGE",
             "outSR": 4326, "returnGeometry": "true", "resultRecordCount": limit,
+            "geometry": f"{center.x-dx},{center.y-dy},{center.x+dx},{center.y+dy}",
+            "inSR": 4326, "geometryType": "esriGeometryEnvelope",
+            "spatialRel": "esriSpatialRelIntersects",
         })
 
     data, subject = await asyncio.gather(municipal_rows(), asyncio.shield(subject_card_task))
@@ -382,11 +387,12 @@ async def whole_parcel_sales_screen(client, parcel, polygon, latitude, subject_c
         if pid in leads:
             ambiguous.add(pid)
             continue
-        leads[pid] = (distance, f"{raw['AddNum']} {raw['Street']}", pid, raw.get("AV_PID"), parcel_area_sqft(f))
+        leads[pid] = (distance, f"{raw['AddNum']} {raw['Street']}", pid, raw.get("AV_PID"),
+                      parcel_area_sqft(f), sold, registry.reference_pair(raw.get("BOOK_PAGE")))
     ordered = sorted(entry for pid, entry in leads.items() if pid not in ambiguous)
-    screened, rejected = 0, []
+    screened, rejected, pending = 0, [], []
     async def check(lead):
-        distance, address, pid, card_pid, lot = lead
+        distance, address, pid, card_pid, lot, sold, reference = lead
         card = await retrieve_card(client, pid, address, card_pid)
         if not card:
             return None
@@ -409,7 +415,10 @@ async def whole_parcel_sales_screen(client, parcel, polygon, latitude, subject_c
                 or abs(profile["reported_half_baths"] - subject_profile["reported_half_baths"]) > 1):
             reason = "different_room_counts"
         else:
-            return {"reason": "needs_deed_and_condition"}
+            return {"reason": "needs_deed_and_condition", "address": address,
+                    "source_url": card["source_url"], "distance_miles": round(distance, 3),
+                    "assessor_living_sqft": candidate_area, "assessor_sale_date": sold.isoformat(),
+                    "assessor_deed_reference": (f"{reference[0]}/{reference[1]}" if reference else None)}
         return {"reason": reason, "address": address, "source_url": card["source_url"],
                 "distance_miles": round(distance, 3),
                 "living_area_difference_pct": round(delta * 100, 1)}
@@ -421,13 +430,14 @@ async def whole_parcel_sales_screen(client, parcel, polygon, latitude, subject_c
             further_review += 1
         elif review["reason"] == "needs_deed_and_condition":
             screened += 1
+            pending.append(review)
             further_review += 1
         else:
             screened += 1
             rejected.append(review)
     return {**source, "status": "checked", "indexed_leads": len(leads),
             "screened_cards": screened, "further_review": further_review,
-            "nearest_exclusion": rejected[0] if rejected else None}
+            "nearest_exclusion": rejected[0] if rejected else None, "matching_leads": pending[:4]}
 
 
 # Reviewed Middlesex South Recorded Land index entries, not deed-image or

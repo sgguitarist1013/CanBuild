@@ -1395,6 +1395,13 @@ function renderPartial(report) {
         ', outside the 15% band. ');
       permitLink(value,'City assessor card',closest.source_url);
     }
+    const leads=wholeScreen.matching_leads||[];
+    if(leads.length){
+      value.append(' '+leads.length+' possible whole-property match(es) still need deed and condition review. ');
+      for(const lead of leads){
+        permitLink(value,lead.address+' ('+lead.distance_miles+' mi) · assessor card',lead.source_url);
+      }
+    }
     permitLink(value,'City sales index',wholeScreen.source_url);
   }
   if(wholeParcelReview&&record?.match==='verified_address'&&record.parcel_number&&record.assessor_site_address){

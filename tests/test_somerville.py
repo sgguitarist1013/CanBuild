@@ -99,26 +99,36 @@ async def test_whole_parcel_sale_screen_filters_combined_card_area_and_keeps_pri
     bad_card = {"source_url": somerville_assessor.card_url(6534),
                 "buildings": [{"living_sqft": 4050}, building(614, 1, 2)]}
     async def rows(_client, params):
+        assert "geometry" in params
         assert "PCC = '1090'" in params["where"]
         assert "LIVING_AREA" not in params["where"]
         raw = {"MBL": "34-D-7", "TaxParMBL": "34-D-7", "AddNum": "156", "Street": "ALBION ST",
                "PCC": "1090", "SALE_DATE": "2026-05-07", "SALE_VALID": "Q", "SALE_PRICE": 1230000, "AV_PID": 6534}
         return {"features": [
             {"attributes": raw, "centroid": {"x": -71.111, "y": 42.4}},
+            {"attributes": {**raw, "MBL": "17-A-24", "TaxParMBL": "17-A-24",
+                "AddNum": "24", "Street": "GORHAM ST", "AV_PID": 5555, "BOOK_PAGE": "84805/0062"},
+             "centroid": {"x": -71.1115, "y": 42.3987}},
             {"attributes": {**raw, "MBL": "UNIT"}, "centroid": {"x": -71.111, "y": 42.4}},
             {"attributes": {**raw, "MBL": "FAR", "TaxParMBL": "FAR"}, "centroid": {"x": -71.55, "y": 42.4}},
         ]}
     async def card(_client, parcel, address, pid):
+        if (parcel, address, pid) == ("17-A-24", "24 GORHAM ST", 5555):
+            return {**subject_card, "source_url": somerville_assessor.card_url(pid)}
         assert (parcel, address, pid) == ("34-D-7", "156 ALBION ST", 6534)
         return bad_card
     monkeypatch.setattr(s, "query", rows)
+    monkeypatch.setattr(s, "parcel_area_sqft", lambda _: 4900)
     monkeypatch.setattr(somerville_assessor, "retrieve_card", card)
     monkeypatch.setattr(municipal_zoning, "lonlat_geometry", lambda *_: box(-71.112, 42.398, -71.110, 42.399))
     provided = asyncio.get_running_loop().create_future()
     provided.set_result(subject_card)
     result = await s.whole_parcel_sales_screen(None, subject, box(0, 0, 10, 10), 42.4, provided, today=today)
     assert result["status"] == "checked"
-    assert result["indexed_leads"] == result["screened_cards"] == 1 and result["further_review"] == 0
+    assert result["indexed_leads"] == result["screened_cards"] == 2 and result["further_review"] == 1
+    assert result["matching_leads"] == [{"reason": "needs_deed_and_condition", "address": "24 GORHAM ST",
+        "source_url": somerville_assessor.card_url(5555), "distance_miles": .029, "assessor_living_sqft": 3863,
+        "assessor_sale_date": "2026-05-07", "assessor_deed_reference": "84805/62"}]
     assert result["nearest_exclusion"]["reason"] == "outside_living_area_tolerance"
     assert result["nearest_exclusion"]["living_area_difference_pct"] == 20.7
     assert "sale_price" not in result["nearest_exclusion"]
