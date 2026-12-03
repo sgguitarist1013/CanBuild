@@ -1072,3 +1072,27 @@ def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page,
     expect(panel).to_contain_text("not verified comparables")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
     assert len(seen) == 1 and "parcel=36-13" in seen[0]
+
+def test_somerville_other_building_certificates_stay_separate(page, app_url):
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "parcel_record": {"match": "verified_address", "parcel_number": "12-C-1",
+                                          "assessor_site_address": "1004 BROADWAY"},
+        "permit_coverage": {"municipality": "Somerville", "coverage_note": "Not proof of occupancy."},
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.route("**/api/permits?*", lambda route: route.fulfill(json={"status": "found", "records": [],
+        "occupancy_index": {"status": "found", "entries": [{"id": "CO26-000032", "address": "1004 Broadway",
+            "classification": "issued_index_entry", "date": "2026-10-30"}],
+            "other_addresses_on_same_city_parcel": [{"id": "CO26-000034", "address": "10 Corinthian Rd",
+                "status": "Approved/Waiting for Payment", "classification": "not_confirmed_issued"}]},
+    }))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("1004 Broadway, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    page.get_by_text("Building permits and applications").click()
+    panel = page.locator("#permitOccupancy")
+    expect(panel).to_contain_text("1004 Broadway · City index records issuance 2026-10-30")
+    expect(panel).to_contain_text("Other addresses on the same City parcel")
+    expect(panel).to_contain_text("Do not add their unit counts")
+    expect(panel).to_contain_text("10 Corinthian Rd · Not verified issued (city status: Approved/Waiting for Payment)")
+    expect(page.locator("#results")).to_be_hidden()

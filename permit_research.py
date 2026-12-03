@@ -448,33 +448,57 @@ async def somerville_occupancy_index(client, address, parcel):
         "$where": f"upper(parcel_number) like '{prefix}-%' AND application_type='Certificate of Occupancy'",
         "$order": "issue_date DESC NULL LAST,application_number DESC", "$limit": 51,
     })
-    unique = {}
+    unique, other, exact_parent_keys = {}, {}, set()
+    today = date.today().isoformat()
     for r in data:
         addr = compact(r.get("application_address"), 180)
+        key = compact(r.get("parcel_number"), 40).upper()
+        civic = street_tokens(addr.split(",", 1)[0])
         if (r.get("application_type") != "Certificate of Occupancy"
-                or not compact(r.get("parcel_number"), 40).upper().startswith(prefix + "-")
-                or street_tokens(addr.split(",", 1)[0]) != street):
+                or not key.startswith(prefix + "-") or len(civic) < 2
+                or not re.fullmatch(r"[0-9]+[A-Z]?", civic[0])):
             continue
+        exact = civic == street
+        if exact:
+            exact_parent_keys.add(key)
         identifier = compact(r.get("application_number"), 80)
         if not re.fullmatch(r"CO[0-9]{2}-[0-9]+", identifier):
             continue
         status = compact(r.get("status"), 80)
         issued = permit_date(r.get("issue_date"))
-        entry = {"id": identifier, "status": status, "date": issued,
-                 "classification": "issued_index_entry" if status.casefold() == "issued" and issued else "not_confirmed_issued",
+        entry = {"id": identifier, "status": status, "date": issued, "address": addr,
+                 "classification": "issued_index_entry" if (status.casefold() == "issued" and issued
+                                                            and issued <= today) else "not_confirmed_issued",
                  "source_url": SOMERVILLE_CURRENT_API + "?" + urlencode({"application_number": identifier})}
         description = compact(r.get("project_description_or_business_name"), 6000)
         if description:
             entry["city_scope_excerpt"] = description[:350] + ("…" if len(description) > 350 else "")
             entry["restriction_mentioned"] = bool(re.search(
                 r"\bsuspend(?:ed|s|ing)?\b|\bsuspension\b|\btemporary certificate\b|\bconditional occupancy\b", description, re.I))
-        previous = unique.get(identifier)
+        index = unique if exact else other.setdefault(key, {})
+        previous = index.get(identifier)
         if previous is not None and previous != entry:
             entry = {"id": identifier, "status": "", "date": None,
                      "classification": "conflicting_index_entries", "source_url": entry["source_url"]}
-        unique[identifier] = entry
-    return {"status": "limited" if len(data) >= 51 else "found" if unique else "no_matches",
-            "entries": list(unique.values())[:8]}
+        index[identifier] = entry
+    result = {"status": "limited" if len(data) >= 51 else "found" if unique else "no_matches",
+              "entries": list(unique.values())[:8]}
+    # A separate civic address can have a distinct building and approval on a
+    # shared parent. No sibling inference from a prefix, ambiguous full parcel,
+    # truncated results, or an exact address with no certificate entry.
+    if result["status"] == "found" and len(exact_parent_keys) == 1:
+        full_key = next(iter(exact_parent_keys))
+        if full_key == prefix + "-000000":
+            related = other.get(full_key, {})
+            for identifier in unique.keys() & related.keys():
+                entry = unique[identifier]
+                unique[identifier] = {"id": identifier, "status": "", "date": None,
+                                      "classification": "conflicting_index_entries", "source_url": entry["source_url"]}
+            result["entries"] = list(unique.values())[:8]
+            siblings = [r for k, r in related.items() if k not in unique and r.get("address")]
+            if siblings:
+                result["other_addresses_on_same_city_parcel"] = siblings[:8]
+    return result
 
 
 async def somerville_history(client, report, address, parcel):

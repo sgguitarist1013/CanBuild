@@ -94,12 +94,21 @@ async def test_targeted_occupancy_lookup_requires_both_ids_and_real_issuance():
             dict(common, application_number="CO26-000035", issue_date=None),
             dict(common, application_number="CO26-000033", application_address="1006 Broadway, Somerville"),
             dict(common, application_number="CO26-000036", parcel_number="012-C-00002-000000"),
+            dict(common, application_number="CO26-000037", parcel_number="012-C-00001-000001",
+                 application_address="10 Corinthian Road, Somerville"),
+            dict(common, application_number="CO26-000038", issue_date="2099-01-01",
+                 application_address="12 Corinthian Road, Somerville"),
         ])
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         report = await permits.somerville_occupancy_index(client, "1004 Broadway", "12-C-1")
+        no_exact = await permits.somerville_occupancy_index(client, "8 Corinthian Road", "12-C-1")
     assert [r["id"] for r in report["entries"]] == ["CO26-000032", "CO26-000034", "CO26-000035"]
     assert [r["classification"] for r in report["entries"]] == ["issued_index_entry", "not_confirmed_issued", "not_confirmed_issued"]
     assert "lawful_existing_use" not in report
+    siblings = report["other_addresses_on_same_city_parcel"]
+    assert [r["id"] for r in siblings] == ["CO26-000033", "CO26-000038"]
+    assert [r["classification"] for r in siblings] == ["issued_index_entry", "not_confirmed_issued"]
+    assert no_exact == {"status": "no_matches", "entries": []}
 
 
 @pytest.mark.anyio

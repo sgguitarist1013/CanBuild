@@ -610,6 +610,20 @@ async function loadPermits() {
         permitLink(line,'Exact city index entry',entry.source_url);
         section.append(line);
       }
+      if(index.other_addresses_on_same_city_parcel?.length){
+        const title=document.createElement('strong');
+        title.textContent='Other addresses on the same City parcel';
+        const caution=document.createElement('p');
+        caution.textContent='These entries are for other addresses. Do not add their unit counts or use them as occupancy evidence for the searched address.';
+        section.append(title,caution);
+        for(const item of index.other_addresses_on_same_city_parcel){
+          const line=document.createElement('p');
+          const status=item.classification==='issued_index_entry'?'City index records issuance '+item.date:
+            'Not verified issued'+(item.status?' (city status: '+item.status+')':'');
+          line.textContent=item.id+' · '+item.address+' · '+status+'. ';
+          permitLink(line,'Other address’s City record',item.source_url);section.append(line);
+        }
+      }
       permitLink(section,'City application index ↗',index.source_url);
     }
     if(data.cambridge_alteration_index?.entries?.length){

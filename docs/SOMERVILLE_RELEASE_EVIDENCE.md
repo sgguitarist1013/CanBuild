@@ -469,3 +469,38 @@ City bond statement's $576,595 record for the 2023 remodel. Do not infer
 issuance or use either number as a 9 Gorham cost input. Distinguish conflicts
 from scope-specific, linked records (for example the shared site scope at
 15 Stickney), without totaling unrelated or overlapping amounts.
+
+### Nearby finished-sale routing: Broadway/Corinthian versus Foskett
+
+Dec. 3 live City application export maps 1004 and 1006 Broadway and 10 and 12
+Corinthian to the same historical full City record `012-C-00001-000000`.
+Scope-specific City occupancy index entries are different: CO26-000032
+(1004) Oct. 30, CO26-000033 (1006) Nov. 3, and CO26-000035 (12 Corinthian)
+Oct. 28 marked issued in 2026. CO26-000034 (10 Corinthian) is
+Approved/Waiting for Payment without an issue date. None is the signed
+underlying certificate. A single parent cannot serve as multiple independent
+projects, and another address’s certificate cannot verify the requested
+building. The app separates other address findings on a positively matched
+City parent from exact-address entries and does not sum them.
+
+The [state AAB August 10 meeting minutes, PDF p. 11](https://www.mass.gov/doc/aab-minutes-august-10-2026/download#page=11)
+record the conditional relief votes for 10 and 12 Corinthian and 1004
+Broadway, not proof conditions were met. 1006 Broadway had its own
+[February 23 AAB vote](https://www.mass.gov/doc/architectural-access-board-minutes-22326/download#page=20)
+and was not heard again at the August hearing per the
+[state hearing packet, p. 2](https://www.mass.gov/doc/v26-022-1004-broadway-somerville-hearing-packet/download#page=2).
+These are building-specific accessibility proceedings, not zoning or
+ownership findings. Review final signed documents and as-built plans before
+assuming costs or features. The Nov. 4 reported 1004-B and Nov. 3 reported
+12A marketing sales are verification leads only; unit deed, terms and area
+are not cleared and both are the same project.
+
+At 12 Foskett (24-A-10) the City's 2025 permit B24-001352 scopes an
+existing-building renovation; conversion board minutes put Units 1–2 and
+Unit 3 on different paths. CO26-000178 in the latest City export read
+Under Review (coverage caveat: City's last disclosed data cutoff is Nov. 3).
+A later marketed sale says Nov. 25 for Unit 2; September was reported as
+both pending and sold by different listing feeds, so do not infer two sales
+or substitute a listing date for a deed. 12 Foskett Unit 2 stays a renovation
+sale lead, not ground-up or an eligible comparable. The Registry search form
+again rendered blank; no new deed terms were obtained.
