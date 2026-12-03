@@ -142,8 +142,11 @@ def test_report_is_released_only_after_every_required_stage_is_supported():
         "retain_renovate": {"status": "not_feasible", "evidence": {"legal": reviewed("prohibited")}},
         "add_convert": {"status": "not_feasible", "evidence": {"physical": reviewed("does_not_fit")}},
         "rebuild": {"status": "by_right", "acquisition_basis": 1_100_000,
+                    "exit_strategy": "separate_condo_sales",
                     "evidence": {"legal": reviewed("by_right"), "physical": reviewed("fits"),
-                                 "finished_value": reviewed("supported"), "costs": reviewed("supported")},
+                                 "sale_disposition": reviewed("separate_condo_conveyance_supported"),
+                                 "finished_value": {**reviewed("supported"), "pricing_basis": "separate_condo_sales"},
+                                 "costs": reviewed("supported")},
                     "pro_forma": {"base": case(2_200_000, 1_500_000), "downside": case(2_000_000, 1_800_000)},
                     "cost_lines": [{"name": "As-is acquisition basis", "base": 1_100_000, "downside": 1_100_000},
                                    {"name": "All other modeled costs", "base": 400_000, "downside": 700_000}]},
@@ -155,6 +158,7 @@ def test_report_is_released_only_after_every_required_stage_is_supported():
     comparison = released["developer_comparison"]
     assert comparison["selected_use"] == "rebuild"
     assert len(comparison["paths"]) == 4 and comparison["paths"][-1]["pro_forma"]["base"]["profit"] == 700_000
+    assert comparison["paths"][-1]["exit_strategy"] == "separate_condo_sales"
     assert "evidence" not in str(comparison)
     complete["redevelopment"]["reviewed_options"]["rebuild"]["cost_lines"][1]["base"] -= 1
     assert not public_report(complete)["ready"]

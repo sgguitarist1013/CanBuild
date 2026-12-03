@@ -65,3 +65,12 @@ first unit plus $50 for each additional unit. These reference fees are not
 automatically added to the study's soft costs or the internal model's permitting
 allowance. A project budget must avoid counting the same permit costs twice and
 account for any distinct trade, utility, and review fees separately.
+
+For each reviewed by-right sale option, declare `exit_strategy` as
+`whole_property_sale`, `separate_condo_sales`, or `separate_lot_sales`.
+Evidence must include a separate parcel-reviewed `sale_disposition`
+with the corresponding conveyance finding, and the `finished_value`
+record's `pricing_basis` must match the strategy. A building or occupancy
+permit is not separate sale evidence. Keep rental-only programs out of
+this sale comparison unless an independently reviewed whole-property exit
+and matching valuation support the economics.

@@ -18,9 +18,11 @@ def case(gross, cost):
 
 
 def by_right(base, down):
-    return {"status": "by_right", "acquisition_basis": 10,
+    return {"status": "by_right", "acquisition_basis": 10, "exit_strategy": "whole_property_sale",
             "evidence": {"legal": check("by_right"), "physical": check("fits"),
-                         "finished_value": check("supported"), "costs": check("supported")},
+                         "finished_value": {**check("supported"), "pricing_basis": "whole_property_sale"},
+                         "sale_disposition": check("whole_property_conveyance_supported"),
+                         "costs": check("supported")},
             "pro_forma": {"base": case(base, 20), "downside": case(down, 25)}}
 
 
@@ -63,3 +65,24 @@ def test_neighbor_costs_bad_basis_inverted_downside_and_bad_arithmetic_block_ran
             row = row[part]
         row[key] = value
         assert compare_uses(PARCEL, MARKET, options)["pending_paths"] == ["retain_renovate"]
+
+
+def test_separate_unit_sellout_needs_distinct_parcel_review_and_matching_price_basis():
+    path = by_right(40, 35)
+    path["exit_strategy"] = "separate_condo_sales"
+    options = {"retain_renovate": excluded(), "add_convert": path, "rebuild": excluded()}
+    for change in [
+        None,
+        check("whole_property_conveyance_supported"),
+        check("permitted_to_build_or_rent"),
+        {**check("separate_condo_conveyance_supported"), "parcel_number": "nearby-project"},
+        {**check("separate_condo_conveyance_supported"), "verification": "unreviewed"},
+    ]:
+        path["evidence"]["sale_disposition"] = change
+        assert compare_uses(PARCEL, MARKET, options)["pending_paths"] == ["add_convert"]
+    path["evidence"]["sale_disposition"] = check("separate_condo_conveyance_supported")
+    assert compare_uses(PARCEL, MARKET, options)["pending_paths"] == ["add_convert"]
+    path["evidence"]["finished_value"]["pricing_basis"] = "separate_condo_sales"
+    assert compare_uses(PARCEL, MARKET, options)["selected_use"] == "add_convert"
+    del path["exit_strategy"]
+    assert compare_uses(PARCEL, MARKET, options)["pending_paths"] == ["add_convert"]

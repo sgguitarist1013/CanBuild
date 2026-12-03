@@ -538,3 +538,54 @@ building permits or verify legal use. The [Somerville Public Library’s
 research guide](https://somervillepubliclibrary.org/books-movies-music-etc/local-history-collection/researching-homes-at-the-library/)
 describes older building-permit and jacket files without an address-searchable
 public feed for those files. No outside request was submitted.
+
+## Cottage sale and conversion evidence, December 3, 2026
+
+The [state ADU FAQ](https://www.mass.gov/info-details/accessory-dwelling-unit-adu-faqs)
+distinguishes the state right to create or rent a protected ADU from
+condominium conversion law. Do not price a potential cottage as an
+independently saleable unit based on the ADU rules, zoning, a building
+permit, or a neighboring project. The developer comparison now requires
+a reviewed parcel-specific conveyance basis and finished-sale evidence
+matching that revenue strategy (whole property, separate condo units, or
+separate lots). For separate condo sales, review the actual unit definitions,
+local conversion path, applicable title restrictions, and conveyance record
+or reviewed approval path before using that revenue. This is an underwriting
+gate, not a blanket prohibition on separate sales.
+
+Sources checked for comparable project scopes:
+- **21–23 Francesca, 20-C-9:** the City GIS references a $1.425M transfer
+  on January 27, 2021 (76807/48); older than the three-year sale window.
+  The [City staff memo for P&Z 23-001](https://s3.amazonaws.com/somervillema-live/s3fs-public/2023-04/Francesca%20Ave%2021%20-%20Staff%20Memo%20%5BPOST%5D.pdf#page=1)
+  says the Building Official classified the rear carriage barn as an
+  outbuilding; the [May 3 minutes](https://s3.amazonaws.com/somervillema-live/s3fs-public/2023-07/2023%2005%2003%20ZBA%20Minutes.pdf#page=3)
+  distinguish a continuance in that case from a failed motion on the
+  preceding property. No later determination was verified. City application
+  B22-001679 still lists conversion and full foundation replacement under
+  review ($675K declared); CO25-000159 is under review for the **main**
+  house. No finished cottage comp or inference about 9 Gorham.
+- **35 Richardson, 32-D-40:** City index B24-000519 scopes the rear cottage
+  as Unit 4 and separates $200K declared construction from the $25K
+  foundation scope B24-000558. CO25-000172, issued December 8, 2025,
+  describes three new condo units, not an identified rear Unit 4
+  certificate. Do not assign it to the rear cottage, add trade figures, or
+  infer a rear sale. The exact parent GIS record does not supply a sale.
+- **102 Morrison, 28-J-2:** City B26-001026 is under review for a proposed
+  rear cottage ($225K declared; references foundation B26-001169). City
+  parcel's reported transfer is from 2016, not a recent completed cottage.
+  At **33 Cedar, 36-A-56**, B25-001526 is indexed approved with no issue date
+  ($207K declared, foundation reference B25-001621), not an established
+  completed and sold cottage. Neither is qualified for pricing.
+- **17 Hudson:** the [corrected City decision](https://s3.amazonaws.com/somervillema-live/s3fs-public/2026-05/HudsonSt17_ZP5-000094_DecisionCorrectedStamped.pdf#page=3)
+  upheld the building official in that particular permit appeal; the
+  [state April 6 access board minutes](https://www.mass.gov/doc/architectural-access-board-minutes-4-6-26/download#page=8)
+  record a grant on an amended application. Neither establishes a current
+  cottage occupancy certificate, a separate arm's-length cottage sale,
+  or a legal rule for another parcel. Separate Lot A and withdrawn
+  Lot B City permit scopes must not be combined.
+
+The city staff [October presentation](https://somervillema.legistar.com/View.ashx?GUID=4dc5ec94-85e9-4d5a-94cb-1a366a061880&ID=182342&M=AO&N=TGFuZCBVc2UgLSAyMDI2LTEwLTAxIFBVIEFEVSBDb21wbGlhbmNlIFByZXNlbnRhdGlvbiAod2l0aCAyNi0xMzM2KQ%3D%3D)
+uses prototypes and discusses a proposed 1,750-sq-ft local limit; it is not
+a sale dataset or adopted text. City file
+[26-1336](https://somervillema.legistar.com/LegislationDetail.aspx?GUID=BDA4EB37-6E30-4D74-8E67-D22F87187690&ID=8203334)
+was tabled on the check date.

@@ -446,6 +446,9 @@ function renderVerifiedComparison(comparison){
     else if(path.status==='discretionary')line(card,'Needs discretionary approval. Not ranked as by-right.');
     else if(path.status==='not_feasible')line(card,'Ruled out by reviewed legal or physical evidence.');
     else {
+      const saleLabels={whole_property_sale:'Sale of the property as a whole',separate_condo_sales:'Separate condo sales',
+        separate_lot_sales:'Separate lot sales'};
+      if(saleLabels[path.exit_strategy])line(card,'Revenue basis: '+saleLabels[path.exit_strategy]+'.');
       for(const [key,label] of [['base','Base case'],['downside','Downside']]){
         const c=path.pro_forma[key];
         line(card,label+': '+money(c.profit)+' profit · '+(c.return_on_cost*100).toFixed(1)+'% return on cost.');
@@ -1284,7 +1287,7 @@ function renderPartial(report) {
     pathCheck(notes,refs);
   }
   if(report.protected_adu_rules_url)pathCheck(
-    'State-protected accessory dwelling: separate from the local cottage table. Check for one protected unit per qualifying lot and a maximum of 900 sf or half the qualifying principal dwelling’s gross floor area, whichever is less. A duplex or triple-decker is not automatically disqualified. Do not substitute tax-card living area for gross floor area or assume the unit can be sold separately. No additional unit is confirmed here.',
+    'State-protected accessory dwelling: separate from the local cottage table. Check for one protected unit per qualifying lot and a maximum of 900 sf or half the qualifying principal dwelling’s gross floor area, whichever is less. A duplex or triple-decker is not automatically disqualified. Do not substitute tax-card living area for gross floor area. State protection for creating or renting an ADU does not establish separate sale rights. Do not count separate sale proceeds without verifying the condo or title path. No additional unit is confirmed here.',
     [['State accessory dwelling rules ↗',report.protected_adu_rules_url]]);
   const affordable=report.affordable_overlay_screen;
   if(affordable?.status==='parcel_layer_flag')pathCheck(

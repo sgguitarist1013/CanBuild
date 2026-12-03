@@ -8,6 +8,11 @@ from urllib.parse import urlsplit
 
 USES = ("retain_renovate", "add_convert", "rebuild")
 CHECKS = ("legal", "physical", "finished_value", "costs")
+SALE_EXIT_FINDINGS = {
+    "whole_property_sale": "whole_property_conveyance_supported",
+    "separate_condo_sales": "separate_condo_conveyance_supported",
+    "separate_lot_sales": "separate_lot_conveyance_supported",
+}
 
 
 def _number(value):
@@ -27,6 +32,19 @@ def _reviewed(check, parcel_number):
         return link.scheme == "https" and bool(link.hostname) and not (link.username or link.password)
     except ValueError:
         return False
+
+
+def _reviewed_sale_exit(row, evidence, parcel_number):
+    # The right to build or rent a unit does not establish the right to sell
+    # it separately. Pricing must also match the ownership/revenue structure.
+    strategy = row.get("exit_strategy")
+    if not isinstance(strategy, str) or strategy not in SALE_EXIT_FINDINGS:
+        return False
+    disposition = evidence.get("sale_disposition")
+    finished = evidence.get("finished_value")
+    return (_reviewed(disposition, parcel_number)
+            and disposition.get("finding") == SALE_EXIT_FINDINGS[strategy]
+            and isinstance(finished, dict) and finished.get("pricing_basis") == strategy)
 
 
 def _economics(row, acquisition_basis):
@@ -86,6 +104,7 @@ def compare_uses(parcel_number, market_range, reviewed_options):
               and verified_physical and physical.get("finding") == "fits"
               and all(_reviewed(evidence.get(key), parcel_number)
                       and evidence[key].get("finding") == "supported" for key in CHECKS[2:])
+              and _reviewed_sale_exit(row, evidence, parcel_number)
               and (score := _economics(row, basis)) is not None):
             if score[0] > 0:
                 eligible.append((score, use))
@@ -131,6 +150,6 @@ def publish_comparison(parcel_number, market_range, redevelopment):
             if any(not isclose(sum(line[k] for line in clean), cases[k]["total_cost"], rel_tol=0, abs_tol=.01)
                    for k in cases):
                 return None
-            path.update(pro_forma=cases, cost_lines=clean)
+            path.update(pro_forma=cases, cost_lines=clean, exit_strategy=row["exit_strategy"])
         paths.append(path)
     return {"selected_use": result["selected_use"], "as_is_basis": basis, "paths": paths}
