@@ -700,7 +700,7 @@ async function loadPermits() {
       if(fee?.basis==='city_application_amount_not_payment'&&Number.isFinite(fee.amount_usd)&&fee.amount_usd>0){
         const filing=document.createElement('p');filing.className='small muted';
         filing.textContent='Application fee listed in City index: '+fee.amount_usd.toLocaleString('en-US',
-          {style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:2})+
+          {style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2})+
           '. Not a payment receipt or an estimate for another project.';
         row.append(filing);
       }
