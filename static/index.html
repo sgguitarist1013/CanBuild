@@ -1499,6 +1499,15 @@ function renderPartial(report) {
               permitLink(evidence,'City housing project',project.project_source_url);
               permitLink(evidence,'City occupancy index',project.occupancy_source_url);row.append(evidence);
             }
+            const parking=r.city_parking_hearing_context;
+            if(parking?.status==='hearing_context_only'){
+              const detail=document.createElement('div');
+              detail.textContent='Cambridge’s zoning board voted to allow one parking space for the project. The architect identified it with the third-floor home, so do not assume Unit 1 includes parking. The hearing does not establish deeded rights. ';
+              permitLink(detail,parking.original_case+' initial vote',parking.original_source_url);
+              permitLink(detail,'Parking testimony',parking.parking_testimony_url);
+              permitLink(detail,parking.amended_case+' amended vote',parking.amended_vote_url);
+              row.append(detail);
+            }
             list.append(row);
           }
         }

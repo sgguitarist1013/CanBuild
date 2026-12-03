@@ -230,6 +230,24 @@ def _project_context(lead, housing, occupancy):
     return found[0] if len(found) == 1 else None
 
 
+def willow_parking_hearing(lead, context):
+    """Scoping evidence for one exact condo; no conclusion on deeded rights."""
+    if (lead.get("parent_parcel") != "36-14" or lead.get("unit_parcel") != "36-14-1"
+            or lead.get("unit") != "1" or _civic(lead.get("address")) != ("145", ("WILLOW", "STREET"))
+            or lead.get("assessor_sale_date") != "2024-04-05"
+            or (lead.get("book"), lead.get("page")) != (82641, 125)
+            or context.get("linked_building_permit") != 148371):
+        return None
+    city = "https://www.cambridgema.gov/-/media/files/inspectionalservicesdepartment/bza/"
+    return {
+        "status": "hearing_context_only", "original_case": "BZA-117337",
+        "amended_case": "BZA-221566",
+        "original_source_url": city + "2021transcripts/62421.pdf#page=84",
+        "parking_testimony_url": city + "2023transcripts/062923.pdf#page=149",
+        "amended_vote_url": city + "2023transcripts/062923.pdf#page=155",
+    }
+
+
 async def _add_project_context(client, groups):
     leads = [r for group in groups for r in group["records"]
              if re.fullmatch(r"[0-9]+[A-Za-z]?-[0-9]+[A-Za-z]?", r["parent_parcel"])]
@@ -248,6 +266,9 @@ async def _add_project_context(client, groups):
         context = _project_context(lead, housing, occupancy)
         if context:
             lead["city_new_construction_context"] = context
+            parking = willow_parking_hearing(lead, context)
+            if parking:
+                lead["city_parking_hearing_context"] = parking
 
 
 async def hunting_public_research(client, parcel, civic_address, lat, lon):

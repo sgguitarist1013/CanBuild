@@ -145,3 +145,20 @@ def test_city_crosswalk_failure_leaves_assessor_research_intact():
 
     asyncio.run(check())
     assert len(seen) == 2 and "city_new_construction_context" not in record
+
+def test_parking_hearing_cannot_be_transferred_to_neighbor_or_another_unit():
+    from cambridge_condo_leads import willow_parking_hearing
+
+    exact = {"parent_parcel": "36-14", "unit_parcel": "36-14-1", "unit": "1",
+             "address": "145 Willow Street", "assessor_sale_date": "2024-04-05",
+             "book": 82641, "page": 125}
+    occupancy = {"linked_building_permit": 148371}
+    evidence = willow_parking_hearing(exact, occupancy)
+    assert evidence["status"] == "hearing_context_only"
+    assert evidence["parking_testimony_url"].endswith("#page=149")
+    assert "parking_included" not in evidence and "deed_verified" not in evidence
+    for change in ({"parent_parcel":"36-13"}, {"unit_parcel":"36-14-3"}, {"unit":"3"},
+                   {"address":"145 Willow Ave"}, {"assessor_sale_date":"2024-04-04"},
+                   {"page":126}):
+        assert willow_parking_hearing({**exact, **change}, occupancy) is None
+    assert willow_parking_hearing(exact, {"linked_building_permit": 241678}) is None
