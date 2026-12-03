@@ -175,3 +175,27 @@ def test_mixed_use_hearing_stays_with_the_exact_condo_sale():
                    {"page":529}, {"assessor_sale_date":"2025-11-24"}):
         assert cambridge_747_hearing({**lead,**change},context) is None
     assert cambridge_747_hearing(lead, {"linked_building_permit":258903}) is None
+
+def test_hunting_checks_newer_project_scope_before_cutting_four_cards(monkeypatch):
+    import cambridge_condo_leads as c
+
+    async def find(_client, **kwargs):
+        return {"status":"assessor_leads_only", "leads":[]}
+
+    observed = []
+    def grouping(_g, beds, area, *, selection_limit):
+        observed.append(selection_limit)
+        return {"records":[{"distance_miles": k / 100, "label": k} for k in range(1,8)],
+                "radius_miles": .25, "distinct_parent_parcels": 7, "status":"assessor_leads_only"}
+
+    async def scopes(_client, groups):
+        for g in groups:
+            g["records"][5]["city_new_construction_context"] = {"status":"city_indexes_linked"}
+
+    monkeypatch.setattr(c, "find", find)
+    monkeypatch.setattr(c, "_public_group", grouping)
+    monkeypatch.setattr(c, "_add_project_context", scopes)
+    j = asyncio.run(c.hunting_public_research(None,"36-13","21-23 Hunting St",42.38,-71.1))
+    assert observed == [12] * 3
+    assert all(g["radius_miles"] == .25 and g["distinct_parent_parcels"] == 7 for g in j["groups"])
+    assert all([r["label"] for r in g["records"]] == [6,1,2,3] for g in j["groups"])

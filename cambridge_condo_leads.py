@@ -128,7 +128,7 @@ def hunting_research_targets(parcel, civic_address):
     return ()
 
 
-def _public_group(result, beds, area):
+def _public_group(result, beds, area, *, selection_limit=4):
     grouped = {"beds": beds, "example_living_sqft": area, "status": result["status"], "records": []}
     if result["status"] != "assessor_leads_only":
         return grouped
@@ -143,7 +143,7 @@ def _public_group(result, beds, area):
         if distance > radius or parent in seen:
             continue
         seen.add(parent)
-        if len(picked) >= 4:
+        if len(picked) >= selection_limit:
             continue
         book, page = reference_pair(row["assessor_book_page"])
         key = row["unit_parcel"]
@@ -292,8 +292,14 @@ async def hunting_public_research(client, parcel, civic_address, lat, lon):
     targets = hunting_research_targets(parcel, civic_address)
     groups = await asyncio.gather(*(find(client, parcel=parcel, lat=lat, lon=lon, beds=beds, area=area)
                                     for beds, area in targets))
-    public_groups = [_public_group(g, *target) for g, target in zip(groups, targets)]
+    # Consult a bounded set of additional records inside the same chosen
+    # ring before capping the display; closer existing condos must not use
+    # every slot if a nearby, City-supported new-build lead is available.
+    public_groups = [_public_group(g, *target, selection_limit=12) for g, target in zip(groups, targets)]
     await _add_project_context(client, public_groups)
+    for group in public_groups:
+        group["records"].sort(key=lambda lead: "city_new_construction_context" not in lead)
+        group["records"] = group["records"][:4]
     return {"status": "research_only" if any(g["status"] == "assessor_leads_only" for g in groups) else "unavailable",
             "parcel_number": parcel, "source_url": ASSESSOR_SOURCE,
             "groups": public_groups}

@@ -1502,7 +1502,7 @@ function renderPartial(report) {
             context.textContent='City records unavailable or incomplete for this size.';continue;
           }
           context.textContent=group.distinct_parent_parcels+' matching parent parcel(s) within '+group.radius_miles+
-            ' mi in the City snapshot. Showing up to four, one record per parent for this size. Records can repeat across sizes.';
+            ' mi in the City snapshot. Showing up to four, one per project for this size. City-linked new construction is shown first when found. Records can repeat across sizes.';
           const list=document.createElement('ul');data.append(list);
           for(const r of group.records){
             const row=document.createElement('li');
