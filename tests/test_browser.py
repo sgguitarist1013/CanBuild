@@ -955,3 +955,24 @@ def test_exact_cambridge_flood_levels_load_only_when_development_checks_open(pag
     expect(checks.get_by_role("link", name="Official FloodViewer")).to_have_attribute("href", SOURCE)
     assert len(queries) == 1 and "parcel=36-13" in queries[0] and "address=21-23+HUNTING+ST" in queries[0]
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_cambridge_public_cost_rates_are_not_a_parcel_budget(page, app_url):
+    from construction_references import cambridge_new_construction_reference
+    payload = {"ready": False, "market_cost_reference": cambridge_new_construction_reference(),
+               "parcel_record": {"parcel_number": "36-13", "assessor_site_address": "21-23 HUNTING ST",
+                                 "match": "verified_address", "source": "City parcel map"}}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("21-23 Hunting St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    costs = page.locator("#partialCostReference")
+    expect(costs.locator("#partialCostRates")).to_be_hidden()
+    costs.locator("summary").click()
+    expect(costs).to_contain_text("Wood frame (1–4 story prototype): $320 per sq ft in hard costs")
+    expect(costs).to_contain_text("Belowground structured $85,000")
+    expect(costs).to_contain_text("not a range, a current bid, or a budget for this property")
+    expect(costs).to_contain_text("$20 per $1,000 of declared construction cost")
+    expect(costs.get_by_role("link", name="City building fee schedule")).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

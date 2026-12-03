@@ -93,3 +93,38 @@ def cambridge_renovation_permit_reference(parcel_number, civic_address):
         row["permit_source_url"] = ("https://data.cambridgema.gov/resource/qu2z-8suj.json?"
                                     + urlencode({"$where": f"id='{row['permit_id']}'"}))
     return reference
+
+
+_CAMBRIDGE_NEW = {
+    "source_url": ("https://www.cambridgema.gov/-/media/files/cdd/housing/inclusionary/"
+                   "cambridgeinclusionaryhousingstudy2026.pdf#page=40"),
+    "source_name": "Cambridge inclusionary housing study, Table 27",
+    "published": "September 2026",
+    "interview_period": "in 2026",
+    "applies_to": "citywide new-construction prototypes only",
+    "hard_cost_per_sqft": [
+        {"type": "Wood frame (1–4 story prototype)", "usd": 320},
+        {"type": "Wood frame over podium (5–7 story prototype)", "usd": 372},
+        {"type": "Mass timber", "usd": 372},
+        {"type": "Steel frame", "usd": 520},
+    ],
+    "soft_cost_pct_of_hard": 15,
+    "parking_cost_per_space": [
+        {"type": "Surface", "usd": 15000},
+        {"type": "Aboveground structured", "usd": 55000},
+        {"type": "Belowground structured", "usd": 85000},
+    ],
+    "building_fee_reference": {
+        "source_url": "https://www.cambridgema.gov/inspection/buildingelectricplumbingpermits/buildingfees",
+        "standard_per_started_thousand_usd": 20,
+        "small_residential_per_started_thousand_usd": 15,
+        "small_residential_max_units": 3,
+        "minimum_usd": 50,
+        "residential_occupancy_first_unit_usd": 100,
+        "residential_occupancy_each_additional_unit_usd": 50,
+    },
+}
+
+
+def cambridge_new_construction_reference():
+    return deepcopy(_CAMBRIDGE_NEW)

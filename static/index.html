@@ -65,7 +65,7 @@
 <p id="partialAssessorBuildingTotals" hidden></p><ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
 <div id="partialValue" hidden></div>
 <details id="partialCostReference" class="small" hidden><summary>Local construction cost reference</summary>
-<div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostSource"></p></div>
+<div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostParking" hidden></p><p id="partialCostSource"></p><p id="partialCostFees" hidden></p></div>
 <div id="partialRenovationReference" hidden><h3>Historical renovation permit examples</h3>
 <p>These are approximate values from selected city permit records, not final costs, a current bid, or a budget for this property. Each covers a different scope; the permitted work area and all-in costs are not shown here.</p>
 <p id="partialRenovationNotice" hidden></p><ul id="partialRenovationList"></ul><p id="partialRenovationSource"></p></div>
@@ -1198,6 +1198,9 @@ function renderPartial(report) {
   costCard.open=false;
   costRates.replaceChildren();
   $('partialCostSource').replaceChildren();
+  const costParking=$('partialCostParking'),costFees=$('partialCostFees');
+  costParking.replaceChildren();costFees.replaceChildren();
+  costParking.hidden=true;costFees.hidden=true;
   $('partialNewConstruction').hidden=!cost;
   if(cost){
     $('partialCostContext').textContent='Citywide new-construction study published '+cost.published+
@@ -1209,6 +1212,24 @@ function renderPartial(report) {
     }
     $('partialCostSoft').textContent='Study assumption for soft costs: '+cost.soft_cost_pct_of_hard+'% of hard costs.';
     permitLink($('partialCostSource'),cost.source_name,cost.source_url);
+    if(cost.parking_cost_per_space?.length){
+      costParking.hidden=false;
+      costParking.textContent='Separate study inputs per parking space: '+
+        cost.parking_cost_per_space.map(row=>row.type+' '+money(row.usd)).join(' · ')+
+        '. These do not show whether parking fits or is required.';
+    }
+    const fee=cost.building_fee_reference;
+    if(fee){
+      costFees.hidden=false;
+      costFees.textContent='Published City building permit fee: '+money(fee.standard_per_started_thousand_usd)+
+        ' per $1,000 of declared construction cost, rounding up any partial $1,000; '+money(fee.minimum_usd)+
+        ' minimum. The rate is '+money(fee.small_residential_per_started_thousand_usd)+
+        ' for residential buildings with up to '+fee.small_residential_max_units+
+        ' units. Residential occupancy certificates are '+money(fee.residential_occupancy_first_unit_usd)+
+        ' for the first unit plus '+money(fee.residential_occupancy_each_additional_unit_usd)+
+        ' for each additional unit. These are separate fee rules, not a total or an amount to add on top of all study soft costs. ';
+      permitLink(costFees,'City building fee schedule',fee.source_url);
+    }
   }
   $('partialRenovationReference').hidden=!renovation;
   const renovationList=$('partialRenovationList'), renovationSource=$('partialRenovationSource');

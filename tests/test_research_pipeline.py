@@ -444,3 +444,21 @@ def test_cambridge_scoped_cost_benchmark_does_not_imply_subject_budget():
         assert "renovation_permit_reference" not in public_report(
             {**report, "parcel":{**report["parcel"], "assessor_site_address":wrong}})
     assert "renovation_permit_reference" not in public_report({**report, "verification":{}})
+
+
+def test_cambridge_city_cost_references_are_separate_from_underwriting():
+    import cambridge_parcels
+    from research_pipeline import public_report
+    raw = {"municipality_match": {"municipality": "Cambridge"},
+           "verification": {"parcel": cambridge_parcels.VERIFICATION},
+           "parcel": {"parcel_number": "36-13", "assessor_site_address": "21-23 HUNTING ST"},
+           "market_cost_reference": {"published": "caller-supplied draft"}}
+    result = public_report(raw)
+    reference = result["market_cost_reference"]
+    assert reference["published"] == "September 2026"
+    assert [r["usd"] for r in reference["hard_cost_per_sqft"]] == [320,372,372,520]
+    assert [r["usd"] for r in reference["parking_cost_per_space"]] == [15000,55000,85000]
+    assert reference["soft_cost_pct_of_hard"] == 15
+    assert reference["building_fee_reference"]["small_residential_max_units"] == 3
+    assert "renovation_permit_reference" in result
+    assert not result["ready"] and "redevelopment" not in result

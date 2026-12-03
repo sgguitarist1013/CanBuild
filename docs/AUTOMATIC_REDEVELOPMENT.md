@@ -46,3 +46,22 @@ municipal research still does not produce these reviewed option records.
 ## Reviewed developer comparison
 
 A publishable report uses the independently reviewed option records, not the preliminary Cambridge rebuild screen. Each of retain/renovate, add/convert and rebuild must have parcel-specific legal and physical support or a reviewed exclusion. By-right options also require reviewed finished value and costs, reconciled base/downside economics on the same current as-is basis, and itemized costs that add to the reported total in both cases. The presentation separates excluded and discretionary paths from the ranked paths. Keeping the property as-is can be the complete result when no reviewed by-right option has positive base profit, without generating a hypothetical rebuild to fill the page. Before publication the system still recomputes all evidence checks, including lawful occupancy, operative zoning, verified constraints and as-is sales support. No live municipality automatically supplies the reviewed option records yet.
+
+## Cambridge public cost references in an incomplete report
+
+[Cambridge's September 2026 study, Table 27](https://www.cambridgema.gov/-/media/files/cdd/housing/inclusionary/cambridgeinclusionaryhousingstudy2026.pdf#page=40)
+shares interview-based new-build hard cost inputs: wood frame $320/sf,
+wood over podium and mass timber $372/sf, steel frame $520/sf. Its 15% soft-cost
+input and parking inputs of $15k surface, $55k structured abovegrade and $85k
+structured belowgrade per space are separate prototype assumptions. The report
+does not choose a typology or apply rates to assessor living area. These inputs
+are not a renovation price, a construction bid, or a total budget.
+
+[Cambridge Inspectional Services](https://www.cambridgema.gov/inspection/buildingelectricplumbingpermits/buildingfees)
+lists a $20 building permit fee per started $1,000 of construction value,
+reduced to $15 for residential structures with three units or fewer, both with
+a $50 minimum. The residential occupancy certificate schedule is $100 for the
+first unit plus $50 for each additional unit. These reference fees are not
+automatically added to the study's soft costs or the internal model's permitting
+allowance. A project budget must avoid counting the same permit costs twice and
+account for any distinct trade, utility, and review fees separately.
