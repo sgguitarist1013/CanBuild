@@ -1228,6 +1228,26 @@ function renderPartial(report) {
       'These are separate planning fees, not the building permit or construction cost. None is assigned to this parcel.',
       [['Dated City planning fee schedule',cityFees.source_url],['Check the City’s latest schedule',cityFees.schedule_index_url]]);
   }
+  const utility=report.somerville_utility_reference;
+  if(utility?.basis==='city_references_not_site_clearance'){
+    pathCheck('Excavation and additions: Somerville’s site permit rules include moving more than '+
+      utility.soil_trigger_strictly_above_cubic_ft+' cubic feet of soil, adding more than '+
+      utility.roof_trigger_strictly_above_sqft+' sq ft of roof, and changing drainage. Other triggers apply, and work on the same property within '+
+      utility.aggregation_months+' months can be combined. This does not determine which review or fee applies. ',
+      [['City site permit rules',utility.site_permit_rules_url]]);
+    pathCheck('Sewer: compare proposed and existing wastewater flows under the City policy. The City Engineer published '+
+      money(utility.city_engineering_fee_usd_per_added_gpd)+' per added gallon per day effective '+
+      utility.city_engineering_fee_effective_from+'. That rate already accounts for the 4:1 mitigation ratio; do not multiply by four again. '+
+      'Check the current rate and approved flow before budgeting. No sewer charge, reuse of an existing lateral, or available capacity is confirmed. ',
+      [['City sewer policy',utility.sewer_policy_url],['Dated fee analysis',utility.sewer_fee_source_url],['City engineering',utility.engineering_source_url]]);
+    const line=utility.water_inventory_record;
+    if(line){
+      pathCheck('The '+line.inventory_date+' water inventory lists '+line.record_address+
+        ' with '+line.public_line_material+' on the public side and '+line.private_line_material+' on the private side. '+
+        'This one listed service does not establish a rear-building connection, current condition, capacity, or lead-paint status. ',
+        [['City water service inventory',line.source_url]]);
+    }
+  }
   const conversion=report.somerville_conversion_reference;
   if(conversion?.basis==='city_process_and_dated_fee_reference_not_parcel_cost'){
     const fee=conversion.relocation_schedule;

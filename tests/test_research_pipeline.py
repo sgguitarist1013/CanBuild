@@ -358,12 +358,20 @@ def test_somerville_development_checkpoints_cannot_release_an_option():
     assert (fees["building_site_plan_per_new_gross_sqft_usd"],
             fees["building_site_plan_master_plan_per_new_gross_sqft_usd"]) == (.16, .12)
     assert "total_usd" not in fees and "permit_required" not in fees
+    util = result["somerville_utility_reference"]
+    assert util["soil_trigger_strictly_above_cubic_ft"] == 200
+    assert util["city_engineering_fee_usd_per_added_gpd"] == 32
+    assert util["water_inventory_record"]["public_line_material"] == "copper"
+    assert util["water_inventory_record"]["private_line_material"] == "copper"
+    assert "sewer_charge" not in util and "permit_required" not in util
+    alternate = {**raw, "parcel": {**raw["parcel"], "assessor_site_address": "9R GORHAM ST"}}
+    assert "water_inventory_record" not in public_report(alternate)["somerville_utility_reference"]
     raw["municipality_match"] = {"municipality": "Cambridge"}
-    assert {"somerville_conversion_reference", "somerville_planning_fee_reference"}.isdisjoint(public_report(raw))
+    assert {"somerville_conversion_reference", "somerville_planning_fee_reference", "somerville_utility_reference"}.isdisjoint(public_report(raw))
     raw["municipality_match"] = {"municipality": "Somerville"}
     assert not result["ready"] and "redevelopment" not in result
     raw["verification"] = {}
-    assert {"demolition_review_screen", "somerville_planning_fee_reference"}.isdisjoint(public_report(raw))
+    assert {"demolition_review_screen", "somerville_planning_fee_reference", "somerville_utility_reference"}.isdisjoint(public_report(raw))
     raw["verification"] = {"parcel": "Exact Boston municipal street and house-number match"}
     raw["municipality_match"] = {"municipality": "Boston"}
     assert "protected_adu_rules_url" not in public_report(raw)

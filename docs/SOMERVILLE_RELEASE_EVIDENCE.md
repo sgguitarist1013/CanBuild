@@ -506,3 +506,10 @@ both pending and sold by different listing feeds, so do not infer two sales
 or substitute a listing date for a deed. 12 Foskett Unit 2 stays a renovation
 sale lead, not ground-up or an eligible comparable. The Registry search form
 again rendered blank; no new deed terms were obtained.
+
+
+### Existing utilities and redevelopment guardrails, Dec. 3, 2026
+
+The [City water inventory dated July 10, 2025](https://s3.amazonaws.com/somervillema-live/s3fs-public/Service%20Line%20Inventory%20Website%2020250710.xlsx) lists one `9 GORHAM ST` row with public and private materials `C` (copper), classified non-lead. It does not say which structures the connection serves or verify current condition, size, availability, interior plumbing, or the lead-paint status of either building. The 2020 sewer engineering index entry is not a building approval. The City’s published permit-year 4–8 dry-weather catchment reports produced no text-search match on Gorham; catchment investigations are not sewer clearance, an occupancy index or an exhaustive record.
+
+The [City Engineering site permit rules (March 2023)](https://www.somervillema.gov/sites/default/files/engineering-site-permit-rules-regs.pdf) give distinct thresholds and aggregate relevant work in a 24-month period. Soil moved greater than 200 cu ft, roof area increased greater than 30 sq ft, proximity and drainage are examples, not the whole rule. [City sewer policy](https://s3.amazonaws.com/somervillema-live/s3fs-public/sewer-drain-infiltration-inflow-policy.pdf) compares proposed and existing design flows for renovations/rebuilds, using Title 5 design rates. Do not presume an existing-use credit from assessor records or apply the minor-interior-project exception to a new dwelling. The [City Engineer fee analysis](https://s3.amazonaws.com/somervillema-live/s3fs-public/i-i-rate-analysis-2025.pdf#page=2), put on file as 25-1069, says $32/GPD effective July 1, 2025; that published per-added-flow figure already factors in the 4:1 offset. No present sewer fee, approved flow or capacity is verified. Neither dated document is a quote for 9 Gorham.

@@ -174,3 +174,28 @@ def somerville_planning_fee_reference():
         "building_site_plan_per_new_gross_sqft_usd": 0.16,
         "building_site_plan_master_plan_per_new_gross_sqft_usd": 0.12,
     }
+
+def somerville_utility_reference(parcel, address):
+    """Separate site reviews and sewer fees from any subject scope or budget."""
+    from parcel_engine import street_tokens
+
+    result = {
+        "basis": "city_references_not_site_clearance",
+        "site_permit_rules_url": "https://www.somervillema.gov/sites/default/files/engineering-site-permit-rules-regs.pdf",
+        "sewer_policy_url": "https://s3.amazonaws.com/somervillema-live/s3fs-public/sewer-drain-infiltration-inflow-policy.pdf",
+        "sewer_fee_source_url": "https://s3.amazonaws.com/somervillema-live/s3fs-public/i-i-rate-analysis-2025.pdf#page=2",
+        "engineering_source_url": "https://www.somervillema.gov/departments/department-infrastructure-and-asset-management-iam/engineering",
+        "soil_trigger_strictly_above_cubic_ft": 200,
+        "roof_trigger_strictly_above_sqft": 30,
+        "aggregation_months": 24,
+        "city_engineering_fee_usd_per_added_gpd": 32,
+        "city_engineering_fee_effective_from": "2025-07-01",
+    }
+    if (parcel == "17-A-6"
+            and street_tokens(str(address or "").split(",", 1)[0]) == ["9", "GORHAM", "STREET"]):
+        result["water_inventory_record"] = {
+            "inventory_date": "2025-07-10", "record_address": "9 Gorham St",
+            "public_line_material": "copper", "private_line_material": "copper",
+            "source_url": "https://s3.amazonaws.com/somervillema-live/s3fs-public/Service%20Line%20Inventory%20Website%2020250710.xlsx",
+        }
+    return result
