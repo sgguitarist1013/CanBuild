@@ -976,3 +976,27 @@ def test_cambridge_public_cost_rates_are_not_a_parcel_budget(page, app_url):
     expect(costs).to_contain_text("$20 per $1,000 of declared construction cost")
     expect(costs.get_by_role("link", name="City building fee schedule")).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_cambridge_archival_building_evidence_does_not_clear_demolition(page, app_url):
+    from cambridge_parcels import ASSESSOR_SOURCE, demolition_reference
+    assessment = {"parcel_number": "36-13", "fiscal_year": 2027, "source_url": ASSESSOR_SOURCE,
+                  "assessor_year_built": 1873}
+    reference = demolition_reference("36-13", "21-23 Hunting St", assessment)
+    payload = {"ready": False, "cambridge_demolition_reference": reference,
+               "parcel_record": {"parcel_number": "36-13", "assessor_site_address": "21-23 HUNTING ST",
+                                 "match": "verified_address", "source": "City parcel map"}}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("21-23 Hunting St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    checks = page.locator("#partialDevelopmentChecks")
+    checks.locator("summary").click()
+    expect(checks).to_contain_text("The assessor entry reports 1873")
+    expect(checks).to_contain_text("1964 architectural inventory describes a residential double")
+    expect(checks).to_contain_text("not a present unit count")
+    expect(checks).to_contain_text("not an automatic delay")
+    expect(checks.get_by_role("link", name="Historical Commission inventory")).to_have_attribute(
+        "href", reference["historical_inventory"]["source_url"])
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

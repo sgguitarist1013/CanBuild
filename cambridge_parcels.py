@@ -16,6 +16,9 @@ PARCEL_SOURCE = "https://www.cambridgema.gov/gis/gisdatadictionary/assessing/fy2
 ASSESSOR = "https://data.cambridgema.gov/resource/4xjz-zvc9.json"
 ASSESSOR_SOURCE = "https://data.cambridgema.gov/Assessing/Cambridge-Property-Database-FY2027/4xjz-zvc9"
 AREA_SOURCE = "Cambridge FY2027 assessor export"
+DEMOLITION_SOURCE = "https://www.cambridgema.gov/historic/districtshistoricproperties/demolitionreview"
+_HUNTING_INVENTORY_IMAGE = ("https://cdash.cambridgema.gov/files/large/"
+                            "d1eb317eff31170e4ff8a3f127896c4566405ba1.jpg")
 VERIFICATION = "Cambridge municipal parcel GIS; not a legal survey"
 RADIUS = 6378137
 TIMEOUT = httpx.Timeout(8, connect=3)
@@ -175,7 +178,7 @@ async def assessor_building_areas(client, parcel_id, civic_address):
     try:
         r = await client.get(ASSESSOR, params={
             "$select": ("map_lot,gisid,bldgnum,address,unit,yearofassessment,stateclasscode,"
-                        "interior_livingarea,finishedbasementgross,unfinishedbasementgross"),
+                        "interior_livingarea,finishedbasementgross,unfinishedbasementgross,condition_yearbuilt"),
             "$where": f"map_lot='{parcel_id}' AND gisid='{parcel_id}' AND yearofassessment=2027",
             "$limit": 2,
         }, timeout=httpx.Timeout(5, connect=2))
@@ -200,11 +203,33 @@ async def assessor_building_areas(client, parcel_id, civic_address):
         living = integer("interior_livingarea", 1)
         if living is None:
             return None
+        year = integer("condition_yearbuilt", 1600)
         return {
             "parcel_number": parcel_id, "source_url": ASSESSOR_SOURCE, "fiscal_year": 2027,
+            **({"assessor_year_built": year} if year is not None and year <= 2027 else {}),
             "assessor_living_sqft": living,
             "assessor_finished_basement_gross_sqft": integer("finishedbasementgross"),
             "assessor_unfinished_basement_gross_sqft": integer("unfinishedbasementgross"),
         }
     except (httpx.HTTPError, ValueError, TypeError, AttributeError):
         return None
+
+
+def demolition_reference(parcel_id, civic_address, assessed=None):
+    """Public procedure and source context only; no extant-building or permit finding."""
+    result = {"source_url": DEMOLITION_SOURCE, "review_older_than_years": 50,
+              "possible_delay_months": 12}
+    if (assessed and assessed.get("parcel_number") == parcel_id and
+            assessed.get("source_url") == ASSESSOR_SOURCE and assessed.get("fiscal_year") == 2027):
+        year = assessed.get("assessor_year_built")
+        if type(year) is int and 1600 <= year <= 2027:
+            result.update(assessor_year_built=year, assessment_url=ASSESSOR_SOURCE)
+    street = split_address(str(civic_address or "").split(",", 1)[0])
+    if parcel_id == "36-13" and street == ("21-23", ["HUNTING", "STREET"]):
+        result["historical_inventory"] = {
+            "source_url": _HUNTING_INVENTORY_IMAGE,
+            "survey_year": 1964,
+            "catalog_year_note": 1873,
+            "historical_type": "residential double",
+        }
+    return result

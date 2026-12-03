@@ -269,6 +269,9 @@ def public_report(report):
                     and measured.get("source_url") == cambridge_parcels.ASSESSOR_SOURCE
                     and measured.get("fiscal_year") == 2027):
                 result["cambridge_assessor_areas"] = measured
+            if match == cambridge_parcels.VERIFICATION:
+                result["cambridge_demolition_reference"] = cambridge_parcels.demolition_reference(
+                    parcel["parcel_number"], parcel["assessor_site_address"], result.get("cambridge_assessor_areas"))
             overlay = report.get("cambridge_overlay_map") or {}
             if overlay.get("source_url") == CAMBRIDGE_OVERLAY_SOURCE and overlay.get("status") in {
                     "mapped_intersections", "none_in_this_layer", "unavailable"}:

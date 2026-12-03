@@ -110,7 +110,8 @@ def test_assessor_area_screen_never_mixes_basement_living_or_occupancy():
 
     row = {"map_lot": "36-13", "gisid": "36-13", "bldgnum": "1", "address": "21-23 Hunting St",
            "stateclasscode": "109", "yearofassessment": "2027", "interior_livingarea": "2040",
-           "finishedbasementgross": "0", "unfinishedbasementgross": "920", "interior_numunits": 0}
+           "finishedbasementgross": "0", "unfinishedbasementgross": "920", "interior_numunits": 0,
+           "condition_yearbuilt": "1873"}
 
     async def query(rows):
         async with httpx.AsyncClient(transport=httpx.MockTransport(
@@ -119,6 +120,7 @@ def test_assessor_area_screen_never_mixes_basement_living_or_occupancy():
 
     areas = asyncio.run(query([row]))
     assert areas["assessor_living_sqft"] == 2040
+    assert areas["assessor_year_built"] == 1873
     assert areas["assessor_finished_basement_gross_sqft"] == 0
     assert areas["assessor_unfinished_basement_gross_sqft"] == 920
     assert "interior_numunits" not in areas and "zoning_gfa" not in areas
@@ -131,5 +133,14 @@ def test_assessor_area_screen_never_mixes_basement_living_or_occupancy():
               "verification": {"parcel": city.VERIFICATION}, "cambridge_assessor_areas": areas}
     rendered = public_report(report)
     assert rendered["cambridge_assessor_areas"] == areas and rendered["ready"] is False
+    historic = rendered["cambridge_demolition_reference"]
+    assert historic["assessor_year_built"] == 1873
+    assert historic["historical_inventory"]["survey_year"] == 1964
+    assert historic["possible_delay_months"] == 12
+    assert "existing_building" not in rendered
+    assert "historical_inventory" not in city.demolition_reference("36-99", "21-23 Hunting St", areas)
+    assert "historical_inventory" not in city.demolition_reference("36-13", "21-23 Hunting Ave", areas)
+
     report["verification"] = {}
     assert "cambridge_assessor_areas" not in public_report(report)
+    assert "cambridge_demolition_reference" not in public_report(report)

@@ -1109,6 +1109,24 @@ function renderPartial(report) {
       }
     }
   }
+  const historic=report.cambridge_demolition_reference;
+  if(historic){
+    const archive=historic.historical_inventory, refs=[['City demolition review',historic.source_url]];
+    let note='Cambridge demolition review: the City scrutinizes proposed demolition of structures over '+
+      historic.review_older_than_years+' years old. A formal finding that a building is significant and should be preserved can delay demolition for '+
+      historic.possible_delay_months+' months; that is not an automatic delay.';
+    if(Number.isInteger(historic.assessor_year_built)){
+      note+=' The assessor entry reports '+historic.assessor_year_built+' as the build year.';
+      refs.push(['City assessor build year',historic.assessment_url]);
+    }
+    if(archive){
+      note+=' The '+archive.survey_year+' architectural inventory describes a '+archive.historical_type+
+        ' and carries a handwritten '+archive.catalog_year_note+' date. This is historical evidence, not a present unit count.';
+      refs.push(['Historical Commission inventory',archive.source_url]);
+    }
+    note+=' Verify what still stands and any permit or preservation decision before assuming a rebuild schedule.';
+    pathCheck(note,refs);
+  }
   const nr=unitRule?.basis==='principal_building_type'&&unitRule.dimensional_reference;
   if(nr?.basis==='adopted_ordinance_2023_23_baseline'){
     pathCheck('Detached triple-decker, adopted base table: at least '+

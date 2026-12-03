@@ -88,3 +88,20 @@ parcel ID and civic label (one verified endpoint of a civic range is allowed).
 An explicit City N/A remains an unlisted level, never zero. A missing exact row
 does not show that a property has no flood risk. Nothing from this screen enters
 the pro forma or overrides FEMA, building-code requirements, or DPW review.
+
+### Cambridge demolition review and Hunting Street's historical structure
+
+The exact FY2027 City assessor row for 36-13 reports a build year of 1873. The
+[1964 Cambridge Historical Commission inventory](https://cdash.cambridgema.gov/files/large/d1eb317eff31170e4ff8a3f127896c4566405ba1.jpg)
+for 21–23 Hunting shows a historical two-story residential double and carries
+an 1873 handwritten note alongside other approximate date annotations. The
+old structure and historical use are separate from any more recent permit
+project. Neither source establishes what currently stands, a legal unit count,
+a landmark designation, or a demolition approval.
+
+[City demolition review guidance](https://www.cambridgema.gov/historic/districtshistoricproperties/demolitionreview)
+describes citywide review of proposed demolitions involving buildings over
+50 years old. A Commission finding of significance and preferred preservation
+can delay demolition for 12 months; age is not itself a delay or prohibition.
+The permit and preservation record must be reconciled before pricing a
+rebuild schedule or treating a building as eligible for demolition.
