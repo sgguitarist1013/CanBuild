@@ -221,3 +221,24 @@ def test_prior_assessor_snapshot_does_not_turn_the_sale_into_verified_comparable
     assert inclusionary_project_context({**lead,"address":"307 Webster Ave"}) is None
     assert inclusionary_project_context({**lead,"parent_parcel":"81-107","address":"1043-1065 Cambridge Street"})[
         "recorded_date_reported"] == "2022-05-04"
+
+
+def test_exact_outer_renovation_sale_stays_separate_from_close_leads_and_pricing():
+    from cambridge_condo_leads import _reviewed_renovation_leads
+    lead = {
+        "parent_parcel": "25-96", "unit_parcel": "25-96-2", "unit": "2", "address": "99 Fifth St",
+        "assessor_sale_date": "2024-11-20", "assessor_living_sqft": 578, "beds": 1,
+        "full_baths": 1, "half_baths": 0, "assessor_year_built": 1920, "distance_miles": .451,
+        "assessor_book_page": "83493/170", "assessor_sale_price": 685000,
+    }
+    report = {"status": "assessor_leads_only", "leads": [lead]}
+    record, = _reviewed_renovation_leads(report, set())
+    assert record["distance_miles"] == .451
+    assert record["city_renovation_context"]["permit_alias"] == "120 Thorndike St"
+    assert record["city_renovation_context"]["whole_building_index_date"] == "2024-11-12"
+    assert record["city_renovation_context"]["unit_card_url"].endswith("207556")
+    assert "685000" not in str(record) and "city_new_construction_context" not in record
+    assert not _reviewed_renovation_leads(report, {"25-96-2"})
+    for change in ({"unit": "1"}, {"parent_parcel": "25-97"}, {"assessor_book_page": "83493/171"},
+                   {"assessor_living_sqft": 581}, {"distance_miles": .501}):
+        assert not _reviewed_renovation_leads({**report, "leads": [{**lead, **change}]}, set())

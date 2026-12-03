@@ -1081,6 +1081,11 @@ def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page,
                         "prior_book":77038,"prior_page":148,"source_url":"https://data.cambridgema.gov/resource/eey2-rv59.json"},
                     "inclusionary_project_context":{"status":"known_project_covenant_only",
                         "source_url":"https://www.cambridgema.gov/cdd/housing"}
+                }], "reviewed_renovation_references": [{
+                    "address":"99 Fifth St","unit":"2","distance_miles":.451,"assessor_living_sqft":578,
+                    "city_renovation_context":{"status":"reviewed_renovation_reference_only",
+                        "permit_alias":"120 Thorndike St","whole_building_index_date":"2024-11-12",
+                        "unit_card_url":"https://www.cambridgema.gov/propertydatabase/207556"}
                 }]}, {"status": "assessor_leads_only", "beds": 2, "example_living_sqft": 900,
                 "radius_miles": 0.25, "distinct_parent_parcels": 3, "records": [{
                     "address": "747 Cambridge St", "unit": "3", "distance_miles": 0.126,
@@ -1116,6 +1121,11 @@ def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page,
     trigger.click()
     panel = page.locator("#partialCambridgeCondoResearch")
     expect(panel).to_contain_text("747 Cambridge St · Unit 3")
+    expect(panel).to_contain_text("3 matching parent parcel(s) within 0.25 mi")
+    expect(panel).to_contain_text("99 Fifth St · Unit 2 · 0.451 mi · 578 City living sq ft")
+    expect(panel).to_contain_text("Not ground-up construction.")
+    expect(panel.get_by_role("link", name="City unit card")).to_have_attribute(
+        "href", "https://www.cambridgema.gov/propertydatabase/207556")
     expect(panel).to_contain_text("Book 84949, page 528 (City reference)")
     expect(panel).to_contain_text("do not assume Unit 1 includes parking")
     expect(panel).to_contain_text("does not establish deeded rights")

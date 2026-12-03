@@ -146,18 +146,22 @@ def _public_group(result, beds, area, *, selection_limit=4):
         seen.add(parent)
         if len(picked) >= selection_limit:
             continue
-        book, page = reference_pair(row["assessor_book_page"])
-        key = row["unit_parcel"]
-        fields = ("parent_parcel", "unit_parcel", "address", "unit", "assessor_sale_date",
-                  "assessor_living_sqft", "beds", "full_baths", "half_baths", "assessor_year_built")
-        picked.append({**{field: row[field] for field in fields},
-                       "distance_miles": round(distance, 3), "book": book, "page": page,
-                       "assessor_record_url": ASSESSOR + "?" + urlencode({
-                           "$where": f"map_lot='{key}' AND yearofassessment=2027",
-                           "$select": ("map_lot,gisid,address,unit,book_page,saledate,interior_livingarea,"
-                                       "interior_bedrooms,interior_fullbaths,interior_halfbaths,condition_yearbuilt"),
-                       })})
+        picked.append(_public_row(row))
     return {**grouped, "records": picked, "radius_miles": radius, "distinct_parent_parcels": len(seen)}
+
+
+def _public_row(row):
+    book, page = reference_pair(row["assessor_book_page"])
+    key = row["unit_parcel"]
+    fields = ("parent_parcel", "unit_parcel", "address", "unit", "assessor_sale_date",
+              "assessor_living_sqft", "beds", "full_baths", "half_baths", "assessor_year_built")
+    return {**{field: row[field] for field in fields},
+                   "distance_miles": round(row["distance_miles"], 3), "book": book, "page": page,
+                   "assessor_record_url": ASSESSOR + "?" + urlencode({
+                       "$where": f"map_lot='{key}' AND yearofassessment=2027",
+                       "$select": ("map_lot,gisid,address,unit,book_page,saledate,interior_livingarea,"
+                                   "interior_bedrooms,interior_fullbaths,interior_halfbaths,condition_yearbuilt"),
+                   })}
 
 
 def _civic(value):
@@ -360,6 +364,41 @@ async def _add_transfer_and_covenant_context(client, groups):
             lead["inclusionary_project_context"] = inclusionary
 
 
+def reviewed_renovation_context(lead):
+    """Exact reviewed unit reference, not a priced comp or new build."""
+    if (lead.get("parent_parcel"), lead.get("unit_parcel"), lead.get("unit"),
+            _civic(lead.get("address")), lead.get("assessor_sale_date"),
+            lead.get("assessor_living_sqft"), lead.get("beds"),
+            reference_pair(lead.get("assessor_book_page"))) != (
+        "25-96", "25-96-2", "2", ("99", ("FIFTH", "STREET")), "2024-11-20", 578, 1, (83493, 170)
+    ):
+        return None
+    alterations = "https://data.cambridgema.gov/resource/qu2z-8suj.json?"
+    return {
+        "status": "reviewed_renovation_reference_only",
+        "permit_alias": "120 Thorndike St",
+        "whole_building_index_date": "2024-11-12",
+        "alteration_source_url": alterations + urlencode({"$where": "id='232831' AND mbl='25-96'"}),
+        "occupancy_source_url": CAMBRIDGE_CO_API + "?" + urlencode({"$where": "id='1141704' AND mbl='25-96'"}),
+        "unit_card_url": "https://www.cambridgema.gov/propertydatabase/207556",
+        "later_work_source_url": alterations + urlencode({"$where": "id='1153888' AND mbl='25-96'"}),
+    }
+
+
+def _reviewed_renovation_leads(result, already_shown):
+    """Allow a source-backed wider lead without displacing tighter records."""
+    if result["status"] != "assessor_leads_only":
+        return []
+    references = []
+    for lead in result["leads"]:
+        if lead.get("unit_parcel") in already_shown or not 0 <= lead["distance_miles"] <= .5:
+            continue
+        context = reviewed_renovation_context(lead)
+        if context:
+            references.append({**_public_row(lead), "city_renovation_context": context})
+    return references[:2]
+
+
 async def hunting_public_research(client, parcel, civic_address, lat, lon):
     targets = hunting_research_targets(parcel, civic_address)
     groups = await asyncio.gather(*(find(client, parcel=parcel, lat=lat, lon=lon, beds=beds, area=area)
@@ -370,9 +409,14 @@ async def hunting_public_research(client, parcel, civic_address, lat, lon):
     public_groups = [_public_group(g, *target, selection_limit=12) for g, target in zip(groups, targets)]
     await asyncio.gather(_add_project_context(client, public_groups),
                          _add_transfer_and_covenant_context(client, public_groups))
-    for group in public_groups:
+    for group, source in zip(public_groups, groups):
         group["records"].sort(key=lambda lead: "city_new_construction_context" not in lead)
         group["records"] = group["records"][:4]
+        renovation_references = _reviewed_renovation_leads(
+            source, {r.get("unit_parcel") for r in group["records"]},
+        )
+        if renovation_references:
+            group["reviewed_renovation_references"] = renovation_references
     return {"status": "research_only" if any(g["status"] == "assessor_leads_only" for g in groups) else "unavailable",
             "parcel_number": parcel, "source_url": ASSESSOR_SOURCE,
             "groups": public_groups}

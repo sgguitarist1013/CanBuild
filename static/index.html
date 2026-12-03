@@ -1571,6 +1571,25 @@ function renderPartial(report) {
             }
             list.append(row);
           }
+          if(group.reviewed_renovation_references?.length){
+            const heading=document.createElement('h4');
+            heading.textContent='Additional renovation leads (up to 0.5 mi)';
+            data.append(heading);
+            for(const r of group.reviewed_renovation_references){
+              const scope=r.city_renovation_context;
+              if(scope?.status!=='reviewed_renovation_reference_only')continue;
+              const row=document.createElement('p');
+              row.textContent=r.address+' · Unit '+r.unit+' · '+r.distance_miles+' mi · '+
+                fmt(r.assessor_living_sqft)+' City living sq ft. City records at '+scope.permit_alias+
+                ' show a gut renovation of an existing building and a whole-building occupancy index entry on '+
+                scope.whole_building_index_date+'. Not ground-up construction. A later building permit mentions water damage but does not identify this unit. Sale terms, restrictions and recorded area still need review. ';
+              permitLink(row,'City unit card',scope.unit_card_url);
+              permitLink(row,'City renovation permit',scope.alteration_source_url);
+              permitLink(row,'City occupancy entry',scope.occupancy_source_url);
+              permitLink(row,'Later building permit',scope.later_work_source_url);
+              data.append(row);
+            }
+          }
         }
         permitLink(data,'City FY2027 assessor snapshot',result.source_url);
       }catch(error){

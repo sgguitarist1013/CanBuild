@@ -130,3 +130,37 @@ The collapsed condo screen now checks up to 12 distinct parent lots per size wit
   assessor index 84782/331 must stay out of market pricing pending deed
   review. Do not treat an earlier advertised auction as current property
   or ownership status.
+
+### Independent one-bedroom renovation lead (December 3, 2026)
+
+At about 0.451 mi from 21–23 Hunting, **99 Fifth Street Unit 2**
+(25-96-2) meets the 650-sq-ft concept's ±15% size band, but not the
+700-sq-ft band. The [City card](https://www.cambridgema.gov/propertydatabase/207556)
+reports 578 assessor living sq ft, all on the first-floor line; one
+bedroom and one full bath; no assessed garage parking; and November 20,
+2024, Book 83493/page 170. The listing's “new construction”/581-sq-ft
+description is not the construction or unit-area basis. The City permit
+and certificate index use **120 Thorndike** on the same parent:
+[232831](https://data.cambridgema.gov/resource/qu2z-8suj.json?%24where=id%3D%27232831%27)
+explicitly describes renovation of the existing four-family with the
+basement remaining unfinished and the garage structure retained;
+[1141704](https://data.cambridgema.gov/resource/qwvv-deed.json?%24where=id%3D%271141704%27)
+records a whole-building, four-unit occupancy entry on November 12, 2024,
+before the reported Unit 2 sale. This is a renovated product lead from an
+independent project, not a ground-up sale. A later
+[City alteration 1153888](https://data.cambridgema.gov/resource/qu2z-8suj.json?%24where=id%3D%271153888%27)
+describes water damage repairs at the parent address, but does not
+identify this unit or establish its sale-date condition. Recorded terms
+and unit plan and independent sale review remain missing. This wider lead
+does not displace nearer leads or enter estimated value.
+
+The City Property Database's online detail matched the assessor snapshot
+for the tested 305 Webster #104 and 6 Bristol #6 cards, without the
+marketing-reported 2026 transactions. The FY2027 open-data snapshot's
+most recent qualifying-by-class condo assessment row (class 102, at least
+$100,000, irrespective of condition or transaction terms) was February 4,
+2026 when checked. The snapshot is not a complete record of 2026 closings.
+City card 2056's 2,040 living sq ft is 920 first-floor, 920 upper-story
+living and 200 of 800 gross finished-attic area; the 920 gross unfinished
+basement contributes zero living area. These are distinct City assessor
+components, not measured project space or current lawful occupancy.
