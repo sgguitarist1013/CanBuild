@@ -1,5 +1,6 @@
 """Exact Cambridge civic address -> municipal parcel geometry, not occupancy."""
 import asyncio
+from decimal import Decimal, ROUND_HALF_UP
 from math import atan, cos, degrees, isfinite, pi, radians, sinh, log, tan
 import re
 
@@ -20,6 +21,7 @@ ASSESSOR_SOURCE = "https://data.cambridgema.gov/Assessing/Cambridge-Property-Dat
 AREA_SOURCE = "Cambridge FY2027 assessor export"
 BUILDINGS = "https://services1.arcgis.com/WnzC35krSYGuYov4/ArcGIS/rest/services/Buildings/FeatureServer/0/query"
 BUILDINGS_SOURCE = "https://www.cambridgema.gov/gis/gisdatadictionary/basemap/basemap_buildings"
+FY27_TAX_RATE_SOURCE = "https://www.cambridgema.gov/departments/finance/propertytaxinformation"
 DEMOLITION_SOURCE = "https://www.cambridgema.gov/historic/districtshistoricproperties/demolitionreview"
 _HUNTING_INVENTORY_IMAGE = ("https://cdash.cambridgema.gov/files/large/"
                             "d1eb317eff31170e4ff8a3f127896c4566405ba1.jpg")
@@ -236,7 +238,8 @@ async def assessor_building_areas(client, parcel_id, civic_address):
     try:
         r = await client.get(ASSESSOR, params={
             "$select": ("map_lot,gisid,bldgnum,address,unit,yearofassessment,stateclasscode,"
-                        "interior_livingarea,finishedbasementgross,unfinishedbasementgross,condition_yearbuilt"),
+                        "interior_livingarea,finishedbasementgross,unfinishedbasementgross,condition_yearbuilt,"
+                        "assessedvalue,taxdistrict"),
             "$where": f"map_lot='{parcel_id}' AND gisid='{parcel_id}' AND yearofassessment=2027",
             "$limit": 2,
         }, timeout=httpx.Timeout(5, connect=2))
@@ -262,15 +265,35 @@ async def assessor_building_areas(client, parcel_id, civic_address):
         if living is None:
             return None
         year = integer("condition_yearbuilt", 1600)
+        value = integer("assessedvalue", 1) if row.get("taxdistrict") == "R1" else None
         return {
             "parcel_number": parcel_id, "source_url": ASSESSOR_SOURCE, "fiscal_year": 2027,
             **({"assessor_year_built": year} if year is not None and year <= 2027 else {}),
             "assessor_living_sqft": living,
+            **({"assessed_value_usd": value} if value is not None else {}),
             "assessor_finished_basement_gross_sqft": integer("finishedbasementgross"),
             "assessor_unfinished_basement_gross_sqft": integer("unfinishedbasementgross"),
         }
     except (httpx.HTTPError, ValueError, TypeError, AttributeError):
         return None
+
+
+def residential_tax_reference(assessed):
+    """FY27 tax component at prior use and value, not a bill or a pro forma."""
+    value = (assessed or {}).get("assessed_value_usd")
+    if ((assessed or {}).get("source_url") != ASSESSOR_SOURCE
+            or assessed.get("fiscal_year") != 2027
+            or type(value) is not int or not 0 < value < 100_000_000):
+        return None
+    rate = Decimal("6.95")
+    annual = Decimal(value) * rate / 1000
+
+    def usd(amount):
+        return float(amount.quantize(Decimal(".01"), rounding=ROUND_HALF_UP))
+
+    return {"fiscal_year": 2027, "assessed_value_usd": value, "rate_per_thousand_usd": float(rate),
+            "annual_base_tax_usd": usd(annual), "monthly_equivalent_usd": usd(annual / 12),
+            "assessment_source_url": ASSESSOR_SOURCE, "rate_source_url": FY27_TAX_RATE_SOURCE}
 
 
 def demolition_reference(parcel_id, civic_address, assessed=None):

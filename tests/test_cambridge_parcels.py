@@ -123,7 +123,7 @@ def test_assessor_area_screen_never_mixes_basement_living_or_occupancy():
     row = {"map_lot": "36-13", "gisid": "36-13", "bldgnum": "1", "address": "21-23 Hunting St",
            "stateclasscode": "109", "yearofassessment": "2027", "interior_livingarea": "2040",
            "finishedbasementgross": "0", "unfinishedbasementgross": "920", "interior_numunits": 0,
-           "condition_yearbuilt": "1873"}
+           "condition_yearbuilt": "1873", "assessedvalue": "1965600", "taxdistrict": "R1"}
 
     async def query(rows):
         async with httpx.AsyncClient(transport=httpx.MockTransport(
@@ -144,7 +144,14 @@ def test_assessor_area_screen_never_mixes_basement_living_or_occupancy():
               "municipality_match": {"municipality": "Cambridge"},
               "verification": {"parcel": city.VERIFICATION}, "cambridge_assessor_areas": areas}
     rendered = public_report(report)
-    assert rendered["cambridge_assessor_areas"] == areas and rendered["ready"] is False
+    assert "assessed_value_usd" not in rendered["cambridge_assessor_areas"] and rendered["ready"] is False
+    tax = rendered["cambridge_residential_tax_reference"]
+    assert tax["assessment_source_url"] == city.ASSESSOR_SOURCE
+    assert tax["rate_source_url"] == city.FY27_TAX_RATE_SOURCE
+    assert tax["annual_base_tax_usd"] == 13660.92
+    assert tax["monthly_equivalent_usd"] == 1138.41
+    commercial = asyncio.run(query([{**row, "taxdistrict": "C1"}]))
+    assert city.residential_tax_reference(commercial) is None
     historic = rendered["cambridge_demolition_reference"]
     assert historic["assessor_year_built"] == 1873
     assert historic["historical_inventory"]["survey_year"] == 1964
@@ -154,6 +161,7 @@ def test_assessor_area_screen_never_mixes_basement_living_or_occupancy():
     assert "historical_inventory" not in city.demolition_reference("36-13", "21-23 Hunting Ave", areas)
 
     report["verification"] = {}
+    assert "cambridge_residential_tax_reference" not in public_report(report)
     assert "cambridge_assessor_areas" not in public_report(report)
     assert "cambridge_demolition_reference" not in public_report(report)
 

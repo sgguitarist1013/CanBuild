@@ -70,3 +70,8 @@ consistent with the same project's indexed stages. Empty, incomplete or
 conflicting index results do not classify a building as older or renovated.
 The crosswalk does not confirm a signed certificate, a unit's scope or terms,
 restrictions, comparability, or projected sellout.
+
+
+### Existing holding-cost reference, Dec. 3, 2026
+
+The exact [FY2027 assessing row](https://data.cambridgema.gov/Assessing/Cambridge-Property-Database-FY2027/4xjz-zvc9) for 21–23 Hunting Street, 36-13, class 109, uses residential tax district R1 and lists $1,965,600 assessed value ($1,318,600 land plus $647,000 building). [City Finance's published FY2027 rate](https://www.cambridgema.gov/departments/finance/propertytaxinformation) is $6.95 per $1,000. The simple base tax component is $13,660.92 per year ($1,138.41 monthly equivalent). This excludes exemptions, surcharges including CPA, and future reassessment, with no assumptions about owner eligibility, term or development schedule. It is not the property tax bill, a current market value, or a complete carry budget. It is not fed into a ranking or profit estimate. The preview reads the existing exact assessment request; no tax estimate from unmatched, condo, multiple-assessor or other tax-district records.

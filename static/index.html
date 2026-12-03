@@ -65,8 +65,9 @@
 <p>These are tax assessment records. They do not establish approved units, zoning floor area, or permission to replace a building.</p>
 <p id="partialAssessorBuildingTotals" hidden></p><ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
 <div id="partialValue" hidden></div>
-<details id="partialCostReference" class="small" hidden><summary>Local construction cost reference</summary>
+<details id="partialCostReference" class="small" hidden><summary>Local construction and holding cost references</summary>
 <div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostParking" hidden></p><p id="partialCostSource"></p><p id="partialCostFees" hidden></p></div>
+<p id="partialExistingTaxReference" hidden></p>
 <div id="partialRenovationReference" hidden><h3>Historical renovation permit examples</h3>
 <p>These are approximate values from selected city permit records, not final costs, a current bid, or a budget for this property. Each covers a different scope; the permitted work area and all-in costs are not shown here.</p>
 <p id="partialRenovationNotice" hidden></p><ul id="partialRenovationList"></ul><p id="partialRenovationSource"></p></div>
@@ -1294,7 +1295,18 @@ function renderPartial(report) {
   }
   const cost=report.market_cost_reference, costCard=$('partialCostReference'), costRates=$('partialCostRates');
   const renovation=report.renovation_permit_reference;
-  costCard.hidden=!cost&&!renovation;
+  const tax=report.cambridge_residential_tax_reference, taxLine=$('partialExistingTaxReference');
+  costCard.hidden=!cost&&!renovation&&!tax;
+  taxLine.hidden=!tax;
+  taxLine.replaceChildren();
+  if(tax){
+    const taxUsd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'});
+    taxLine.textContent='FY'+tax.fiscal_year+' existing-property tax reference: '+taxUsd(tax.annual_base_tax_usd)+
+      ' per year ('+taxUsd(tax.monthly_equivalent_usd)+' monthly equivalent) from an assessed value of '+
+      money(tax.assessed_value_usd)+' at '+taxUsd(tax.rate_per_thousand_usd)+' per $1,000. Before exemptions, surcharges, or future reassessment. This is not a tax bill or a redevelopment budget. ';
+    permitLink(taxLine,'Cambridge assessment data',tax.assessment_source_url);
+    permitLink(taxLine,'Cambridge tax rates',tax.rate_source_url);
+  }
   costCard.open=false;
   costRates.replaceChildren();
   $('partialCostSource').replaceChildren();

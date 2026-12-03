@@ -556,7 +556,7 @@ def test_somerville_cost_reference_is_collapsed_and_distinct_from_a_budget(page,
     page.get_by_role("button", name="Explore property").click()
     expect(page.locator("#partialCostRates")).to_be_hidden()
     expect(page.locator("#partialRenovationList")).to_be_hidden()
-    page.get_by_text("Local construction cost reference").click()
+    page.get_by_text("Local construction and holding cost references").click()
     expect(page.locator("#partialCostRates")).to_contain_text("Wood frame (ownership prototype): $250")
     expect(page.locator("#partialCostContext")).to_contain_text("not a range, a current bid, or a budget")
     expect(page.locator("#partialCostSource a")).to_have_attribute("href", payload["market_cost_reference"]["source_url"])
@@ -752,6 +752,11 @@ def test_cambridge_zoning_shows_inclusionary_threshold_without_unit_count(page, 
     page.route("**/api/property?*", lambda route: route.fulfill(json={
         "ready": False, "status": "incomplete",
         "base_zoning_unit_rule": cambridge_c1_base_reference(4999.8, 5200),
+        "cambridge_residential_tax_reference": {"fiscal_year": 2027,
+            "annual_base_tax_usd": 13660.92, "monthly_equivalent_usd": 1138.41,
+            "assessed_value_usd": 1965600, "rate_per_thousand_usd": 6.95,
+            "assessment_source_url": "https://data.cambridgema.gov/Assessing/Cambridge-Property-Database-FY2027/4xjz-zvc9",
+            "rate_source_url": "https://www.cambridgema.gov/departments/finance/propertytaxinformation"},
         "cambridge_assessor_areas": {"parcel_number":"test-95", "fiscal_year":2027,
             "source_url":"https://www.cambridgema.gov/propertydatabase", "assessor_living_sqft":2040,
             "assessor_unfinished_basement_gross_sqft":920, "assessor_finished_basement_gross_sqft":0},
@@ -768,6 +773,13 @@ def test_cambridge_zoning_shows_inclusionary_threshold_without_unit_count(page, 
     expect(assessed).to_contain_text("2,040 sf reported living area")
     expect(assessed).to_contain_text("920 sf reported gross unfinished basement area")
     expect(assessed).to_contain_text("Do not add these figures together")
+    costs = page.locator("#partialCostReference")
+    expect(costs.get_by_text("$13,660.92", exact=False)).to_be_hidden()
+    costs.locator("summary").click()
+    expect(costs).to_contain_text("$13,660.92 per year ($1,138.41 monthly equivalent)")
+    expect(costs).to_contain_text("not a tax bill or a redevelopment budget")
+    expect(costs.get_by_role("link", name="Cambridge tax rates")).to_have_attribute(
+        "href", "https://www.cambridgema.gov/departments/finance/propertytaxinformation")
     rule = page.locator("#partialUnitRule")
     expect(rule).to_contain_text("do not set a residential lot-area-per-unit limit")
     expect(rule).to_contain_text("5,000 sf minimum")

@@ -271,7 +271,11 @@ def public_report(report):
             if (measured.get("parcel_number") == parcel.get("parcel_number")
                     and measured.get("source_url") == cambridge_parcels.ASSESSOR_SOURCE
                     and measured.get("fiscal_year") == 2027):
-                result["cambridge_assessor_areas"] = measured
+                result["cambridge_assessor_areas"] = {k:v for k,v in measured.items() if k != "assessed_value_usd"}
+                if match == cambridge_parcels.VERIFICATION:
+                    tax_reference = cambridge_parcels.residential_tax_reference(measured)
+                    if tax_reference:
+                        result["cambridge_residential_tax_reference"] = tax_reference
             if match == cambridge_parcels.VERIFICATION:
                 if cambridge_condo_leads.hunting_research_targets(parcel["parcel_number"], parcel["assessor_site_address"]):
                     result["cambridge_condo_research_available"] = True
