@@ -1189,6 +1189,19 @@ function renderPartial(report) {
   if(report.condo_conversion_rules_url)pathCheck(
     'Condo conversion: check each unit’s lawful use and tenant history before counting on a sale date. City requirements differ for prior rentals, non-rentals and entirely new units.',
     [['City conversion process ↗',report.condo_conversion_rules_url]]);
+  const cityFees=report.somerville_planning_fee_reference;
+  if(cityFees?.basis==='published_fee_schedule_not_parcel_cost'){
+    const feeAmount=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:2});
+    pathCheck('Somerville planning fees, schedule effective '+cityFees.effective_from+': demolition review '+
+      feeAmount(cityFees.demolition_review_usd)+', public notice '+feeAmount(cityFees.public_notice_usd)+
+      ', special permit '+feeAmount(cityFees.special_permit_each_usd)+' each, and hardship variance '+
+      feeAmount(cityFees.hardship_variance_base_each_usd)+' each plus '+feeAmount(cityFees.hardship_variance_per_relief_sqft_usd)+
+      ' per sq ft of relief. Building site plan approval is '+feeAmount(cityFees.building_site_plan_base_usd)+' plus '+
+      feeAmount(cityFees.building_site_plan_per_new_gross_sqft_usd)+' per new gross sq ft ('+
+      feeAmount(cityFees.building_site_plan_master_plan_per_new_gross_sqft_usd)+' if subject to a Master Plan Special Permit). '+
+      'These are separate planning fees, not the building permit or construction cost. None is assigned to this parcel.',
+      [['Dated City planning fee schedule',cityFees.source_url],['Check the City’s latest schedule',cityFees.schedule_index_url]]);
+  }
   const conversion=report.somerville_conversion_reference;
   if(conversion?.basis==='city_process_and_dated_fee_reference_not_parcel_cost'){
     const fee=conversion.relocation_schedule;

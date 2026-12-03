@@ -156,3 +156,21 @@ def somerville_conversion_reference(on_date=None):
             "ordinary_per_unit_usd": 14378, "enhanced_per_unit_usd": 18486,
         }
     return result
+
+
+def somerville_planning_fee_reference():
+    """Dated City schedule excerpt; no permit applicability or subject costs."""
+    return {
+        "basis": "published_fee_schedule_not_parcel_cost",
+        "effective_from": "2026-09-23",
+        "source_url": "https://s3.amazonaws.com/somervillema-live/s3fs-public/planning-fy27-fee-schedule-combined.pdf",
+        "schedule_index_url": "https://www.somervillema.gov/planning-division-helpful-documents",
+        "demolition_review_usd": 150,
+        "public_notice_usd": 250,
+        "special_permit_each_usd": 500,
+        "hardship_variance_base_each_usd": 500,
+        "hardship_variance_per_relief_sqft_usd": 1,
+        "building_site_plan_base_usd": 500,
+        "building_site_plan_per_new_gross_sqft_usd": 0.16,
+        "building_site_plan_master_plan_per_new_gross_sqft_usd": 0.12,
+    }

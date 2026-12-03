@@ -352,12 +352,18 @@ def test_somerville_development_checkpoints_cannot_release_an_option():
     assert result["protected_adu_rules_url"].startswith("https://www.mass.gov/")
     assert "condo_conversion_rules_url" in result
     assert result["somerville_conversion_reference"]["preliminary_application_fee_per_unit_usd"] == 800
+    fees = result["somerville_planning_fee_reference"]
+    assert fees["effective_from"] == "2026-09-23"
+    assert fees["demolition_review_usd"] == 150 and fees["public_notice_usd"] == 250
+    assert (fees["building_site_plan_per_new_gross_sqft_usd"],
+            fees["building_site_plan_master_plan_per_new_gross_sqft_usd"]) == (.16, .12)
+    assert "total_usd" not in fees and "permit_required" not in fees
     raw["municipality_match"] = {"municipality": "Cambridge"}
-    assert "somerville_conversion_reference" not in public_report(raw)
+    assert {"somerville_conversion_reference", "somerville_planning_fee_reference"}.isdisjoint(public_report(raw))
     raw["municipality_match"] = {"municipality": "Somerville"}
     assert not result["ready"] and "redevelopment" not in result
     raw["verification"] = {}
-    assert "demolition_review_screen" not in public_report(raw)
+    assert {"demolition_review_screen", "somerville_planning_fee_reference"}.isdisjoint(public_report(raw))
     raw["verification"] = {"parcel": "Exact Boston municipal street and house-number match"}
     raw["municipality_match"] = {"municipality": "Boston"}
     assert "protected_adu_rules_url" not in public_report(raw)

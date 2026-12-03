@@ -14,6 +14,7 @@ from construction_references import (
     cambridge_new_construction_reference,
     cambridge_renovation_permit_reference,
     somerville_conversion_reference,
+    somerville_planning_fee_reference,
     somerville_new_construction_reference,
     somerville_renovation_permit_reference,
 )
@@ -327,6 +328,7 @@ def public_report(report):
                     }
             result["condo_conversion_rules_url"] = CONDO_PROCESS
             result["somerville_conversion_reference"] = somerville_conversion_reference()
+            result["somerville_planning_fee_reference"] = somerville_planning_fee_reference()
             demolition = report.get("demolition_review_screen") or {}
             if demolition.get("source_url") == SOMERVILLE_GIS:
                 flag = demolition.get("mapped_exemption")

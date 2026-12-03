@@ -608,12 +608,13 @@ def test_somerville_paths_show_specific_checkpoints_but_do_not_claim_feasibility
     from somerville import ADU_FAQ, AFFORDABLE_OVERLAY_ACTION, AFFORDABLE_OVERLAY_ORDINANCE, CONDO_PROCESS, GIS, demolition_screen
 
     from datetime import date
-    from construction_references import somerville_conversion_reference
+    from construction_references import somerville_conversion_reference, somerville_planning_fee_reference
     payload = {"ready": False, "parcel_record": {
         "match": "verified_address", "assessor_site_address": "9 GORHAM ST", "parcel_number": "17-A-6",
     }, "demolition_review_screen": demolition_screen({"year_built": 1910, "demolition_map_flag": "No"}),
         "protected_adu_rules_url": ADU_FAQ, "condo_conversion_rules_url": CONDO_PROCESS,
         "somerville_conversion_reference": somerville_conversion_reference(date(2026, 12, 3)),
+        "somerville_planning_fee_reference": somerville_planning_fee_reference(),
         "affordable_overlay_screen": {"status": "parcel_layer_flag", "map_url": GIS,
                                       "ordinance_url": AFFORDABLE_OVERLAY_ORDINANCE,
                                       "amendment_url": AFFORDABLE_OVERLAY_ACTION}}
@@ -631,6 +632,10 @@ def test_somerville_paths_show_specific_checkpoints_but_do_not_claim_feasibility
     expect(page.locator("#partialDevelopmentList")).to_contain_text("$14,378 per unit, or $18,486")
     expect(page.locator("#partialDevelopmentList")).to_contain_text("No permit path, property cost, or sellout date is assumed")
     expect(page.get_by_role("link", name="City relocation schedule")).to_be_visible()
+    expect(page.get_by_role("link", name="Dated City planning fee schedule")).to_be_visible()
+    expect(page.locator("#partialDevelopmentList")).to_contain_text("demolition review $150, public notice $250")
+    expect(page.locator("#partialDevelopmentList")).to_contain_text("$0.16 per new gross sq ft")
+    expect(page.locator("#partialDevelopmentList")).to_contain_text("None is assigned to this parcel.")
     expect(page.locator("#partialDevelopmentList")).to_contain_text("No additional unit is confirmed here")
     expect(page.locator("#partialDevelopmentList")).to_contain_text("does not add units or height to a market-rate proposal")
     expect(page.get_by_role("link", name="Overlay ordinance")).to_have_attribute("href", AFFORDABLE_OVERLAY_ORDINANCE)

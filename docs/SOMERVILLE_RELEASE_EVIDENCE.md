@@ -441,3 +441,20 @@ It is not proof that either building at 9 Gorham qualifies or that its
 current footprint and units can be rebuilt. The City's 45 Trull staff memo
 (P&Z 22-168) illustrates the principal/accessory distinction on a different
 lot; no decision for Trull was inferred from that staff recommendation.
+
+### Dec. 3 planning fee source check
+
+The [City's guide](https://www.somervillema.gov/planning-division-helpful-documents)
+links its [schedule effective September 23, 2026](https://s3.amazonaws.com/somervillema-live/s3fs-public/planning-fy27-fee-schedule-combined.pdf).
+It lists $150 for demolition review, $250 for public notice, $500 for each
+special permit, and $500 plus $1 per square foot of relief for each hardship
+variance. Building site plan approval is $500 plus $0.16 per square foot of
+new gross floor area, or $0.12 if subject to a Master Plan Special Permit.
+The application pathway and measure of relief must be established before
+assigning any fees. Do not add all fee types together or confuse zoning and
+historic review fees with building, occupancy, conversion, consultant,
+construction or carrying costs. The City Building Division also specifies
+that interior gutting requires a building permit, not a demolition permit;
+check actual scope rather than treating structural removal as ordinary
+interior work. Neither the fee schedule nor the Building Division FAQ
+determines which path applies to a particular parcel.
