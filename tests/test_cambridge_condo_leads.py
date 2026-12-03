@@ -47,3 +47,50 @@ def test_no_partial_valuation_after_source_failure_or_truncation():
                 result = await find(client, parcel="36-13", lat=42.3734, lon=-71.0912, beds=2, area=900)
             assert result["status"] == status and result["leads"] == []
     asyncio.run(check())
+
+
+def test_public_concept_search_uses_distinct_parents_and_ignores_prices():
+    from cambridge_condo_leads import _public_group, hunting_research_targets
+
+    assert hunting_research_targets("36-13", "21–23 Hunting St, Cambridge, MA") == ((1, 650), (1, 700), (2, 900))
+    assert hunting_research_targets("36-14", "21 Hunting St") == ()
+    assert hunting_research_targets("36-13", "219 Hunting St") == ()
+
+    def lead(lot, number, distance):
+        return {"parent_parcel": lot, "unit_parcel": f"{lot}-{number}", "address": "747 Cambridge St",
+                "unit": str(number), "assessor_sale_date": "2025-12-02", "assessor_living_sqft": 1000,
+                "beds": 2, "full_baths": 2, "half_baths": 0, "assessor_year_built": 2021,
+                "distance_miles": distance, "assessor_book_page": "84949/528",
+                "assessor_sale_price": 1195000}
+
+    rows = [lead("36-116", 3, 0.126), lead("36-116", 4, 0.128),
+            lead("36-117", 1, 0.158), lead("36-118", 1, 0.31)]
+    source = {"status": "assessor_leads_only", "leads": rows}
+    group = _public_group(source, 2, 900)
+    assert group["radius_miles"] == 0.5 and group["distinct_parent_parcels"] == 3
+    assert [r["unit_parcel"] for r in group["records"]] == ["36-116-3", "36-117-1", "36-118-1"]
+    assert all("assessor_sale_price" not in record and record["book"] == 84949
+               and "saleprice" not in record["assessor_record_url"] for record in group["records"])
+    source["leads"] = [*rows[:3], lead("36-119", 2, 0.2), rows[-1]]
+    narrow = _public_group(source, 2, 900)
+    assert narrow["radius_miles"] == 0.25 and len(narrow["records"]) == 3
+
+
+def test_condo_endpoint_rechecks_municipal_parcel_before_search(monkeypatch):
+    import app as server
+    from fastapi.testclient import TestClient
+
+    visited = []
+
+    async def lookup(_client, address):
+        visited.append(address)
+        return {"parcel_number": "36-14"}, None, "21-23 Hunting St, Cambridge, MA", -71.091, 42.373
+
+    monkeypatch.setattr(server.cambridge_parcels, "lookup", lookup)
+    client = TestClient(server.app)
+    endpoint = "/api/cambridge/nearby-condo-research"
+    assert client.get(endpoint, params={"parcel": "36-13", "address": "21-23 Hunting Rd"}).json()["status"] == "not_configured"
+    assert not visited
+    result = client.get(endpoint, params={"parcel": "36-13", "address": "21-23 Hunting St"}).json()
+    assert result["status"] == "unavailable" and not result["groups"]
+    assert visited == ["21-23 Hunting St, Cambridge, MA"]

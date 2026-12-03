@@ -1,11 +1,13 @@
 """Find nearby city assessment condo leads; never verify a deed or project value."""
+import asyncio
 from datetime import date, timedelta
 from math import asin, cos, radians, sin, sqrt
 import re
+from urllib.parse import urlencode
 
 import httpx
 
-from cambridge_parcels import ASSESSOR, ASSESSOR_SOURCE
+from cambridge_parcels import ASSESSOR, ASSESSOR_SOURCE, split_address
 from registry import reference_pair
 
 MAX_ROWS = 500
@@ -31,7 +33,8 @@ def _distance(lat1, lon1, lat2, lon2):
 def _lead(row, *, parcel, lat, lon, beds, area, cutoff, today):
     parent, key, unit = (str(row.get(k) or "").strip() for k in ("gisid", "map_lot", "unit"))
     address = str(row.get("address") or "").strip()
-    if (not parent or parent == parcel or not key.startswith(parent + "-") or
+    if (not re.fullmatch(r"[0-9A-Za-z-]{1,40}", key) or not parent or parent == parcel
+            or not key.startswith(parent + "-") or
             not unit or len(unit) > 32 or not address or len(address) > 120 or
             str(row.get("yearofassessment")) != "2027" or str(row.get("stateclasscode")) != "102"):
         return None
@@ -114,3 +117,51 @@ async def find(client, *, parcel, lat, lon, beds, area, today=None):
         return {**result, "status": "assessor_leads_only", "leads": candidates}
     except (httpx.HTTPError, ValueError, TypeError):
         return result
+
+
+def hunting_research_targets(parcel, civic_address):
+    """The documented concept sizes for this case, never a proposed program for another parcel."""
+    number, street = split_address(str(civic_address or "").split(",", 1)[0])
+    if parcel == "36-13" and street == ["HUNTING", "STREET"] and number in {"21", "23", "21-23"}:
+        return ((1, 650), (1, 700), (2, 900))
+    return ()
+
+
+def _public_group(result, beds, area):
+    grouped = {"beds": beds, "example_living_sqft": area, "status": result["status"], "records": []}
+    if result["status"] != "assessor_leads_only":
+        return grouped
+    candidates = result["leads"]
+    close_parents = {row["parent_parcel"] for row in candidates if row["distance_miles"] <= 0.25}
+    radius = 0.25 if len(close_parents) >= 3 else 0.5
+    seen = set()
+    picked = []
+    for row in candidates:
+        distance = row["distance_miles"]
+        parent = row["parent_parcel"]
+        if distance > radius or parent in seen:
+            continue
+        seen.add(parent)
+        if len(picked) >= 4:
+            continue
+        book, page = reference_pair(row["assessor_book_page"])
+        key = row["unit_parcel"]
+        fields = ("parent_parcel", "unit_parcel", "address", "unit", "assessor_sale_date",
+                  "assessor_living_sqft", "beds", "full_baths", "half_baths", "assessor_year_built")
+        picked.append({**{field: row[field] for field in fields},
+                       "distance_miles": round(distance, 3), "book": book, "page": page,
+                       "assessor_record_url": ASSESSOR + "?" + urlencode({
+                           "$where": f"map_lot='{key}' AND yearofassessment=2027",
+                           "$select": ("map_lot,gisid,address,unit,book_page,saledate,interior_livingarea,"
+                                       "interior_bedrooms,interior_fullbaths,interior_halfbaths,condition_yearbuilt"),
+                       })})
+    return {**grouped, "records": picked, "radius_miles": radius, "distinct_parent_parcels": len(seen)}
+
+
+async def hunting_public_research(client, parcel, civic_address, lat, lon):
+    targets = hunting_research_targets(parcel, civic_address)
+    groups = await asyncio.gather(*(find(client, parcel=parcel, lat=lat, lon=lon, beds=beds, area=area)
+                                    for beds, area in targets))
+    return {"status": "research_only" if any(g["status"] == "assessor_leads_only" for g in groups) else "unavailable",
+            "parcel_number": parcel, "source_url": ASSESSOR_SOURCE,
+            "groups": [_public_group(g, *target) for g, target in zip(groups, targets)]}

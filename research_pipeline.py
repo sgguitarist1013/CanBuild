@@ -8,6 +8,7 @@ from math import isfinite
 from urllib.parse import urlparse
 
 from developer_comparison import publish_comparison
+import cambridge_condo_leads
 import cambridge_parcels
 from construction_references import (
     cambridge_new_construction_reference,
@@ -271,6 +272,8 @@ def public_report(report):
                     and measured.get("fiscal_year") == 2027):
                 result["cambridge_assessor_areas"] = measured
             if match == cambridge_parcels.VERIFICATION:
+                if cambridge_condo_leads.hunting_research_targets(parcel["parcel_number"], parcel["assessor_site_address"]):
+                    result["cambridge_condo_research_available"] = True
                 outlines = report.get("cambridge_mapped_building_outlines") or {}
                 if (outlines.get("source_url") == cambridge_parcels.BUILDINGS_SOURCE
                         and outlines.get("parcel_number") == parcel["parcel_number"]):

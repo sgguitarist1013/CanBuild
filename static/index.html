@@ -73,6 +73,7 @@
 </details>
 <details id="partialSales" class="small" hidden><summary>Deed-verified comparable sales</summary><ul id="partialSaleList"></ul>
 <a href="https://www.masslandrecords.com/" target="_blank" rel="noopener noreferrer">Massachusetts Registry of Deeds ↗</a></details>
+<div id="partialCambridgeCondoResearch"></div>
 <div id="partialCandidates"></div><div id="partialPermitSlot"></div>
 <details id="partialChecks" class="small"><summary>What still needs verification</summary><ul id="partialCheckList"></ul><div id="partialCheckSources"></div></details>
 </section>
@@ -1386,6 +1387,47 @@ function renderPartial(report) {
       }finally{active=false;}
     });
     value.append(details);
+  }
+  const condoResearch=$('partialCambridgeCondoResearch');
+  condoResearch.replaceChildren();
+  if(report.cambridge_condo_research_available&&record?.match==='verified_address'&&record.assessor_site_address&&record.parcel_number){
+    const details=document.createElement('details'), summary=document.createElement('summary'), data=document.createElement('div'), note=document.createElement('p');
+    details.className='small';summary.textContent='Nearby condo sale records to verify';
+    note.textContent='Search sizes come from the Hunting Street concept, not an approved program. These City assessor records are leads, not verified comparables. Building condition, sale terms, legal restrictions, and measured area still need checking. No prices are used.';
+    details.append(summary,note,data);condoResearch.append(details);
+    let loaded=false, active=false;
+    details.addEventListener('toggle',async ()=>{
+      if(!details.open||loaded||active)return;
+      active=true;data.textContent='Checking the City assessor snapshot…';
+      try{
+        const params=new URLSearchParams({address:record.assessor_site_address.split(',')[0],parcel:record.parcel_number});
+        const result=await jsonResponse('/api/cambridge/nearby-condo-research?'+params);
+        if(!details.isConnected)return;
+        if(result.status!=='research_only'||result.parcel_number!==record.parcel_number)throw new Error('City research unavailable');
+        loaded=true;data.replaceChildren();
+        for(const group of result.groups){
+          const title=document.createElement('h3');
+          title.textContent=group.beds+'-bedroom · '+fmt(group.example_living_sqft)+' sq ft search';
+          const context=document.createElement('p');data.append(title,context);
+          if(group.status!=='assessor_leads_only'){
+            context.textContent='City records unavailable or incomplete for this size.';continue;
+          }
+          context.textContent=group.distinct_parent_parcels+' matching parent parcel(s) within '+group.radius_miles+
+            ' mi in the City snapshot. Showing up to four, one record per parent for this size. Records can repeat across sizes.';
+          const list=document.createElement('ul');data.append(list);
+          for(const r of group.records){
+            const row=document.createElement('li');
+            row.textContent=[r.address+' · Unit '+r.unit,r.distance_miles+' mi',fmt(r.assessor_living_sqft)+' assessor living sq ft',
+              Number.isInteger(r.full_baths)?r.full_baths+' full / '+(r.half_baths??'unknown')+' half baths':null,
+              r.assessor_sale_date+' City-reported date','Book '+r.book+', page '+r.page+' (City reference)'].filter(Boolean).join(' · ')+' ';
+            permitLink(row,'City assessor row',r.assessor_record_url);list.append(row);
+          }
+        }
+        permitLink(data,'City FY2027 assessor snapshot',result.source_url);
+      }catch(error){
+        if(details.isConnected)data.textContent='City research did not load. Close and reopen to try again.';
+      }finally{active=false;}
+    });
   }
   const saleList=$('partialSaleList'), sales=market?.sale_references||[];
   saleList.replaceChildren();

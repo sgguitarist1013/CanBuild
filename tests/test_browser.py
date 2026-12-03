@@ -1018,3 +1018,41 @@ def test_cambridge_archival_building_evidence_does_not_clear_demolition(page, ap
     expect(checks.get_by_role("link", name="Historical Commission inventory")).to_have_attribute(
         "href", reference["historical_inventory"]["source_url"])
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page, app_url):
+    seen = []
+    payload = {"ready": False, "cambridge_condo_research_available": True,
+               "parcel_record": {"parcel_number": "36-13", "assessor_site_address": "21-23 HUNTING ST",
+                                 "match": "verified_address", "source": "Cambridge City GIS"}}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+
+    def grouped(route):
+        seen.append(route.request.url)
+        route.fulfill(json={"status": "research_only", "parcel_number": "36-13",
+            "source_url": "https://data.cambridgema.gov/Assessing/Cambridge-Property-Database-FY2027/4xjz-zvc9",
+            "groups": [{"status": "assessor_leads_only", "beds": 2, "example_living_sqft": 900,
+                "radius_miles": 0.25, "distinct_parent_parcels": 3, "records": [{
+                    "address": "747 Cambridge St", "unit": "3", "distance_miles": 0.126,
+                    "assessor_living_sqft": 1000, "full_baths": 2, "half_baths": 0,
+                    "assessor_sale_date": "2025-12-02", "book": 84949, "page": 528,
+                    "assessor_sale_price": 1195000,
+                    "assessor_record_url": "https://data.cambridgema.gov/resource/4xjz-zvc9.json",
+                }]}]})
+
+    page.route("**/api/cambridge/nearby-condo-research?*", grouped)
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("21-23 Hunting St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    trigger = page.get_by_text("Nearby condo sale records to verify")
+    expect(trigger).to_be_visible()
+    assert seen == []
+    trigger.click()
+    panel = page.locator("#partialCambridgeCondoResearch")
+    expect(panel).to_contain_text("747 Cambridge St · Unit 3")
+    expect(panel).to_contain_text("Book 84949, page 528 (City reference)")
+    expect(panel).not_to_contain_text("1,195,000")
+    expect(panel).to_contain_text("not verified comparables")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+    assert len(seen) == 1 and "parcel=36-13" in seen[0]

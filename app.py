@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from parcel_engine import resolve_parcel, conceptual_massing, normalize_address, same_street
 import boston
+import cambridge_condo_leads
 import cambridge_flood
 import cambridge_parcels
 import ma_sales
@@ -223,6 +224,25 @@ async def cambridge_flood_elevations(address: str = Query(min_length=3, max_leng
             if not match or match[0].get("parcel_number") != parcel:
                 return empty
             return await cambridge_flood.lookup(client, parcel, address)
+    except (httpx.HTTPError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
+        return empty
+
+
+@app.get("/api/cambridge/nearby-condo-research")
+async def cambridge_nearby_condo_research(address: str = Query(min_length=3, max_length=180),
+                                         parcel: str = Query(pattern="^" + cambridge_flood.LOT + "$")):
+    empty = {"status": "unavailable", "source_url": cambridge_parcels.ASSESSOR_SOURCE, "groups": []}
+    if "," in address or not cambridge_condo_leads.hunting_research_targets(parcel, address):
+        return {**empty, "status": "not_configured"}
+    try:
+        async with asyncio.timeout(19), httpx.AsyncClient() as client:
+            match = await cambridge_parcels.lookup(client, address + ", Cambridge, MA")
+            if not match or match[0].get("parcel_number") != parcel:
+                return empty
+            _, _, label, lon, lat = match
+            if not cambridge_condo_leads.hunting_research_targets(parcel, label):
+                return empty
+            return await cambridge_condo_leads.hunting_public_research(client, parcel, label, lat, lon)
     except (httpx.HTTPError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
         return empty
 
