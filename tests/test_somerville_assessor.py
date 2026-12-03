@@ -76,3 +76,33 @@ def test_whole_property_rooms_require_each_building_to_report_an_exact_count():
     invalid = parse_card(HEAD + first + second.replace("1 Bedroom", "9+ Bedrooms"), *ARGS)
     assert len(invalid["buildings"]) == 2 and comparison_profile(invalid) is None
     assert comparison_profile(parse_card(BODY, *ARGS)) is None
+
+
+TAX = """
+<span id="MainContent_lblUseCode">1090</span>
+<span id="MainContent_lblGenAssessment">$1,763,700</span>
+<table id="MainContent_grdCurrentValueAsmt">
+<tr><th>Valuation Year</th><th>Improvements</th><th>Land</th><th>Total</th></tr>
+<tr><td>2026</td><td>$918,400</td><td>$845,300</td><td>$1,763,700</td></tr>
+</table>
+"""
+
+
+def test_current_assessor_table_can_supply_same_year_historical_base_tax():
+    from somerville_assessor import residential_tax_reference
+
+    reference = residential_tax_reference(parse_card(BODY + TAX, *ARGS))
+    assert reference["fiscal_year"] == 2026 and reference["historical"]
+    assert reference["annual_base_tax_usd"] == 19365.43
+    assert reference["monthly_equivalent_usd"] == 1613.79
+
+
+@pytest.mark.parametrize("before,after", [
+    ("2026", "2027"), ("1090", "3010"), ("$845,300", "$845,301"),
+    ("lblGenAssessment", "fake"), ("Valuation Year", "Prior Year"),
+])
+def test_tax_reference_fails_closed_without_same_year_residential_assessment(before, after):
+    from somerville_assessor import residential_tax_reference
+
+    card = parse_card(BODY + TAX.replace(before, after), *ARGS)
+    assert card["buildings"] and residential_tax_reference(card) is None

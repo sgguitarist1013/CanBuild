@@ -20,7 +20,7 @@ from construction_references import (
     somerville_renovation_permit_reference,
 )
 from municipal_zoning import ARLINGTON, CAMBRIDGE_OVERLAY_SOURCE, SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
-from somerville_assessor import CARD, comparison_profile
+from somerville_assessor import CARD, comparison_profile, residential_tax_reference
 from zoning_density import arlington_b5_base_reference, cambridge_c1_base_reference
 from somerville import (
     ADU_FAQ, AFFORDABLE_OVERLAY_ACTION, AFFORDABLE_OVERLAY_ORDINANCE, CONDO_PROCESS,
@@ -309,6 +309,10 @@ def public_report(report):
                 profile = comparison_profile(card)
                 if profile is not None:
                     result["assessor_building_card"]["reported_totals"] = profile
+                if match == "Somerville municipal parcel GIS; not a legal survey":
+                    tax_reference = residential_tax_reference(card)
+                    if tax_reference:
+                        result["somerville_residential_tax_reference"] = tax_reference
             if report.get("whole_parcel_sales_review_needed") is True:
                 result["whole_parcel_sales_review_needed"] = True
                 sale_screen = report.get("whole_parcel_sales_screen") or {}

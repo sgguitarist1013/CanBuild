@@ -1315,17 +1315,17 @@ function renderPartial(report) {
   }
   const cost=report.market_cost_reference, costCard=$('partialCostReference'), costRates=$('partialCostRates');
   const renovation=report.renovation_permit_reference;
-  const tax=report.cambridge_residential_tax_reference, taxLine=$('partialExistingTaxReference');
+  const tax=report.cambridge_residential_tax_reference||report.somerville_residential_tax_reference, taxLine=$('partialExistingTaxReference');
   costCard.hidden=!cost&&!renovation&&!tax;
   taxLine.hidden=!tax;
   taxLine.replaceChildren();
   if(tax){
     const taxUsd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'});
-    taxLine.textContent='FY'+tax.fiscal_year+' existing-property tax reference: '+taxUsd(tax.annual_base_tax_usd)+
+    taxLine.textContent=(tax.historical?'Historical benchmark, not the current rate. ':'')+'FY'+tax.fiscal_year+' existing-property tax reference: '+taxUsd(tax.annual_base_tax_usd)+
       ' per year ('+taxUsd(tax.monthly_equivalent_usd)+' monthly equivalent) from an assessed value of '+
       money(tax.assessed_value_usd)+' at '+taxUsd(tax.rate_per_thousand_usd)+' per $1,000. Before exemptions, surcharges, or future reassessment. This is not a tax bill or a redevelopment budget. ';
-    permitLink(taxLine,'Cambridge assessment data',tax.assessment_source_url);
-    permitLink(taxLine,'Cambridge tax rates',tax.rate_source_url);
+    permitLink(taxLine,tax.historical?'Somerville assessor card':'Cambridge assessment data',tax.assessment_source_url);
+    permitLink(taxLine,tax.historical?'Somerville FY2026 tax rate':'Cambridge tax rates',tax.rate_source_url);
   }
   costCard.open=false;
   costRates.replaceChildren();

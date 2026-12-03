@@ -1,5 +1,6 @@
 """Read-only municipal property card; descriptive data, never approved occupancy."""
 import re
+from decimal import Decimal, ROUND_HALF_UP
 
 from bs4 import BeautifulSoup
 import httpx
@@ -8,6 +9,11 @@ from parcel_engine import street_tokens
 
 CARD = "https://gis.vgsi.com/somervillema/Parcel.aspx"
 MAX_CARD_BYTES = 500_000
+FY26_RESIDENTIAL_RATE = Decimal("10.98")
+FY26_RATE_SOURCE = (
+    "https://somervillema.legistar.com/View.ashx?"
+    "GUID=88B3925A-C8DE-4E42-B3E5-887238406CB5&ID=16131795&M=F#page=13"
+)
 
 
 def card_url(pid):
@@ -71,7 +77,56 @@ def parse_card(html, parcel_number, address, pid, *, allow_single=False):
         buildings.append(building)
     if not (1 if allow_single else 2) <= len(buildings) <= 12 or [b["number"] for b in buildings] != list(range(1, len(buildings) + 1)):
         return None
-    return {"source_url": source, "parcel_number": parcel_number, "buildings": buildings}
+    result = {"source_url": source, "parcel_number": parcel_number, "buildings": buildings}
+    assessment = _residential_assessment(soup)
+    if assessment:
+        result["current_residential_assessment"] = assessment
+    return result
+
+
+def _residential_assessment(soup):
+    # The assessor class, not the mapped zoning or number of dwelling units,
+    # selects the rate. Only confirmed whole-parcel multi-house class here.
+    uses = soup.select("[id='MainContent_lblUseCode']")
+    values = soup.select("[id='MainContent_lblGenAssessment']")
+    if len(uses) != 1 or uses[0].get_text(strip=True) != "1090" or len(values) != 1:
+        return None
+    rows = soup.select("[id='MainContent_grdCurrentValueAsmt'] tr")
+    if len(rows) != 2 or [c.get_text(strip=True) for c in rows[0].find_all("th")] != [
+            "Valuation Year", "Improvements", "Land", "Total"]:
+        return None
+    cells = [c.get_text(strip=True) for c in rows[1].find_all("td", recursive=False)]
+    if len(cells) != 4 or not re.fullmatch(r"20[0-9]{2}", cells[0]) or cells[3] != values[0].get_text(strip=True):
+        return None
+
+    def dollars(value):
+        if not re.fullmatch(r"\$(?:0|[1-9]\d{0,2}(?:,\d{3}){0,2})", value, re.ASCII):
+            return None
+        return int(value[1:].replace(",", ""))
+
+    improvements, land, total = map(dollars, cells[1:])
+    if None in (improvements, land, total) or total <= 0 or improvements + land != total:
+        return None
+    return {"fiscal_year": int(cells[0]), "assessed_value_usd": total}
+
+
+def residential_tax_reference(card):
+    """Tax-only FY26 benchmark. Never carry a proposed FY27 rate across years."""
+    assessed = card.get("current_residential_assessment") or {}
+    value = assessed.get("assessed_value_usd")
+    if assessed.get("fiscal_year") != 2026 or type(value) is not int or not 0 < value < 100_000_000:
+        return None
+    annual = Decimal(value) * FY26_RESIDENTIAL_RATE / 1000
+
+    def usd(amount):
+        return float(amount.quantize(Decimal(".01"), rounding=ROUND_HALF_UP))
+
+    return {"fiscal_year": 2026, "assessed_value_usd": value,
+            "rate_per_thousand_usd": float(FY26_RESIDENTIAL_RATE),
+            "annual_base_tax_usd": usd(annual), "monthly_equivalent_usd": usd(annual / 12),
+            "assessment_source_url": card["source_url"], "rate_source_url": FY26_RATE_SOURCE,
+            "historical": True}
+
 
 
 async def retrieve_card(client, parcel_number, address, pid, *, allow_single=False):

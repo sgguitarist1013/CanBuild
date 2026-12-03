@@ -513,3 +513,28 @@ again rendered blank; no new deed terms were obtained.
 The [City water inventory dated July 10, 2025](https://s3.amazonaws.com/somervillema-live/s3fs-public/Service%20Line%20Inventory%20Website%2020250710.xlsx) lists one `9 GORHAM ST` row with public and private materials `C` (copper), classified non-lead. It does not say which structures the connection serves or verify current condition, size, availability, interior plumbing, or the lead-paint status of either building. The 2020 sewer engineering index entry is not a building approval. The City’s published permit-year 4–8 dry-weather catchment reports produced no text-search match on Gorham; catchment investigations are not sewer clearance, an occupancy index or an exhaustive record.
 
 The [City Engineering site permit rules (March 2023)](https://www.somervillema.gov/sites/default/files/engineering-site-permit-rules-regs.pdf) give distinct thresholds and aggregate relevant work in a 24-month period. Soil moved greater than 200 cu ft, roof area increased greater than 30 sq ft, proximity and drainage are examples, not the whole rule. [City sewer policy](https://s3.amazonaws.com/somervillema-live/s3fs-public/sewer-drain-infiltration-inflow-policy.pdf) compares proposed and existing design flows for renovations/rebuilds, using Title 5 design rates. Do not presume an existing-use credit from assessor records or apply the minor-interior-project exception to a new dwelling. The [City Engineer fee analysis](https://s3.amazonaws.com/somervillema-live/s3fs-public/i-i-rate-analysis-2025.pdf#page=2), put on file as 25-1069, says $32/GPD effective July 1, 2025; that published per-added-flow figure already factors in the 4:1 offset. No present sewer fee, approved flow or capacity is verified. Neither dated document is a quote for 9 Gorham.
+
+## Same-year base-tax benchmark and archival limits (December 3, 2026)
+
+The exact [17-A-6 assessor card](https://gis.vgsi.com/somervillema/Parcel.aspx?pid=3921)
+lists multi-house class 1090 and FY2026 total value $1,763,700
+($918,400 improvements and $845,300 land). The [Chief Assessor’s
+comparison for FY2026](https://somervillema.legistar.com/View.ashx?GUID=88B3925A-C8DE-4E42-B3E5-887238406CB5&ID=16131795&M=F#page=13)
+reports $10.98 per thousand, yielding a historical base-tax reference of
+$19,365.43/year or $1,613.79 monthly before exemptions, surcharges or
+reassessment. This is not a tax bill or a future carry estimate. The same
+presentation modeled $11.58 for FY2027, and
+[26-1616](https://somervillema.legistar.com/LegislationDetail.aspx?GUID=4ABC4AAC-6A46-4990-91C1-21E6AD2F3C6D&ID=8314088)
+records Council approval November 12 and mayoral approval November 17.
+Neither is a matched FY2027 parcel assessment or proof of state rate
+certification. Do not use the FY2027 proposal with the FY2026 assessment.
+
+To test a pre-digital path for the assessor-reported 1990 rear building,
+the text layers of official [Aldermen minutes](https://www.somervillema.gov/departments/city-council/city-council-archived-meeting-minutes)
+from 1989 through 1992 were checked for Gorham. No address-specific approval
+for 9 Gorham surfaced. The 1989 entry concerns a different zoning change that
+failed; the 1992 entry concerns 63 Gorham. These OCR minutes do not index
+building permits or verify legal use. The [Somerville Public Library’s
+research guide](https://somervillepubliclibrary.org/books-movies-music-etc/local-history-collection/researching-homes-at-the-library/)
+describes older building-permit and jacket files without an address-searchable
+public feed for those files. No outside request was submitted.
