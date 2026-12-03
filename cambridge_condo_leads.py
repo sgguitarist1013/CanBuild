@@ -248,6 +248,20 @@ def willow_parking_hearing(lead, context):
     }
 
 
+def cambridge_747_hearing(lead, context):
+    """Separate project-level compliance votes from a verified condo transfer."""
+    if (lead.get("parent_parcel"), lead.get("unit_parcel"), lead.get("unit"),
+            _civic(lead.get("address")), lead.get("assessor_sale_date"),
+            lead.get("book"), lead.get("page"), context.get("linked_building_permit")) != (
+            "36-116", "36-116-3", "3", ("747", ("CAMBRIDGE", "STREET")), "2025-12-02", 84949, 528, 115390):
+        return None
+    return {
+        "status": "mixed_use_hearing_context_only",
+        "zoning_vote_url": "https://www.cambridgema.gov/-/media/files/inspectionalservicesdepartment/bza/2023transcripts/121423.pdf#page=27",
+        "state_hearing_url": "https://www.mass.gov/doc/architectural-access-board-minutes-82624/download#page=2",
+    }
+
+
 async def _add_project_context(client, groups):
     leads = [r for group in groups for r in group["records"]
              if re.fullmatch(r"[0-9]+[A-Za-z]?-[0-9]+[A-Za-z]?", r["parent_parcel"])]
@@ -269,6 +283,9 @@ async def _add_project_context(client, groups):
             parking = willow_parking_hearing(lead, context)
             if parking:
                 lead["city_parking_hearing_context"] = parking
+            mixed_use = cambridge_747_hearing(lead, context)
+            if mixed_use:
+                lead["mixed_use_hearing_context"] = mixed_use
 
 
 async def hunting_public_research(client, parcel, civic_address, lat, lon):

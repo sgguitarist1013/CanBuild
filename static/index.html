@@ -1528,6 +1528,14 @@ function renderPartial(report) {
               permitLink(detail,parking.amended_case+' amended vote',parking.amended_vote_url);
               row.append(detail);
             }
+            const mixed=r.mixed_use_hearing_context;
+            if(mixed?.status==='mixed_use_hearing_context_only'){
+              const detail=document.createElement('div');
+              detail.textContent='This is a mixed-use project, not a residential-only match. The City voted on a seventh home and elevator; separate state accessibility relief carried disclosure and plan conditions. The records do not confirm Unit 3’s deeded parking, final floor area, or sale terms. ';
+              permitLink(detail,'City zoning vote',mixed.zoning_vote_url);
+              permitLink(detail,'State accessibility vote',mixed.state_hearing_url);
+              row.append(detail);
+            }
             list.append(row);
           }
         }

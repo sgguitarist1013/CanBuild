@@ -1078,6 +1078,11 @@ def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page,
                     "assessor_living_sqft": 1000, "full_baths": 2, "half_baths": 0,
                     "assessor_sale_date": "2025-12-02", "book": 84949, "page": 528,
                     "assessor_sale_price": 1195000,
+                    "mixed_use_hearing_context": {
+                        "status": "mixed_use_hearing_context_only",
+                        "zoning_vote_url":"https://www.cambridgema.gov/-/media/files/inspectionalservicesdepartment/bza/2023transcripts/121423.pdf#page=27",
+                        "state_hearing_url":"https://www.mass.gov/doc/architectural-access-board-minutes-82624/download#page=2",
+                    },
                     "assessor_record_url": "https://data.cambridgema.gov/resource/4xjz-zvc9.json",
                 }, {
                     "address": "145 Willow St", "unit": "1", "distance_miles": 0.02,
@@ -1107,6 +1112,10 @@ def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page,
     expect(panel).to_contain_text("does not establish deeded rights")
     expect(panel.get_by_role("link", name="Parking testimony")).to_have_attribute(
         "href", "https://www.cambridgema.gov/-/media/files/inspectionalservicesdepartment/bza/2023transcripts/062923.pdf#page=149")
+    expect(panel).to_contain_text("mixed-use project, not a residential-only match")
+    expect(panel).to_contain_text("do not confirm Unit 3’s deeded parking")
+    expect(panel.get_by_role("link", name="State accessibility vote")).to_have_attribute(
+        "href", "https://www.mass.gov/doc/architectural-access-board-minutes-82624/download#page=2")
     expect(panel).not_to_contain_text("1,195,000")
     expect(panel).to_contain_text("not verified comparables")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

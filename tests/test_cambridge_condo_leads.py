@@ -162,3 +162,16 @@ def test_parking_hearing_cannot_be_transferred_to_neighbor_or_another_unit():
                    {"page":126}):
         assert willow_parking_hearing({**exact, **change}, occupancy) is None
     assert willow_parking_hearing(exact, {"linked_building_permit": 241678}) is None
+
+def test_mixed_use_hearing_stays_with_the_exact_condo_sale():
+    from cambridge_condo_leads import cambridge_747_hearing
+    lead = {"parent_parcel":"36-116", "unit_parcel":"36-116-3", "unit":"3",
+            "address":"747 Cambridge St", "assessor_sale_date":"2025-12-02", "book":84949, "page":528}
+    context = {"linked_building_permit":115390}
+    evidence = cambridge_747_hearing(lead, context)
+    assert evidence["status"] == "mixed_use_hearing_context_only"
+    assert "assessor_living_sqft" not in evidence and "deed_verified" not in evidence
+    for change in ({"unit_parcel":"36-116-2"}, {"unit":"2"}, {"address":"749 Cambridge St"},
+                   {"page":529}, {"assessor_sale_date":"2025-11-24"}):
+        assert cambridge_747_hearing({**lead,**change},context) is None
+    assert cambridge_747_hearing(lead, {"linked_building_permit":258903}) is None
