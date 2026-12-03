@@ -547,7 +547,7 @@ function resetPermits(report) {
   permitLink($('permitSources'),'City open-data source',coverage.source_url);
   permitLink($('permitSources'),'City permit lookup',coverage.official_lookup_url);
   if(last===report && report.parcel_record?.match==='verified_address' &&
-     coverage.municipality?.toUpperCase()==='SOMERVILLE') loadPermits();
+     ['SOMERVILLE','CAMBRIDGE'].includes(coverage.municipality?.toUpperCase())) loadPermits();
 }
 
 async function loadPermits() {

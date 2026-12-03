@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from developer_comparison import publish_comparison
 import cambridge_condo_leads
 import cambridge_parcels
+from permit_research import coverage as permit_coverage
 from construction_references import (
     cambridge_new_construction_reference,
     cambridge_renovation_permit_reference,
@@ -265,6 +266,7 @@ def public_report(report):
         if verified and municipality == "CAMBRIDGE":
             if match == cambridge_parcels.VERIFICATION:
                 result["market_cost_reference"] = cambridge_new_construction_reference()
+                result["permit_coverage"] = {"municipality": "Cambridge", **permit_coverage("Cambridge")}
             renovation = cambridge_renovation_permit_reference(parcel["parcel_number"], parcel["assessor_site_address"])
             if renovation:
                 result["renovation_permit_reference"] = renovation

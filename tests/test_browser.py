@@ -1155,3 +1155,44 @@ def test_somerville_other_building_certificates_stay_separate(page, app_url):
     expect(panel).to_contain_text("Do not add their unit counts")
     expect(panel).to_contain_text("10 Corinthian Rd · Not verified issued (city status: Approved/Waiting for Payment)")
     expect(page.locator("#results")).to_be_hidden()
+
+
+def test_cambridge_partial_permits_load_without_setup_and_keep_work_scoped(page, app_url):
+    from urllib.parse import parse_qs, urlsplit
+    import cambridge_parcels
+    from research_pipeline import public_report
+    from permit_research import CAMBRIDGE_CO_DATA, CAMBRIDGE_ELECTRICAL_API
+
+    payload = public_report({
+        "municipality_match": {"municipality": "Cambridge"},
+        "verification": {"parcel": cambridge_parcels.VERIFICATION},
+        "parcel": {"parcel_number": "36-13", "assessor_site_address": "21-23 Hunting St"},
+    })
+    permit_calls = []
+    def permit_response(route):
+        permit_calls.append(parse_qs(urlsplit(route.request.url).query))
+        route.fulfill(json={
+            "status": "found", "records": [], "source_url": CAMBRIDGE_CO_DATA,
+            "occupancy_index": {"status": "no_matches", "entries": [], "source_url": CAMBRIDGE_CO_DATA},
+            "cambridge_electrical_index": {"status": "found", "entries": [{
+                "id": "1155841", "address": "23 Hunting St", "issued_on": "2025-03-18",
+                "applicant_trade_scope": "wire new single family home to code",
+                "declared_electrical_estimate": 32000,
+                "source_url": CAMBRIDGE_ELECTRICAL_API,
+            }]},
+        })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/permits?*", permit_response)
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("21-23 Hunting St, Cambridge, MA")
+    with page.expect_response(lambda r: "/api/permits?" in r.url):
+        page.get_by_role("button", name="Explore property").click()
+    assert permit_calls == [{"municipality": ["Cambridge"], "address": ["21-23 Hunting St"], "parcel": ["36-13"]}]
+    details = page.locator("#permitDetails")
+    expect(details.get_by_text("Completed electrical permit records")).to_be_hidden()
+    details.locator("summary").click()
+    expect(details).to_contain_text("No exact address and parcel matches in this index.")
+    expect(details).to_contain_text("does not establish construction completion, lawful occupancy")
+    expect(details).to_contain_text("Declared electrical estimate: $32,000. Not a total project cost.")
+    expect(page.locator("#results")).to_be_hidden()
