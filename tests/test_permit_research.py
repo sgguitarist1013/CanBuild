@@ -112,14 +112,18 @@ async def test_exact_somerville_permits_keep_estimated_costs_and_cottage_scope_s
                 "project_description_or_business_name": description}
     def handler(request):
         assert "estimated_construction_cost" in request.url.params["$select"]
+        assert "application_amount" in request.url.params["$select"]
         return httpx.Response(200, json=[
-            row("B26-001172", "Mansard work on the main building", "300000"),
+            row("B26-001172", "Mansard work on the main building", "300000", application_amount="7900.50"),
             row("B26-001173", "Foundation permit. See construction permit B26-001172.", "10000"),
             row("B26-001174", "Construct a backyard cottage, see foundation-only permit B26-001175.",
                 "200000", status="Under Review", issue_date=None),
             row("B26-001175", "Foundation permit - backyard cottage with B26-001174.", "10000"),
             row("B26-001176", "Foundation only. See B26-001172 or B26-001174.", "12000"),
-            row("B26-001177", "Remodel", "-1000"),
+            row("B26-001177", "Remodel", "-1000", application_amount="12x"),
+            row("B26-001189", "Remodel", "150000", status="Approved/Waiting for Payment",
+                application_amount="4000"),
+            row("B26-001190", "Remodel", "90000", status="Withdrawn", application_amount="2400"),
             row("B26-001178", "Remodel", "12000", parcel_number=""),
             row("B26-001179", "Remodel", "12000", parcel_number="017-A-00012-000000"),
             row("B26-001180", "Remodel", "12000", application_type="Electrical Permit"),
@@ -134,6 +138,15 @@ async def test_exact_somerville_permits_keep_estimated_costs_and_cottage_scope_s
     permits_by_id = {rec["permit_id"]: rec for rec in records}
     evidence = lambda id: permits_by_id[id]["construction_evidence"]
     assert evidence("B26-001172")["declared_estimate"] == 300000
+    assert permits_by_id["B26-001172"]["application_fee_reference"] == {
+        "basis": "city_application_amount_not_payment", "amount_usd": 7900.50,
+    }
+    assert "application_number=B26-001172" in permits_by_id["B26-001172"]["source_url"]
+    assert permits_by_id["B26-001189"]["city_index_issuance"] == "not_confirmed_issued"
+    assert permits_by_id["B26-001189"]["issued_on"] is not None
+    assert permits_by_id["B26-001189"]["application_fee_reference"]["amount_usd"] == 4000
+    assert all("application_fee_reference" not in permits_by_id[id] for id in
+               ("B26-001177", "B26-001178", "B26-001180", "B26-001181", "B26-001190"))
     assert evidence("B26-001173")["related_construction_application"] == "B26-001172"
     assert evidence("B26-001174")["declared_estimate"] == 200000
     assert permits_by_id["B26-001174"]["issued_on"] is None

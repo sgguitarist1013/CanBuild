@@ -675,7 +675,10 @@ async function loadPermits() {
       title.textContent=entry.permit_type||'Permit';
       const meta=document.createElement('p');
       meta.className='small muted';
-      meta.textContent=[entry.record_kind,entry.permit_id,entry.address,entry.issued_on?'Issued '+entry.issued_on:'Issue date unavailable',
+      const issue=entry.city_index_issuance==='not_confirmed_issued'
+        ?(entry.issued_on?'Index date '+entry.issued_on+' · issuance not confirmed':'Issuance not confirmed')
+        :entry.issued_on?(entry.city_index_issuance==='issued_index_entry'?'City index issue date ':'Issued ')+entry.issued_on:'Issue date unavailable';
+      meta.textContent=[entry.record_kind,entry.permit_id,entry.address,issue,
         entry.reported_status?'City status: '+entry.reported_status:null,entry.description].filter(Boolean).join(' · ');
       row.append(title,meta);
       const evidence=entry.construction_evidence;
@@ -692,6 +695,14 @@ async function loadPermits() {
             :evidence.related_construction_application?'Linked to '+evidence.related_construction_application+'. Do not add the two estimates.':null,
           estimate].filter(Boolean).join(' ');
         if(cost.textContent) row.append(cost);
+      }
+      const fee=entry.application_fee_reference;
+      if(fee?.basis==='city_application_amount_not_payment'&&Number.isFinite(fee.amount_usd)&&fee.amount_usd>0){
+        const filing=document.createElement('p');filing.className='small muted';
+        filing.textContent='Application fee listed in City index: '+fee.amount_usd.toLocaleString('en-US',
+          {style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:2})+
+          '. Not a payment receipt or an estimate for another project.';
+        row.append(filing);
       }
       if(entry.source_url!==data.source_url) permitLink(row,'Source record',entry.source_url);
       $('permitRecords').append(row);

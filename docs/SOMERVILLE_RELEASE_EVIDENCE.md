@@ -458,3 +458,14 @@ that interior gutting requires a building permit, not a demolition permit;
 check actual scope rather than treating structural removal as ordinary
 interior work. Neither the fee schedule nor the Building Division FAQ
 determines which path applies to a particular parcel.
+
+Exact civic-address and parcel-matched City building application results now
+separate the permitting application amount from applicant-declared estimated
+construction. The City index is not a payment receipt. An example of why
+status matters: the City's November-indexed 46 Simpson application
+B23-000904 says Approved/Waiting for Payment even with July 31, 2023 in its
+issue-date field. Its estimated cost ($985,406) also differs from the
+City bond statement's $576,595 record for the 2023 remodel. Do not infer
+issuance or use either number as a 9 Gorham cost input. Distinguish conflicts
+from scope-specific, linked records (for example the shared site scope at
+15 Stickney), without totaling unrelated or overlapping amounts.

@@ -493,7 +493,10 @@ def test_partial_somerville_permit_indexes_load_automatically_without_opening_pa
         route.fulfill(json={"status": "found",
             "records": [
                 {"permit_id": "ET20-000006", "description": "Emergency sewer repair"},
-                {"permit_id": "B25-001644", "construction_evidence": {"scope": "foundation_only",
+                {"permit_id": "B25-001644", "city_index_issuance": "not_confirmed_issued",
+                 "issued_on": "2025-05-08", "reported_status": "Approved/Waiting for Payment",
+                 "application_fee_reference": {"basis": "city_application_amount_not_payment", "amount_usd": 1067.50},
+                 "construction_evidence": {"scope": "foundation_only",
                  "declared_estimate": 40000, "related_construction_application": "B25-001643"}},
                 {"permit_id": "B24-002097", "construction_evidence": {"scope": "foundation_and_site_work",
                  "declared_estimate": 100000, "related_construction_applications": ["B24-001150", "B25-000182"]}},
@@ -515,6 +518,10 @@ def test_partial_somerville_permit_indexes_load_automatically_without_opening_pa
     assert len(seen) == 1 and not page.locator("#permitDetails").get_attribute("open")
     page.get_by_text("Building permits and applications").click()
     expect(page.locator("#permitRecords")).to_contain_text("Emergency sewer repair")
+    expect(page.locator("#permitRecords")).to_contain_text("Index date 2025-05-08 · issuance not confirmed")
+    expect(page.locator("#permitRecords")).to_contain_text(
+        "Application fee listed in City index: $1,067.50. Not a payment receipt")
+    expect(page.locator("#permitRecords")).not_to_contain_text("Issued 2025-05-08")
     expect(page.locator("#permitRecords")).to_contain_text(
         "Foundation only. Linked to B25-001643. Do not add the two estimates. "
         "Declared construction estimate: $40,000. Not an actual or total project cost.")

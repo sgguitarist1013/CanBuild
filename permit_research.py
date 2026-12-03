@@ -323,7 +323,7 @@ async def somerville_applications(client, address, parcel):
     if parcel_prefix:
         where += f" OR upper(parcel_number) like '{parcel_prefix}-%'"
     data = await rows(client, SOMERVILLE_CURRENT_API, {
-        "$select": "application_number,application_type,application_subtype,status,issue_date,application_address,parcel_number,project_description_or_business_name,estimated_construction_cost",
+        "$select": "application_number,application_type,application_subtype,status,issue_date,application_address,parcel_number,project_description_or_business_name,estimated_construction_cost,application_amount",
         "$where": where, "$order": "application_date DESC,application_number DESC", "$limit": 51,
     })
     found = []
@@ -342,6 +342,7 @@ async def somerville_applications(client, address, parcel):
                 city_address, row.get("issue_date"), row.get("status"), SOMERVILLE_CURRENT,
                 row.get("project_description_or_business_name"))
             item["record_kind"] = "City application index"
+            item["city_index_issuance"] = "not_confirmed_issued"
             found.append(item)
             # Property-specific cost evidence requires both address and mapped parcel.
             if (parcel_prefix and row_parcel.startswith(parcel_prefix + "-")
@@ -359,10 +360,24 @@ def attach_somerville_construction_evidence(construction, duplicates):
     """Report declared scope, not costs paid, sums, or dwelling counts."""
     scopes = {}
     descriptions = {}
+    today = date.today().isoformat()
     for pid, (item, row) in construction.items():
         if pid in duplicates or re.match(r"^(?:withdrawn|denied|rejected|void(?:ed)?|cancel(?:l)?ed)\b",
                                         compact(row.get("status"), 80), re.I):
             continue
+        status = compact(row.get("status"), 80).casefold()
+        issue_date = item.get("issued_on")
+        item["city_index_issuance"] = (
+            "issued_index_entry" if issue_date and issue_date <= today and status in {"issued", "closed"}
+            else "not_confirmed_issued"
+        )
+        item["source_url"] = SOMERVILLE_CURRENT_API + "?" + urlencode({"application_number": pid})
+        raw_fee = str(row.get("application_amount") or "")
+        if re.fullmatch(r"\d{1,9}(?:\.\d{1,2})?", raw_fee) and float(raw_fee) > 0:
+            item["application_fee_reference"] = {
+                "basis": "city_application_amount_not_payment",
+                "amount_usd": float(raw_fee),
+            }
         description = compact(row.get("project_description_or_business_name"), 2400)
         descriptions[pid] = description.upper()
         if re.match(r"^(?:(?:back\s?yard cottage )?foundation)\s+(?:and|&)\s+site work\b", description, re.I):
