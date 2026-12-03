@@ -495,6 +495,8 @@ def test_partial_somerville_permit_indexes_load_automatically_without_opening_pa
                 {"permit_id": "ET20-000006", "description": "Emergency sewer repair"},
                 {"permit_id": "B25-001644", "construction_evidence": {"scope": "foundation_only",
                  "declared_estimate": 40000, "related_construction_application": "B25-001643"}},
+                {"permit_id": "B24-002097", "construction_evidence": {"scope": "foundation_and_site_work",
+                 "declared_estimate": 100000, "related_construction_applications": ["B24-001150", "B25-000182"]}},
             ],
             "occupancy_index": {"status": "no_matches", "entries": []},
             "historical_coverage": {"occupancy_index_earliest_observed_application_date": "2014-05-22",
@@ -516,6 +518,9 @@ def test_partial_somerville_permit_indexes_load_automatically_without_opening_pa
     expect(page.locator("#permitRecords")).to_contain_text(
         "Foundation only. Linked to B25-001643. Do not add the two estimates. "
         "Declared construction estimate: $40,000. Not an actual or total project cost.")
+    expect(page.locator("#permitRecords")).to_contain_text(
+        "Foundation and site work. Shared scope referenced by B24-001150, B25-000182. "
+        "No cost split reported. Do not add this estimate to either project.")
     expect(page.locator("#permitOccupancy")).to_contain_text("No exact address and parcel matches")
     expect(page.locator("#permitOccupancy")).to_contain_text("underlying certificate")
     expect(page.locator("#permitOccupancy")).to_contain_text("earliest certificate applications observed in this online index date to 2014")

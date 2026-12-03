@@ -351,11 +351,14 @@ def attach_somerville_construction_evidence(construction, duplicates):
     scopes = {}
     descriptions = {}
     for pid, (item, row) in construction.items():
-        if pid in duplicates or compact(row.get("status"), 80).casefold().startswith("withdrawn"):
+        if pid in duplicates or re.match(r"^(?:withdrawn|denied|rejected|void(?:ed)?|cancel(?:l)?ed)\b",
+                                        compact(row.get("status"), 80), re.I):
             continue
         description = compact(row.get("project_description_or_business_name"), 2400)
         descriptions[pid] = description.upper()
-        if re.match(r"^(?:(?:back\s?yard cottage )?foundation\s+only\b|foundation\s+permit\b|foundation\s*:)", description, re.I):
+        if re.match(r"^(?:(?:back\s?yard cottage )?foundation)\s+(?:and|&)\s+site work\b", description, re.I):
+            scope = "foundation_and_site_work"
+        elif re.match(r"^(?:(?:back\s?yard cottage )?foundation\s+only\b|foundation\s+permit\b|foundation\s*:)", description, re.I):
             scope = "foundation_only"
         elif re.match(r"^(?:interior )?(?:gut )?demo(?:lition)? only\b", description, re.I):
             scope = "demolition_only"
@@ -375,6 +378,7 @@ def attach_somerville_construction_evidence(construction, duplicates):
     def full_parcel(pid):
         return compact(construction[pid][1].get("parcel_number"), 40).upper()
 
+    foundation_scopes = {"foundation_only", "foundation_and_site_work"}
     forward = {}
     for parent, scope in scopes.items():
         if scope != "reported_work":
@@ -383,7 +387,7 @@ def attach_somerville_construction_evidence(construction, duplicates):
         if len(refs) != 1:
             continue
         child = next(iter(refs))
-        if scopes.get(child) != "foundation_only" or full_parcel(child) != full_parcel(parent):
+        if scopes.get(child) not in foundation_scopes or full_parcel(child) != full_parcel(parent):
             continue
         # A reference from the main application must expressly identify the
         # other application as foundation work, not merely mention its ID.
@@ -393,13 +397,17 @@ def attach_somerville_construction_evidence(construction, duplicates):
             forward.setdefault(child, set()).add(parent)
 
     for child, scope in scopes.items():
-        if scope != "foundation_only":
+        if scope not in foundation_scopes:
             continue
         refs = refs_for(child)
         if len(refs) > 1:
             continue
         candidates = forward.get(child, set()) | refs
-        if len(candidates) == 1:
+        if scope == "foundation_and_site_work" and len(candidates) > 1:
+            if all(scopes.get(parent) == "reported_work" and full_parcel(child) == full_parcel(parent)
+                   for parent in candidates):
+                construction[child][0]["construction_evidence"]["related_construction_applications"] = sorted(candidates)
+        elif len(candidates) == 1:
             parent = next(iter(candidates))
             if scopes.get(parent) == "reported_work" and full_parcel(child) == full_parcel(parent):
                 construction[child][0]["construction_evidence"]["related_construction_application"] = parent

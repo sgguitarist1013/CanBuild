@@ -186,6 +186,39 @@ async def test_somerville_forward_foundation_link_requires_unambiguous_same_parc
 
 
 @pytest.mark.anyio
+async def test_somerville_stickney_shared_site_scope_and_inactive_estimates():
+    common = {"application_address": "15 Stickney Ave, Somerville", "application_type": "Building Permit",
+              "parcel_number": "060-D-00020-000000", "status": "Closed", "issue_date": "2025-04-28"}
+
+    def row(pid, description, estimate, **changes):
+        return {**common, **changes, "application_number": pid,
+                "project_description_or_business_name": description, "estimated_construction_cost": estimate}
+
+    def handler(_request):
+        return httpx.Response(200, json=[
+            row("B24-001150", "Build new (2) duplex units.", "603000"),
+            row("B24-002097", "FOUNDATION AND SITE WORK PERMIT. BUILDING PERMIT B24-001150.", "100000", status="Issued"),
+            row("B25-000182", "Construction of accessory dwelling unit, cottage house. See foundation permit B24-002097.", "245000"),
+            row("B24-001040", "Demolish and rebuild both buildings.", "800000", status="Denied", issue_date=None),
+            row("B25-001942", "Unit C pump installation", "7243", status="Withdrawn"),
+            row("B26-000001", "See foundation permit B24-002097.", "40000", parcel_number="060-D-00020-000003"),
+        ])
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        records, limited = await permits.somerville_applications(client, "15 Stickney Avenue", "60-D-20")
+    assert not limited
+    by_id = {record["permit_id"]: record for record in records}
+    site = by_id["B24-002097"]["construction_evidence"]
+    assert site["scope"] == "foundation_and_site_work"
+    assert site["related_construction_applications"] == ["B24-001150", "B25-000182"]
+    assert "related_construction_application" not in site
+    assert site["declared_estimate"] == 100000
+    assert by_id["B25-000182"]["construction_evidence"]["declared_estimate"] == 245000
+    for inactive in ("B24-001040", "B25-001942"):
+        assert "construction_evidence" not in by_id[inactive]
+
+
+@pytest.mark.anyio
 async def test_occupancy_index_shows_city_scope_and_flags_restrictions_without_verifying_units():
     common = {"application_type": "Certificate of Occupancy", "status": "Issued",
               "issue_date": "2026-05-05", "application_address": "156 Albion St, Somerville",

@@ -679,13 +679,15 @@ async function loadPermits() {
       const evidence=entry.construction_evidence;
       if(evidence){
         const cost=document.createElement('p');cost.className='small muted';
-        const scope={foundation_only:'Foundation only',demolition_only:'Demolition only'}[evidence.scope];
+        const scope={foundation_only:'Foundation only',foundation_and_site_work:'Foundation and site work',demolition_only:'Demolition only'}[evidence.scope];
         const value=evidence.declared_estimate;
         const estimate=Number.isFinite(value)&&value>0?
           'Declared construction estimate: '+value.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0})+
           '. Not an actual or total project cost.':null;
         cost.textContent=[scope?scope+'.':null,
-          evidence.related_construction_application?'Linked to '+evidence.related_construction_application+'. Do not add the two estimates.':null,
+          Array.isArray(evidence.related_construction_applications) && evidence.related_construction_applications.length>1
+            ?'Shared scope referenced by '+evidence.related_construction_applications.join(', ')+'. No cost split reported. Do not add this estimate to either project.'
+            :evidence.related_construction_application?'Linked to '+evidence.related_construction_application+'. Do not add the two estimates.':null,
           estimate].filter(Boolean).join(' ');
         if(cost.textContent) row.append(cost);
       }
