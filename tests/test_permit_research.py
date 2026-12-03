@@ -214,6 +214,12 @@ async def test_somerville_stickney_shared_site_scope_and_inactive_estimates():
     assert "related_construction_application" not in site
     assert site["declared_estimate"] == 100000
     assert by_id["B25-000182"]["construction_evidence"]["declared_estimate"] == 245000
+    routine = [permits.record(f"G26-000{i:03d}", "Gas Fitting / Residential",
+                              "15 Stickney Ave", "2026-04-20", "Closed", permits.SOMERVILLE_CURRENT,
+                              "Install fittings for new construction and foundation work.")
+               for i in range(12)]
+    visible = {row["permit_id"] for row in permits.prioritize(records + routine)}
+    assert {"B24-002097", "B24-001150", "B25-000182"} <= visible
     for inactive in ("B24-001040", "B25-001942"):
         assert "construction_evidence" not in by_id[inactive]
 

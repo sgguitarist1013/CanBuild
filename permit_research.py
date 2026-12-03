@@ -75,9 +75,18 @@ def record(identifier, permit_type, address, issued, status, source, description
 
 def prioritize(records):
     material = re.compile(r"addition|alteration|new construction|occupancy|demolition|zoning appeal|conversion|long form|back\s?yard cottage|foundation|gut renovation", re.I)
-    # Rank project evidence ahead of routine trades, then keep the newest in each group.
+    # Keep independently linked scopes visible, even if newer trade records
+    # repeat "new construction" or "foundation" in a work description.
+    def relevance(row):
+        evidence = row.get("construction_evidence") or {}
+        if evidence.get("related_construction_applications"):
+            return 0
+        if evidence or "occupancy" in row["permit_type"].casefold():
+            return 1
+        return 2 if material.search(row["permit_type"] + " " + row["description"]) else 3
+
     rows = sorted(records, key=lambda row: row["issued_on"] or "", reverse=True)
-    rows.sort(key=lambda row: not material.search(row["permit_type"] + " " + row["description"]))
+    rows.sort(key=relevance)
     return rows[:8]
 
 
