@@ -164,3 +164,39 @@ City card 2056's 2,040 living sq ft is 920 first-floor, 920 upper-story
 living and 200 of 800 gross finished-attic area; the 920 gross unfinished
 basement contributes zero living area. These are distinct City assessor
 components, not measured project space or current lawful occupancy.
+
+### December 4: linked permit stages and two false positives
+
+- **21–23 Hunting (36-13):** The exact City Housing Permits response for
+  project 909 can be read in permit order as **2 → 1 → 2**. An indexed
+  permit at one civic number does not show work at the other was completed. The
+  preview displays this as City-indexed permit history only when the
+  matched records link in order, with no missing or conflicting stage.
+  It does not apply the sequence as today's lawful occupancy. For a
+  single-address search that cannot match both civic numbers, individual
+  records remain separate. City's public legacy [1–2-family permit
+  export](https://data.cambridgema.gov/d/52p4-36ct) returns no subject
+  match; its latest observed application is July 2018, so it cannot
+  settle the 2023 permits. The Water Board's [January 2025
+  packet](https://www.cambridgema.gov/-/media/files/waterdepartment/waterboardagendas/january2025waterboard.pdf#page=17)
+  lists 21–23 Hunting among utility design reviews, not issued building
+  permits or occupancy approvals. Exact city building and occupancy
+  indexes still do not independently confirm either 2023 scope completed.
+- **15 Hunting (36-17):** Marketplace records for nearby renovated units
+  3, 4 and 6 show sizes 966, 803 and 924 sq ft, within the 900-sq-ft
+  research band if measured comparably. [The unit 4 listing](https://www.boston.com/listings/268-l-20433-73579191/buy/02141/)
+  is an offering, not a sale. The City FY2027 export still shows only
+  the 6,042-sq-ft parent multifamily and March 2025 transfer 83819/544.
+  No exact City occupancy record or independent unit-level closing
+  was matched in this check. The applicant's alteration permits
+  document gut and exterior scopes, not ground-up construction or
+  final unit areas. Do not infer a sale from a portal's nearby-sale
+  cards, translate asking prices into closings, or count three units
+  on one lot as three independent comparable projects.
+- **1043–1065 Cambridge Unit 305 (81-107-305):** The City's FY2027
+  assessment gives 1,205 living sq ft, two beds and September 4,
+  2024 transfer 83204/8. The marketed [July 2026 sale](https://www.homes.com/property/1043-cambridge-st-cambridge-ma-unit-305/fr9cpxrfhgrk1/)
+  is consequently a potential later resale, not a first close; it is
+  also 34% larger than the 900-sq-ft target, outside the 15% band.
+  No current title or sale terms reviewed; keep it out of the first-sale
+  cohort. No verified pricing added.

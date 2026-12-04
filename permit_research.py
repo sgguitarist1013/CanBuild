@@ -239,15 +239,22 @@ async def cambridge_housing_index(client, address, parcel):
         return int(value) if re.fullmatch(r"[0-9]{1,4}", value) else None
 
     found, conflicts = {}, set()
+    incomplete_projects = set()
     for row in data:
-        civic = compact(row.get("address"), 180).split(",", 1)[0]
-        n, st = cambridge_address(civic)
-        if row.get("map_lot") != parcel or n not in identity[0] or st != identity[1]:
+        if row.get("map_lot") != parcel:
             continue
         project = _cambridge_whole_number(row.get("project_id"), 1_000_000_000)
+        if project is None:
+            continue
+        civic = compact(row.get("address"), 180).split(",", 1)[0]
+        n, st = cambridge_address(civic)
+        if n not in identity[0] or st != identity[1]:
+            incomplete_projects.add(project)
+            continue
         order = _cambridge_whole_number(row.get("permit_order"), 1_000_000)
         year = _cambridge_whole_number(row.get("year_permitted"), date.today().year)
-        if project is None or order is None or year is None or year < 1996:
+        if order is None or year is None or year < 1996:
+            incomplete_projects.add(project)
             continue
         key = (project, order)
         entry = {"project_id": project, "permit_order": order, "address": civic, "year": year,
@@ -259,10 +266,25 @@ async def cambridge_housing_index(client, address, parcel):
                     {"$where": f"map_lot='{parcel}' AND project_id={project} AND permit_order={order}"})}
         if key in found and found[key] != entry:
             conflicts.add(key)
+            incomplete_projects.add(project)
         found[key] = entry
     entries = [row for key, row in found.items() if key not in conflicts][:8]
+    sequences = []
+    for project in sorted({row["project_id"] for row in entries} - incomplete_projects):
+        stages = sorted((row for row in entries if row["project_id"] == project), key=lambda r: r["permit_order"])
+        if (not 2 <= len(stages) <= 4
+                or len(stages) != sum(key[0] == project for key in found)
+                or [row["permit_order"] for row in stages] != list(range(1, len(stages) + 1))
+                or any(row["prior_units_in_city_row"] is None or row["permitted_units_in_city_row"] is None
+                       for row in stages)
+                or any(previous["permitted_units_in_city_row"] != next_row["prior_units_in_city_row"]
+                       or previous["year"] > next_row["year"] for previous, next_row in zip(stages, stages[1:]))):
+            continue
+        sequences.append({"project_id": project, "basis": "linked_city_permit_rows_not_occupancy",
+                          "reported_units_by_stage": [stages[0]["prior_units_in_city_row"],
+                                                      *(row["permitted_units_in_city_row"] for row in stages)]})
     return {**empty, "status": "found" if entries else "conflicting" if conflicts else "no_matches",
-            "entries": entries}
+            "entries": entries, "indexed_permit_sequences": sequences}
 
 
 async def cambridge_electrical_index(client, address, parcel):

@@ -928,7 +928,9 @@ def test_cambridge_permit_panel_does_not_promote_reported_units_to_legal_count(p
     page.route("**/api/permits?*", lambda route: route.fulfill(json={
         "status": "partial", "records": [], "source_url": CAMBRIDGE_CO_DATA,
         "occupancy_index": {"status": "no_matches", "entries": [], "source_url": CAMBRIDGE_CO_DATA},
-        "cambridge_housing_index": {"status": "found", "entries": [
+        "cambridge_housing_index": {"status": "found", "indexed_permit_sequences": [
+            {"project_id": 909, "basis": "linked_city_permit_rows_not_occupancy", "reported_units_by_stage": [2, 1, 2]},
+        ], "entries": [
             {"address": "21 Hunting St", "year": 2023, "permit_type": "New Construction",
              "prior_units_in_city_row": 1, "permitted_units_in_city_row": 2, "source_url": CAMBRIDGE_HOUSING_API},
             {"address": "23 Hunting St", "year": 2023, "permit_type": "Addition/Alteration",
@@ -952,6 +954,7 @@ def test_cambridge_permit_panel_does_not_promote_reported_units_to_legal_count(p
     expect(panel).to_contain_text("not a certificate or parcel-wide legal count")
     expect(panel).to_contain_text("Housing permit history")
     expect(panel).to_contain_text("Do not add their unit counts")
+    expect(panel).to_contain_text("2 → 1 → 2. This is permit history, not a current legal unit count.")
     expect(panel).to_contain_text("1 before, 2 permitted")
     expect(panel).to_contain_text("2 before, 1 permitted")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

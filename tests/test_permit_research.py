@@ -346,7 +346,35 @@ async def test_cambridge_housing_rows_do_not_combine_separate_civic_scopes():
             for r in parcel["entries"]] == [("21 Hunting St", 1, 2), ("23 Hunting St", 2, 1)]
     assert [r["address"] for r in one["entries"]] == ["21 Hunting St"]
     assert "current_legal_units" not in parcel
+    assert parcel["indexed_permit_sequences"] == one["indexed_permit_sequences"] == []
     assert all("project_id%3D909" in r["source_url"] for r in parcel["entries"])
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("change", [None, "disconnected", "missing_order", "reversed_year", "foreign_civic"])
+async def test_cambridge_two_permits_form_only_a_complete_linked_sequence(change):
+    first = {"project_id": "909", "permit_order": "1", "map_lot": "36-13",
+             "address": "23 Hunting St", "year_permitted": "2023", "permit_type": "Addition/Alteration",
+             "prior_residential_units": "2", "permitted_residential_units": "1"}
+    second = dict(first, permit_order="2", address="21 Hunting St",
+                  permit_type="New Construction", prior_residential_units="1", permitted_residential_units="2")
+    if change == "disconnected":
+        second["prior_residential_units"] = "2"
+    elif change == "missing_order":
+        second["permit_order"] = "3"
+    elif change == "reversed_year":
+        second["year_permitted"] = "2022"
+    elif change == "foreign_civic":
+        second["address"] = "25 Hunting St"
+    async with httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda _: httpx.Response(200, json=[second, first])
+    )) as client:
+        report = await permits.cambridge_housing_index(client, "21-23 Hunting Street", "36-13")
+        single = await permits.cambridge_housing_index(client, "23 Hunting Street", "36-13")
+    assert report["indexed_permit_sequences"] == ([] if change else [
+        {"project_id": 909, "basis": "linked_city_permit_rows_not_occupancy", "reported_units_by_stage": [2, 1, 2]}])
+    assert single["indexed_permit_sequences"] == []
+    assert "current_legal_units" not in report
 
 
 @pytest.mark.anyio

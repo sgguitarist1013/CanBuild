@@ -660,6 +660,13 @@ async function loadPermits() {
       const note=document.createElement('p');
       note.textContent='These are the City’s records of permitted work, not proof that work was completed or a verified current legal count. Rows for the same project may cover different buildings or stages. Do not add their unit counts.';
       section.append(note);
+      for(const sequence of data.cambridge_housing_index.indexed_permit_sequences||[]){
+        if(sequence.basis!=='linked_city_permit_rows_not_occupancy')continue;
+        const line=document.createElement('p');
+        line.textContent='City project '+sequence.project_id+' shows these unit counts across successive permit stages: '+
+          sequence.reported_units_by_stage.join(' → ')+'. This is permit history, not a current legal unit count.';
+        section.append(line);
+      }
       for(const row of data.cambridge_housing_index.entries){
         const line=document.createElement('p');
         line.textContent=[row.address,row.year,row.permit_type,row.work_description].filter(Boolean).join(' · ')+'. ';
