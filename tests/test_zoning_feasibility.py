@@ -137,6 +137,58 @@ def test_brookline_matches_municipal_layers_and_withholds_split_district():
     assert asyncio.run(check(True, []))["zoning"] is None
 
 
+def test_wrentham_keeps_state_atlas_out_of_base_and_underwriting():
+    from municipal_zoning import ATLAS_SOURCE, WRENTHAM_ZONE_II, coverage
+    raw = [{"source_url": WRENTHAM_ZONE_II, "status": "mapped intersection", "labels": []}]
+    atlas = {"source_url": ATLAS_SOURCE, "status": "Mapped Section 3A district intersection",
+             "modeled_units": 0, "districts": [{"code": "350MCMFODL", "parcel_overlap_pct": 99.0,
+                                              "district_cap_reported": 0}]}
+    out = first_pass("WRENTHAM", evidence("C-3", None), raw, atlas)
+    assert coverage("WRENTHAM")["base_zoning_connected"]
+    assert out["base_district"] == "C-3"
+    assert out["geographic_layer_checks"][1]["mapped_overlays"][0]["name"] == "MassDEP-approved Zone II"
+    check = out["geographic_layer_checks"][-1]
+    assert check["source_url"] == ATLAS_SOURCE
+    assert check["mapped_overlays"][0]["name"] == "Ledgeview Way multifamily overlay"
+    assert check["mapped_overlays"][0]["intersection"] == "most_or_all"
+    assert "unit count" in check["mapped_overlays"][0]["effect"]
+    assert "modeled_units" not in str(out) and "district_cap_reported" not in str(out)
+    atlas["districts"][0].update(code="350MCMFODE", parcel_overlap_pct=15.8)
+    assert first_pass("WRENTHAM", evidence("R-87", None), [], atlas)["geographic_layer_checks"][-1]["mapped_overlays"][0]["intersection"] == "part"
+    atlas["districts"][0]["code"] = "unreviewed"
+    assert first_pass("WRENTHAM", evidence("C-3", None), [], atlas)["geographic_layer_checks"][-1]["status"] == "unavailable"
+    atlas["status"] = "No district matched in the published state atlas"
+    assert first_pass("WRENTHAM", evidence("R-30", None), [], atlas)["geographic_layer_checks"][-1]["status"] == "none_in_this_layer"
+
+
+def test_wrentham_base_allowlist_ignores_overlay_rows_returned_by_gis():
+    import asyncio
+    import httpx
+    from shapely.geometry import box
+    from municipal_zoning import SNAPSHOT_CONNECTORS, lookup, to_ground
+    bounds = box(0, 0, 100, 100)
+    cfg = SNAPSHOT_CONNECTORS["WRENTHAM"]
+
+    def respond(request):
+        if str(request.url).startswith(cfg["base"] + "/query"):
+            assert "'C-3'" in request.url.params["where"]
+            assert "MCMOD" not in request.url.params["where"]
+            geometry = {"rings": [list(bounds.exterior.coords)]}
+            return httpx.Response(200, json={"features": [
+                {"attributes": {"Name": code}, "geometry": geometry}
+                for code in ("C-3", "MCMOD", "MM&AESPUOD", "UNREVIEWED")],
+                "spatialReference": {"wkid": 3857}})
+        assert request.url.params["outFields"] == "FID"
+        return httpx.Response(200, json={"features": []})
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            return await lookup(client, "Wrentham", to_ground(bounds, 42), 42, {})
+    out = asyncio.run(run())
+    assert out["zoning"]["district"] == "C-3"
+    assert not out["zoning"]["current_amendments_verified"]
+
+
 def test_medfield_parc_only_map_does_not_clear_other_article_21_subdistricts():
     from municipal_zoning import MEDFIELD, coverage
     zone = evidence("B", None)

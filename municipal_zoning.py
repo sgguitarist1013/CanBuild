@@ -79,6 +79,13 @@ MEDFIELD = "https://services3.arcgis.com/kW0zQLlh4tHvENK7/ArcGIS/rest/services/A
 WATERTOWN = "https://services1.arcgis.com/ntZssxmSoeEqeYQc/arcgis/rest/services/OpenGov/FeatureServer"
 WATERTOWN_PARCELS = WATERTOWN + "/18"
 WATERTOWN_PARCEL_VERIFICATION = "Watertown municipal parcel GIS; not a legal survey"
+WRENTHAM = "https://services8.arcgis.com/MkUfAWaYm2SQf4Qa/ArcGIS/rest/services"
+WRENTHAM_WATERSHED = WRENTHAM + "/WR4159_WatershedProtectionDistrict/FeatureServer/0"
+WRENTHAM_ZONE_II = WRENTHAM + "/WR4159_DEPApprovedZoneII/FeatureServer/0"
+WRENTHAM_FLOODPLAIN = WRENTHAM + "/WR4159_Floodplains/FeatureServer/0"
+WRENTHAM_SPECIAL_USE = WRENTHAM + "/WR4159_MMAESUDistrict/FeatureServer/0"
+WRENTHAM_BASE_CODES = ("B-1", "B-2", "C-1", "C-1N", "C-1S", "C-2", "C-3", "CRSP", "CRSP-1",
+                      "R-30", "R-43", "R-87", "VZ-A", "VZ-B")
 NORTHAMPTON = "https://services3.arcgis.com/rXBMAZhnkewHZIaE/arcgis/rest/services/Northampton_Zoning_and_Overlays_WFL2/FeatureServer"
 NEWTON = "https://gisweb.newtonma.gov/server/rest/services/Data/MapServer"
 WORCESTER = "https://services1.arcgis.com/j8dqo2DJE7mVUBU1/arcgis/rest/services"
@@ -92,6 +99,21 @@ NMCOG_TOWNS = ("BILLERICA", "CHELMSFORD", "DRACUT", "DUNSTABLE", "LOWELL", "PEPP
 
 # New snapshot connectors can be added with verified layer IDs and fields.
 SNAPSHOT_CONNECTORS = {
+    "WRENTHAM": {
+        "base": WRENTHAM + "/WR4159_Zoning_04012026_Wrentham_Zoning_20220606/FeatureServer/0",
+        "field": "Name", "description_field": None, "updated": None,
+        "base_where": "Name IN (" + ",".join(f"'{code}'" for code in WRENTHAM_BASE_CODES) + ")",
+        "base_codes": WRENTHAM_BASE_CODES,
+        "screens": [("Watershed Protection District", WRENTHAM_WATERSHED, None),
+                    ("MassDEP-approved Zone II", WRENTHAM_ZONE_II, None),
+                    ("Town-mapped floodplain", WRENTHAM_FLOODPLAIN, None),
+                    ("Special Use District", WRENTHAM_SPECIAL_USE, None)],
+        "screen_fields": "FID",
+        "map_url": "https://www.wrentham.gov/331/Forms-Regulations",
+        "code_url": "https://ecode360.com/35947167",
+        "priority": 2, "reason": "Village, commercial, and multifamily redevelopment",
+        "status": "Town-linked base and selected overlays; state multifamily layers supplement Town files",
+    },
     "MEDFIELD": {
         "base": MEDFIELD + "/64", "field": "Text_", "description_field": "Text_1",
         "updated": "2026-11-30",
@@ -758,6 +780,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
         features = [f for f in features if str((f.get("attributes") or {}).get(town_field)).upper() == city]
     # Features without a district code cannot contribute to a district match.
     features = [f for f in features if (f.get("attributes") or {}).get(field)]
+    if snapshot and snapshot.get("base_codes"):
+        features = [f for f in features if f["attributes"][field] in snapshot["base_codes"]]
     matches, district = [], None
     repair_ring = city == "EVERETT" or bool(snapshot and snapshot.get("repair_ring"))
     try:
@@ -963,6 +987,10 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id):
         review = watertown_overlay_review(result["districts"])
         if review:
             result["local_rule_review"] = review
+    if city == "WRENTHAM":
+        # The district/parcel model does not establish a lawful or feasible
+        # yield for either Wrentham subdistrict.
+        return result
     district = result["districts"][0]
     # Withhold the model if the parcel spans multiple districts, has shifted, or lacks an exact ID.
     if len(by_code) != 1 or shares[district["code"]] < .98 or not re.fullmatch(r"[FM]_\d+_\d+", str(loc_id)):

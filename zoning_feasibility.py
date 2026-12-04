@@ -1,7 +1,9 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
-from municipal_zoning import (BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE, MEDFIELD, NEWTON, REVERE,
-                              SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS, WATERTOWN)
+from municipal_zoning import (ATLAS_SOURCE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
+                              MEDFIELD, NEWTON, REVERE, SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS,
+                              WATERTOWN, WRENTHAM_FLOODPLAIN, WRENTHAM_SPECIAL_USE, WRENTHAM_WATERSHED,
+                              WRENTHAM_ZONE_II)
 
 SOM_OVERLAY = SOMERVILLE_PARCEL_SCREENS[0][1]
 CAM_MULTI = "https://www.cambridgema.gov/cdd/projects/zoning/multifamilyhousing"
@@ -46,6 +48,18 @@ CITY_OVERLAY_LAYERS = {
        if not config.get("historical_zoning_only") and town != "ARLINGTON"},
 }
 CITY_LAYER_REFERENCES = {
+    WRENTHAM_WATERSHED: ("Watershed Protection District",
+        "Article V limits uses and can change review for qualifying work. Check the proposed use and applicable approval path.",
+        "https://ecode360.com/35947697"),
+    WRENTHAM_ZONE_II: ("MassDEP-approved Zone II",
+        "Article XV covers more than the mapped Zone II layer and adds groundwater rules to the base district. Confirm the local boundary and review impervious area for the specific project.",
+        "https://ecode360.com/35948254"),
+    WRENTHAM_FLOODPLAIN: ("Town-mapped floodplain",
+        "Article XVI adds floodplain rules. Confirm current flood boundaries, the work scope and which review path applies.",
+        "https://ecode360.com/35948258"),
+    WRENTHAM_SPECIAL_USE: ("Special Use District",
+        "Article XX governs designated special uses. This overlay does not create a general housing allowance.",
+        "https://ecode360.com/35948672"),
     MEDFIELD + "/59": ("Primary Aquifer Zone",
         "Section 300-16.6 has separate residential paths for single-family lots of at least 40,000 sq ft and for residential uses allowed in the base district and connected to Town sewer. Confirm which path applies.",
         "https://ecode360.com/27374751"),
@@ -118,7 +132,38 @@ def cambridge_mapped_overlay_effect(hit):
     return {"effect": detail[0], "rule_url": detail[1]} if detail else {}
 
 
-def first_pass(municipality, public, raw_constraints):
+def wrentham_3a_check(atlas):
+    out = {"name": "Wrentham MBTA multifamily districts · state atlas",
+           "source_url": ATLAS_SOURCE, "status": "unavailable", "mapped_overlays": []}
+    if not isinstance(atlas, dict) or atlas.get("source_url") != ATLAS_SOURCE:
+        return out
+    if atlas.get("status") == "No district matched in the published state atlas":
+        out["status"] = "none_in_this_layer"
+        return out
+    if atlas.get("status") != "Mapped Section 3A district intersection":
+        return out
+    names = {"350MCMFODE": "Elysium Street", "350MCMFODL": "Ledgeview Way"}
+    rule = "https://www.wrentham.gov/DocumentCenter/View/5342/25-11-03---TM-Warrant---final?bidId=#page=3"
+    rows = atlas.get("districts")
+    if not isinstance(rows, list) or not rows or any(not isinstance(row, dict) for row in rows):
+        return out
+    codes = set()
+    hits = []
+    for row in rows:
+        code, share = row.get("code"), row.get("parcel_overlap_pct")
+        if code not in names or code in codes or type(share) not in (int, float) or not 0 <= share <= 100:
+            return out
+        codes.add(code)
+        hits.append({"name": names[code] + " multifamily overlay",
+                     "intersection": "most_or_all" if share >= 98 else "part",
+                     "effect": "Article 22 provides a by-right route with site plan review for qualifying multifamily. "
+                               "Confirm the adopted boundary and project fit; a mapped intersection does not set a unit count.",
+                     "rule_url": rule})
+    out.update(status="mapped_intersections", mapped_overlays=hits)
+    return out
+
+
+def first_pass(municipality, public, raw_constraints, atlas=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address" or not zone.get("district"):
@@ -188,6 +233,11 @@ def first_pass(municipality, public, raw_constraints):
             concept = {"summary": "Use the base district with the Town use and dimensional tables. Check separately for overlays not in this map, including the two other Article 21 subdistricts.",
                        "source_url": "https://ecode360.com/27374011"}
     checks = city_layer_checks(municipality, raw_constraints)
+    if municipality == "WRENTHAM":
+        concept = {"summary": "Use the Town's base district standards and check the separate overlays. "
+                              "The MBTA map describes a different review path, not an increase in base zoning.",
+                   "source_url": "https://ecode360.com/35947433"}
+        checks.append(wrentham_3a_check(atlas))
     return {"status": "zoning_concept_only", "base_district": zone["district"],
             "map_url": zone["source_url"], "base_concept": concept,
             "geographic_overlay_check": checks[0] if checks else layer, "conditional_paths": paths,
