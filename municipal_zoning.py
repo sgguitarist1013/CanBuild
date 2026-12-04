@@ -25,6 +25,9 @@ CHICOPEE = "https://hostingdata3.tighebond.com/arcgis/rest/services/ChicopeeMA/C
 BOSTON = "https://gis.boston.gov/arcgis/rest/services/Basemaps/basemap_IPS/MapServer"
 SOMERVILLE = "https://cos-geoportal.somervillema.gov/server/rest/services/enCodePlus"
 SOMERVILLE_BUILDINGS = SOMERVILLE + "/Buildings/MapServer/0"
+SOMERVILLE_PARCEL_ZONING = SOMERVILLE + "/ZoningByParcel/MapServer/0"
+_SOMERVILLE_MAP_LOT = re.compile(r"[0-9]{1,3}-[A-Z]-[0-9]{1,5}[A-Z]?")
+_SOMERVILLE_ZONING_FIELDS = "MBL,PolyType,ZONECODE,ZONEDESC,Permitted_Building_Types,Use_Provisions,Development_Standards,Standards_and_Measurements,Parking_and_Mobility"
 SOMERVILLE_PARCEL_SCREENS = (
     ("Zoning overlay polygon layer", SOMERVILLE + "/OverlayDistricts/MapServer/0", "District"),
     ("Local historic districts", SOMERVILLE + "/LocalHistoricDistricts/MapServer/0", "LHD"),
@@ -542,7 +545,7 @@ async def somerville_parcel(client, address):
         return None
     street = street_line.split(maxsplit=1)[1]
     pairs = [("AddNum", "Street"), ("AddNum2", "Street2"), ("AddNum3", "Street3")]
-    url = SOMERVILLE + "/ZoningByParcel/MapServer/0"
+    url = SOMERVILLE_PARCEL_ZONING
     params = {
         "f": "json", "where": " OR ".join(f"{field} = '{number}'" for field, _ in pairs),
         "outFields": "MBL,PolyType,AddNum,Street,AddNum2,Street2,AddNum3,Street3",
@@ -580,6 +583,37 @@ async def somerville_parcel(client, address):
               "area_source": "Somerville municipal GIS polygon, approximate", "recorded_owners": []}
     return parcel, polygon, f"{number} {street}, Somerville, MA", lon, lat, url
 
+async def somerville_exact_zoning_rows(client, parcel):
+    """Read all City zoning pieces for this map/lot, never neighboring addresses."""
+    parcel_id = parcel.get("parcel_number") if isinstance(parcel, dict) else None
+    if not isinstance(parcel_id, str) or not _SOMERVILLE_MAP_LOT.fullmatch(parcel_id):
+        return [], "City zoning requires an exact parcel identifier"
+    try:
+        resp = await client.get(SOMERVILLE_PARCEL_ZONING + "/query", params={
+            "f": "json", "where": f"MBL = '{parcel_id}'", "outFields": _SOMERVILLE_ZONING_FIELDS,
+            "outSR": 3857, "returnGeometry": "true", "resultRecordCount": 30,
+        }, timeout=httpx.Timeout(10, connect=4))
+        resp.raise_for_status()
+        body = resp.json()
+        rows, sr = body.get("features"), body.get("spatialReference") or {}
+        if (body.get("error") or body.get("exceededTransferLimit") or not isinstance(rows, list) or len(rows) >= 30
+                or (rows and sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100, 102113})):
+            raise ValueError("Incomplete exact City zoning response")
+        labels = set()
+        for row in rows:
+            attrs = row["attributes"]
+            if (attrs.get("MBL") != parcel_id or attrs.get("PolyType") != "PARCEL"
+                    or not isinstance(attrs.get("ZONECODE"), str) or not attrs["ZONECODE"].strip()
+                    or not (row.get("geometry") or {}).get("rings")):
+                raise ValueError("Invalid exact City zoning row")
+            labels.add(attrs["ZONECODE"])
+        if len(labels) > 1:
+            return [], "City map lists multiple zoning districts for this parcel; single district withheld"
+        return rows, None
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
+        return [], "City parcel zoning source unavailable or response incomplete"
+
+
 async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
@@ -610,13 +644,13 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
             ("Mapped FEMA flood hazards", CHELSEA + "/14", "FLD_ZONE"),
         ]
     else:
-        base, field, updated = SOMERVILLE + "/ZoningByParcel/MapServer/0", "ZONECODE", "2025-06-17"
+        base, field, updated = SOMERVILLE_PARCEL_ZONING, "ZONECODE", "2025-06-17"
         screens = SOMERVILLE_PARCEL_SCREENS
     geometry = esri_query_geometry(parcel_geometry, latitude)
-    fields='ZONECODE,ZONEDESC,Permitted_Building_Types,Use_Provisions,Development_Standards,Standards_and_Measurements,Parking_and_Mobility' if city=='SOMERVILLE' else '*'
     town_field = snapshot.get("town_field") if snapshot else None
     where = f"UPPER({town_field}) = '{city}'" if town_field else (snapshot or {}).get("base_where", "1=1")
-    queries = [fetch_layer(client, base, geometry, fields, where=where)]
+    queries = ([somerville_exact_zoning_rows(client, parcel)] if city == "SOMERVILLE" else
+               [fetch_layer(client, base, geometry, where=where)])
     queries.extend(fetch_layer(client, url, geometry, include_geometry=False) for _, url, _ in screens)
     if city == "SOMERVILLE":
         queries.append(fetch_layer(client, SOMERVILLE_BUILDINGS, geometry, fields="OBJECTID"))
@@ -700,6 +734,7 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
             zoning['snapshot_note'] = 'City GIS layer last edited in March 2023. Confirm current zoning and later overlays against the city ordinance.'
             zoning['regulatory_links'] = [{'name': 'Chelsea zoning ordinance', 'url': REGISTRY[city]['code_url']}]
         if city == 'SOMERVILLE':
+            zoning['map_feed'] = 'city_exact_parcel'
             zoning['district_description'] = attrs.get('ZONEDESC')
             zoning['amendment_date_reported'] = '2025-05-22'
             zoning['snapshot_note'] = 'Municipal layer updated June 17, 2025 and reports amendments through May 22, 2025. Later amendments require confirmation.'

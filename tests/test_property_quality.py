@@ -124,10 +124,10 @@ async def test_somerville_uses_current_city_map_host_and_safe_rule_links():
         rows=[]
         if '/ZoningByParcel/' in str(request.url):
             assert 'COMMITMENT_OWNER' not in request.url.params['outFields']
-            rows=[{'attributes':{'ZONECODE':'MR4','ZONEDESC':'Mid Rise 4','Permitted_Building_Types':'https://online.encodeplus.com/regs/somerville-ma/doc-viewer.aspx#secid-470','Use_Provisions':'https://untrusted.example/rules'},'geometry':{'rings':[list(box(0,0,100,100).exterior.coords)]}}]
-        return httpx.Response(200,json={'features':rows})
+            rows=[{'attributes':{'MBL':'17-A-6','PolyType':'PARCEL','ZONECODE':'MR4','ZONEDESC':'Mid Rise 4','Permitted_Building_Types':'https://online.encodeplus.com/regs/somerville-ma/doc-viewer.aspx#secid-470','Use_Provisions':'https://untrusted.example/rules'},'geometry':{'rings':[list(box(0,0,100,100).exterior.coords)]}}]
+        return httpx.Response(200,json={'features':rows,'spatialReference':{'wkid':3857}})
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        result=await lookup(client,'SOMERVILLE',parcel,42,{})
+        result=await lookup(client,'SOMERVILLE',parcel,42,{'parcel_number':'17-A-6'})
     assert result['zoning']['district']=='MR4'
     assert result['zoning']['source_updated_at']=='2025-06-17'
     assert len(result['zoning']['regulatory_links'])==1
@@ -488,3 +488,41 @@ async def test_cambridge_overlay_distinguishes_full_partial_and_boundary_from_un
     ]
     assert truncated["status"] == duplicates["status"] == "unavailable"
     assert empty["status"] == "none_in_this_layer"
+
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("mode", ["exact", "wrong", "split", "partial", "bad_sr", "truncated"])
+async def test_somerville_zoning_requires_full_exact_parcel_rows_before_geometry_match(mode):
+    from municipal_zoning import SOMERVILLE_PARCEL_ZONING
+
+    latitude = 42.4
+    world = box(0, 0, 100, 100)
+
+    def row(zone, geometry, parcel_id="17-A-6"):
+        return {"attributes": {"MBL": parcel_id, "PolyType": "PARCEL", "ZONECODE": zone},
+                "geometry": {"rings": [list(geometry.exterior.coords)]}}
+
+    def handler(request):
+        if str(request.url).split("?")[0] != SOMERVILLE_PARCEL_ZONING + "/query":
+            return httpx.Response(200, json={"features": []})
+        params = request.url.params
+        assert params["where"] == "MBL = '17-A-6'"
+        assert "geometry" not in params and params["resultRecordCount"] == "30"
+        # The split portion can lie outside selected or outdated parcel geometry.
+        rows = {"exact": [row("NR", world)],
+                "wrong": [row("NR", world, "17-A-7")],
+                "split": [row("NR", world), row("UR", box(100, 0, 103, 100))],
+                "partial": [row("NR", box(0, 0, 95, 100))]}.get(mode, [row("NR", world)])
+        return httpx.Response(200, json={"features": rows, "exceededTransferLimit": mode == "truncated",
+                                        "spatialReference": {"wkid": 4326 if mode == "bad_sr" else 3857}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await lookup(client, "SOMERVILLE", to_ground(world, latitude), latitude, {"parcel_number": "17-A-6"})
+    if mode == "exact":
+        assert result["zoning"]["district"] == "NR"
+        assert result["zoning"]["map_feed"] == "city_exact_parcel"
+        assert result["zoning"]["match_method"] == "At least 98% selected-parcel polygon coverage"
+        assert result["zoning"]["current_amendments_verified"] is False
+    else:
+        assert result["zoning"] is None and len(result["constraints"]) == 6
