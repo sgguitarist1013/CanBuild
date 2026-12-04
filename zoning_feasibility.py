@@ -193,7 +193,11 @@ def wrentham_3a_check(atlas):
     return out
 
 
-def state_3a_geography(atlas):
+LEXINGTON_BYLAW = "https://www.lexingtonma.gov/DocumentCenter/View/17385/2026-Zoning-Booklet-ATM-pdf?bidId=#page=86"
+LEXINGTON_PLAN_REVIEW = "https://www.lexingtonma.gov/1867/Village-Multi-Family-Site-Plan-Review"
+
+
+def state_3a_geography(atlas, municipality=None):
     """Project only the State's geographic evidence, never modeled capacity."""
     if not isinstance(atlas, dict) or atlas.get("source_url") != ATLAS_SOURCE:
         return None
@@ -220,9 +224,19 @@ def state_3a_geography(atlas):
             return out
         seen.add(code)
         label = ("Multifamily subdistrict " + name) if re.fullmatch(r"\d{1,3}[A-Z]?", name) else name
-        hits.append({"name": label, "intersection": "most_or_all" if share >= 98 else "part",
-                     "effect": "The State map records a compliant district. Check the local bylaw and map for permitted uses, project standards, and review. This is not base zoning or a unit count.",
-                     "rule_url": ATLAS_SOURCE})
+        intersection = "most_or_all" if share >= 98 else "part"
+        effect = ("The State map records a compliant district. Check the local bylaw and map for permitted uses, "
+                  "project standards, and review. This does not establish base zoning or a unit count.")
+        rule_url = ATLAS_SOURCE
+        if municipality == "LEXINGTON":
+            effect = ("Current §7.5 requires the entire lot to be inside the Town overlay, an election to use it, and Planning Board site plan review. "
+                      + ("This partial State map overlap does not establish that the entire lot qualifies."
+                         if intersection == "part" else "The State map does not establish the local boundary or subdistrict class."))
+            rule_url = LEXINGTON_BYLAW
+        elif municipality == "SOMERVILLE" and code == "274NR":
+            effect = ("The State atlas shows the Neighborhood Residence district used for Section 3A compliance. "
+                      "It is not the separate Affordable Housing Overlay or a parcel-wide dwelling limit.")
+        hits.append({"name": label, "intersection": intersection, "effect": effect, "rule_url": rule_url})
     out.update(status="mapped_intersections", mapped_overlays=hits)
     return out
 
@@ -232,20 +246,25 @@ def first_pass(municipality, public, raw_constraints, atlas=None):
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
-    state_layer = state_3a_geography(atlas)
+    state_layer = state_3a_geography(atlas, municipality)
     if municipality == "WRENTHAM" and state_layer:
         state_layer = wrentham_3a_check(atlas)
+    state_paths = []
+    if municipality == "LEXINGTON" and state_layer and state_layer["mapped_overlays"]:
+        state_paths.append({"name": "Lexington Town overlay review",
+            "summary": "Confirm the current local overlay class and lot boundary, then check site plan review, applicable dimensions, parking, and affordability. An older project approval or zoning freeze does not establish rights for a new project.",
+            "source_url": LEXINGTON_PLAN_REVIEW})
     if not zone.get("district"):
         if not state_layer:
             return None
         return {"status": "overlay_geography_only", "base_district": None,
-                "map_url": None, "base_concept": None, "conditional_paths": [],
+                "map_url": None, "base_concept": None, "conditional_paths": state_paths,
                 "geographic_overlay_check": state_layer, "geographic_layer_checks": [state_layer]}
     rule = public.get("base_zoning_unit_rule") or {}
     basis = rule.get("basis")
     district = zone["district"].strip().upper()
     concept = None
-    paths = []
+    paths = state_paths
     layer = {"status": "not_checked", "mapped_overlays": []}
     if municipality == "CAMBRIDGE":
         mapped = public.get("cambridge_overlay_map") or {}

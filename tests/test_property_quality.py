@@ -695,3 +695,28 @@ async def test_state_atlas_default_only_queries_geography_and_fails_closed(width
         result = await multifamily_screen(client, "Lexington", parcel, 42, "M_100_200")
     assert result["status"] == expected
     assert result["modeled_units"] is None and "district_cap_reported" not in str(result)
+
+
+def test_state_atlas_repairs_only_reviewed_nr_ring_and_preserves_hole():
+    from municipal_zoning import atlas_intersections
+
+    ring = [(0, 0), (5, 0), (4, 2), (6, 2), (5, 0), (10, 0), (10, 10), (0, 10), (0, 0)]
+    # Detached malformed part cannot affect the lot. The locally relevant repair
+    # retains the hole touching the exterior at one point, not a footprint fill.
+    remote = [(50, 50), (60, 60), (60, 50), (50, 60), (50, 50)]
+    parcel = to_ground(box(0, 0, 10, 10), 42)
+    row = {"attributes": {"MUNI": "Somerville", "ZONECOD": "274NR", "ZONENAM": "Neighborhood Residential"},
+           "geometry": {"rings": [ring, remote]}}
+    matched = atlas_intersections([row], parcel, 42, "SOMERVILLE")
+    clipped = matched["274NR"][0][1]
+    assert clipped.area / parcel.area == pytest.approx(.98)
+    assert len(clipped.interiors) == 1
+    row["geometry"]["rings"] = [ring]
+    for name, town, code in (("Lexington", "LEXINGTON", "274NR"), ("Somerville", "SOMERVILLE", "274UR")):
+        row["attributes"].update(MUNI=name, ZONECOD=code)
+        with pytest.raises(ValueError, match="invalid ring"):
+            atlas_intersections([row], parcel, 42, town)
+    row["attributes"].update(MUNI="Somerville", ZONECOD="274NR")
+    row["geometry"]["rings"] = [[(0, 0), (10, 10), (10, 0), (0, 10), (0, 0)]]
+    with pytest.raises(ValueError, match="invalid ring"):
+        atlas_intersections([row], parcel, 42, "SOMERVILLE")

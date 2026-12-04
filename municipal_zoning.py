@@ -1086,7 +1086,16 @@ def atlas_intersections(rows, parcel, latitude, city):
         if (not isinstance(code, str) or not code.strip() or str(attrs.get("MUNI")).upper() != city
                 or not isinstance(attrs.get("ZONENAM"), (str, type(None)))):
             raise ValueError("Unexpected State district attributes")
-        shape_ = to_ground(esri_polygon(row.get("geometry")), latitude)
+        geometry = row.get("geometry")
+        if (city, code) == ("SOMERVILLE", "274NR"):
+            # This published dissolved NR feature contains a self-touching ring.
+            # Limit reconstruction to parcel-relevant rings, and use the existing
+            # area-preserving Polygon-only repair. Do not repair unknown districts.
+            scale = 3.280839895 * math.cos(math.radians(latitude))
+            bounds = tuple(coordinate / scale for coordinate in parcel.bounds)
+            shape_ = to_ground(esri_polygon(geometry, repair_ring=True, bounds=bounds), latitude)
+        else:
+            shape_ = to_ground(esri_polygon(geometry), latitude)
         if shape_.is_empty or not shape_.is_valid or shape_.distance(parcel) > 1:
             # The service returned an intersection, so an empty or unrelated shape
             # is not evidence that the lot is outside the published district.

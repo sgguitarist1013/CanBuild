@@ -374,3 +374,35 @@ def test_state_atlas_negative_unavailable_and_malformed_do_not_displace_local_ch
     assert first_pass("SOMERVILLE", d, args, atlas)["geographic_layer_checks"][1]["status"] == "unavailable"
     atlas["source_url"] = "https://example.com/not-state"
     assert len(first_pass("SOMERVILLE", d, args, atlas)["geographic_layer_checks"]) == 0
+
+
+def test_lexington_3a_screen_cites_entire_lot_rule_without_assuming_current_eligibility():
+    from municipal_zoning import ATLAS_SOURCE
+    from zoning_feasibility import LEXINGTON_BYLAW, LEXINGTON_PLAN_REVIEW
+
+    parcel = {"parcel_record": {"match": "verified_address"}}
+    atlas = {"source_url": ATLAS_SOURCE, "status": "Mapped Section 3A district intersection", "districts": [
+        {"code": "155HAWeS", "name": "Hartwell Avenue/Westview Street", "parcel_overlap_pct": 56.2}]}
+    out = first_pass("LEXINGTON", parcel, [], atlas)
+    hit = out["geographic_overlay_check"]["mapped_overlays"][0]
+    assert hit["rule_url"] == LEXINGTON_BYLAW
+    assert "entire lot" in hit["effect"] and "partial State map overlap" in hit["effect"]
+    assert out["conditional_paths"][0]["source_url"] == LEXINGTON_PLAN_REVIEW
+    assert "zoning freeze" in out["conditional_paths"][0]["summary"]
+    atlas["districts"][0]["parcel_overlap_pct"] = 100
+    full = first_pass("LEXINGTON", parcel, [], atlas)
+    assert "does not establish the local boundary" in full["geographic_overlay_check"]["mapped_overlays"][0]["effect"]
+    atlas.update(status="No district matched in the published state atlas", districts=[])
+    assert first_pass("LEXINGTON", parcel, [], atlas)["conditional_paths"] == []
+
+
+def test_somerville_nr_atlas_is_not_the_affordable_housing_overlay():
+    from municipal_zoning import ATLAS_SOURCE
+
+    atlas = {"source_url": ATLAS_SOURCE, "status": "Mapped Section 3A district intersection", "districts": [
+        {"code": "274NR", "name": "Neighborhood Residential", "parcel_overlap_pct": 100}]}
+    out = first_pass("SOMERVILLE", evidence("NR", "principal_building_type"), [], atlas)
+    layers = out["geographic_layer_checks"]
+    assert layers[0]["source_url"] == SOM_OVERLAY and layers[0]["status"] == "unavailable"
+    assert "not the separate Affordable Housing Overlay" in layers[-1]["mapped_overlays"][0]["effect"]
+    assert any("§8.1" in x["name"] for x in out["conditional_paths"])
