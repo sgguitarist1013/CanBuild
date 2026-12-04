@@ -52,8 +52,18 @@ a site-fit result, and links the City's codified contextual setback and
 building-type rules. At 9 Gorham the 43.5 ft assessor street frontage label
 does not establish a measured zoning lot width. The baseline table does not
 settle project-specific relief, redevelopment or the lawfulness of either
-existing building. File 26-1259 still read “Approved, Awaiting Mayoral Review”
-on December 2, 2026; no ground-story elevation conclusion is drawn.
+existing building. [City file 26-1259](https://somervillema.legistar.com/LegislationDetail.aspx?GUID=D494A63F-C86E-4366-8CF8-8D260B88F26C&ID=8203321)
+now records Council ordainment November 24, 2026 and mayoral approval
+December 3. The [revised redline, p. 6](https://somervillema.legistar.com/View.ashx?GUID=C473396B-9F72-400E-B872-748EE382BDD8&ID=16161916&M=F#page=6)
+strikes the former two-foot ground-story elevation minimum for detached
+triple-deckers. Page 7 also strikes the Neighborhood Residence privacy
+guideline about raising the ground floor. Three stories and three units
+remain in the detached-triple-decker table; no additional density, legal
+occupancy, or replacement entitlement follows. Do not infer a floor level,
+flood compliance, accessibility compliance or parcel approval, or treat
+file 26-1579's proposed overlay as adopted. The preview displays the legal
+file status and the reviewed redline only when both votes and that exact
+attachment still match.
 
 For an exact mapped Arlington B5 lot, the [Town B5 dimensional table](https://www.arlingtonma.gov/home/showpublisheddocument/43413/638708146634130000#page=72)
 sets 20,000 sq ft minimum lot area, 550 sq ft of lot per dwelling and 100 ft

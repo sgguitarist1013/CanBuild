@@ -12,6 +12,10 @@ DORMER_TEXT = (
     "https://somervillema.legistar.com/View.ashx"
     "?M=F&ID=15487493&GUID=B0CC163C-062E-4A93-AB6E-8D88005D84C3"
 )
+GROUND_STORY_TEXT = (
+    "https://somervillema.legistar.com/View.ashx"
+    "?GUID=C473396B-9F72-400E-B872-748EE382BDD8&ID=16161916&M=F"
+)
 STATE_ADU = "https://www.mass.gov/regulations/760-CMR-7100-protected-use-accessory-dwelling-units"
 CASES = (
     ("23-1198", "2023 house and triple-decker standards; specified lot-depth, unit-count and benefit requirements", "EA73CB27-5E5D-41C9-B862-53E1E2FA3F43", 6366045),
@@ -68,7 +72,7 @@ def parse_status(content, file_number):
     result = {"status": state, "last_action": action, "last_action_date": latest_day.isoformat(), "body": body}
     if (file_number == "26-0287" and state == APPROVAL_RECORDED
             and result["last_action_date"] == "2026-06-29" and action == "Mayoral Approval"
-            and _has_reviewed_dormer_attachment(soup)):
+            and _has_reviewed_attachment(soup, DORMER_TEXT)):
         result["reviewed_text"] = {
             "source_url": DORMER_TEXT,
             "summary": (
@@ -77,14 +81,29 @@ def parse_status(content, file_number):
                 "triple-deckers and backyard cottages. Other building types have separate limits."
             ),
         }
+    if (file_number == "26-1259" and state == APPROVAL_RECORDED and action == "Mayoral Approval"
+            and result["last_action_date"] == "2026-12-03"
+            and max(council_dates) == datetime(2026, 11, 24).date()
+            and _has_reviewed_attachment(soup, GROUND_STORY_TEXT)):
+        result["reviewed_text"] = {
+            "source_url": GROUND_STORY_TEXT + "#page=6",
+            "summary": (
+                "The approved redline removes the former two-foot minimum ground-story elevation "
+                "for detached triple-deckers and the associated Neighborhood Residence privacy "
+                "guideline about raising the ground floor. It does not add units or stories. "
+                "It does not determine a permitted floor height or remove flood, accessibility, "
+                "building-code or project-specific conditions."
+            ),
+        }
     return result
 
 
-def _has_reviewed_dormer_attachment(soup):
-    expected = urlsplit(DORMER_TEXT)
+def _has_reviewed_attachment(soup, source):
+    expected = urlsplit(source)
+    query = parse_qs(expected.query)
     for anchor in soup.select("a[href]"):
         href = anchor["href"]
-        if "15487493" not in href:
+        if query["ID"][0] not in href:
             continue
         try:
             linked = urlsplit(href)
@@ -92,7 +111,7 @@ def _has_reviewed_dormer_attachment(soup):
             continue
         if (not linked.netloc or (linked.scheme == "https" and linked.netloc == expected.netloc)):
             if (linked.path in {"View.ashx", "/View.ashx"}
-                    and parse_qs(linked.query) == parse_qs(expected.query)):
+                    and parse_qs(linked.query) == query):
                 return True
     return False
 

@@ -137,6 +137,32 @@ def test_dormer_scope_requires_adoption_and_the_exact_reviewed_attachment():
         ledger("Approved, Awaiting Mayoral Review", votes[:1], "26-0287") + link, "26-0287")
 
 
+@pytest.mark.parametrize("case", ["confirmed", "council_only", "wrong_council_date", "different_attachment", "offsite"])
+def test_ground_story_removal_needs_both_votes_and_exact_reviewed_redline(case):
+    from somerville_amendments import GROUND_STORY_TEXT
+
+    council = "11/25/2026" if case == "wrong_council_date" else "11/24/2026"
+    votes = [(council, "City Council", "Ordinance ordained"),
+             ("12/03/2026", "City Council", "Mayoral Approval")]
+    url = GROUND_STORY_TEXT
+    if case == "different_attachment":
+        url = url.replace("16161916", "16161917")
+    if case == "offsite":
+        url = url.replace("somervillema.legistar.com", "example.org")
+    status = "Approved"
+    if case == "council_only":
+        status, votes = "Approved, Awaiting Mayoral Review", votes[:1]
+    parsed = parse_status(ledger(status, votes, "26-1259") + f'<a href="{url}">Redline</a>'.encode(), "26-1259")
+    if case == "confirmed":
+        assert parsed["reviewed_text"]["source_url"] == GROUND_STORY_TEXT + "#page=6"
+        summary = parsed["reviewed_text"]["summary"]
+        assert "two-foot minimum" in summary and "does not add units or stories" in summary
+        assert "accessibility" in summary and "flood" in summary
+    else:
+        assert "reviewed_text" not in parsed
+    assert "effective_date" not in parsed and "parcel_eligibility" not in parsed
+
+
 def test_nr_base_adopted_redline_does_not_restore_deleted_neighbor_rule():
     from somerville import nr_base_unit_rule
 
