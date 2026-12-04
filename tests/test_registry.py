@@ -49,6 +49,17 @@ def test_registry_queue_deduplicates_and_resolves_seeded_matches(tmp_path):
     assert [row["address"] for row in pending] == ["1 Unchecked St"]
 
 
+def test_truncated_source_does_not_publish_median_after_deed_filter(monkeypatch):
+    monkeypatch.setattr(registry, "check", lambda *args: {"status": "verified"})
+    report = {"truncated": True, "median_sale_price": 250000,
+              "candidates": [{"address": f"{i} Test St", "sale_price": i * 100000}
+                             for i in (1, 2, 3)]}
+    outcome = registry.sale_report("Cambridge", report)
+    assert outcome["count"] == 3
+    assert outcome["median_sale_price"] is None
+    assert "source search was incomplete" in outcome["status"]
+
+
 def test_property_endpoint_combines_local_zoning_research_and_registry_check(monkeypatch):
     from unittest.mock import AsyncMock
     import httpx

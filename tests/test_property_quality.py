@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 import json
+import math
 
 import httpx
 import pytest
@@ -135,6 +136,51 @@ async def test_polygon_sales_candidates_use_same_area_and_property_type():
     assert candidate['gross_area_sqft'] == 2400
     assert candidate['price_per_comparison_sqft'] == 250
     assert candidate['price_per_gross_sqft'] == 125
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("mode, expected_radii", [
+    ("tight", [.5]), ("expand", [.5, 1]), ("partial", [.5]),
+])
+async def test_sales_queries_tightest_ring_first_and_preserves_close_matches(mode, expected_radii):
+    sold = (date.today() - timedelta(days=90)).strftime('%Y%m%d')
+    asked = []
+    attrs = {"CITY": "CAMBRIDGE", "LS_DATE": sold, "LS_PRICE": 500000, "RES_AREA": 900,
+             "USE_DESC": "Condominium", "LOT_SIZE": 4000, "LOT_UNITS": "SF"}
+
+    def feature(identifier, lat):
+        return {"attributes": dict(attrs, LOC_ID=identifier, MAP_PAR_ID=identifier, SITE_ADDR=identifier),
+                "centroid": {"x": -71.1, "y": lat}}
+
+    def handler(request):
+        params = request.url.params
+        assert "RES_AREA >= 765 AND RES_AREA <= 1035" in params["where"]
+        assert params["geometryType"] == "esriGeometryEnvelope"
+        _, ymin, _, ymax = map(float, params["geometry"].split(","))
+        radius = round(math.radians((ymax - ymin) / 2) * 3958.8, 2)
+        asked.append(radius)
+        if radius == .5:
+            rows = [feature("close-one", 42.370), feature("close-two", 42.371),
+                    feature("outside-first-ring", 42.378)]
+            if mode == "tight":
+                rows.append(feature("close-three", 42.372))
+            return httpx.Response(200, json={"features": rows})
+        if mode == "partial":
+            return httpx.Response(503)
+        assert radius == 1
+        # Report a cap without including the two closer matches.
+        return httpx.Response(200, json={"features": [feature("outside-first-ring", 42.378)],
+                                         "exceededTransferLimit": True})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await search(client, -71.1, 42.37, "CAMBRIDGE", {"loc_id": "subject", "gis_area_sqft_approx": 4000},
+                              {"residential_area_sqft": 900, "use_description": "Condominium"})
+    assert result["searched_radii_miles"] == expected_radii
+    assert asked == (expected_radii + [1] if mode == "partial" else expected_radii)
+    assert [row["address"] for row in result["candidates"][:2]] == ["close-one", "close-two"]
+    assert result["truncated"] is (mode != "tight")
+    assert (result["median_sale_price"] is None) is (mode != "tight")
+    assert all("_distance" not in row for row in result["candidates"])
 
 
 def test_unknown_district_has_no_invented_rules():

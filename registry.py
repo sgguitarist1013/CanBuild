@@ -94,8 +94,11 @@ def sale_report(city, report):
     result["status"] = f"{len(verified)} registry-confirmed sale reference(s)"
     if pending:
         result["status"] += f" · {len(pending)} awaiting registry confirmation"
+    if report.get("truncated"):
+        result["status"] += " · source search was incomplete"
     if "median_sale_price" in result:
-        result["median_sale_price"] = median(r["sale_price"] for r in verified) if len(verified) >= 3 else None
+        result["median_sale_price"] = (median(r["sale_price"] for r in verified)
+                                       if len(verified) >= 3 and not report.get("truncated") else None)
     if "same_class_count" in result:
         result["same_class_count"] = sum(r.get("comparison_label") == "Same assessor class" for r in verified)
     if "observed_price_per_sqft_low" in result:
