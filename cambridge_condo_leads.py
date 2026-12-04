@@ -63,62 +63,72 @@ def _lead(row, *, parcel, lat, lon, beds, area, cutoff, today):
     }
 
 
-async def find(client, *, parcel, lat, lon, beds, area, today=None):
-    """One proposed unit size. Return assessor leads within 0.5 mi, closest first.
-
-    Estimates may not use these rows directly. Parent independence, transaction
-    type/consideration, as-built finish, below-grade area and restrictions still
-    require evidence. The snapshot records only the assessor's reported last sale.
-    """
-    if (not isinstance(parcel, str) or not parcel or type(beds) is not int or not 1 <= beds <= 6
-            or type(area) is not int or not 300 <= area <= 5000
+async def _find_many(client, *, parcel, lat, lon, targets, today=None):
+    """Fetch one bounded City snapshot, then apply each target independently."""
+    if (not isinstance(parcel, str) or not parcel or not 1 <= len(targets) <= 3
+            or any(type(beds) is not int or not 1 <= beds <= 6
+                   or type(area) is not int or not 300 <= area <= 5000 for beds, area in targets)
             or type(lat) not in (int, float) or type(lon) not in (int, float)
             or not 42.30 < lat < 42.45 or not -71.25 < lon < -71.02):
         raise ValueError("A verified Cambridge parcel, location, and target unit mix are required.")
     today = today or date.today()
     cutoff = today - timedelta(days=1096)
+    bands = " OR ".join(
+        f"(interior_bedrooms={beds} AND interior_livingarea between {(area*85+99)//100} and {area*115//100})"
+        for beds, area in targets
+    )
     where = (f"latitude between {lat-.008:.7f} and {lat+.008:.7f} AND "
              f"longitude between {lon-.011:.7f} and {lon+.011:.7f} AND "
              f"saledate >= '{cutoff.isoformat()}T00:00:00' AND saleprice>=100000 "
-             f"AND stateclasscode='102' AND interior_bedrooms={beds} "
-             f"AND interior_livingarea between {(area*85+99)//100} and {area*115//100} "
-             "AND yearofassessment=2027")
-    result = {"status": "unavailable", "source_url": ASSESSOR_SOURCE, "leads": []}
+             f"AND stateclasscode='102' AND ({bands}) AND yearofassessment=2027")
+
+    def empty(status="unavailable"):
+        return [{"status": status, "source_url": ASSESSOR_SOURCE, "leads": []} for _ in targets]
+
     try:
         response = await client.get(ASSESSOR, params={
             "$where": where, "$select": FIELDS, "$limit": MAX_ROWS, "$order": "map_lot,bldgnum",
         }, timeout=TIMEOUT)
         response.raise_for_status()
         rows = response.json()
-        if not isinstance(rows, list):
-            return result
-        if len(rows) >= MAX_ROWS:
-            return {**result, "status": "bounded_query_incomplete"}
-        # Multiple rows on the same condo account need building or sale
-        # reconciliation; none may silently stand for the whole unit.
-        seen, duplicates, accepted = set(), set(), {}
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
+    except (httpx.HTTPError, ValueError, TypeError):
+        return empty()
+    if not isinstance(rows, list):
+        return empty()
+    if len(rows) >= MAX_ROWS:
+        return empty("bounded_query_incomplete")
+
+    # A duplicate account remains ambiguous even if its rows straddle two
+    # size bands. Do not let either band silently select just one building.
+    accounts, duplicates = {}, set()
+    for row in rows:
+        if isinstance(row, dict):
             key = str(row.get("map_lot") or "").strip()
-            if key in seen:
+            if key in accounts:
                 duplicates.add(key)
-            seen.add(key)
+            accounts[key] = row
+    results = empty("assessor_leads_only")
+    for target, result in zip(targets, results):
+        beds, area = target
+        candidates = []
+        for key, row in accounts.items():
+            if key in duplicates:
+                continue
             try:
                 item = _lead(row, parcel=parcel, lat=lat, lon=lon, beds=beds, area=area,
                              cutoff=cutoff, today=today)
             except (AttributeError, KeyError, TypeError, ValueError):
                 continue
             if item is not None and item["distance_miles"] <= .5:
-                accepted[key] = item
-        candidates = sorted(
-            (v for k, v in accepted.items() if k not in duplicates),
-            key=lambda x: (x["distance_miles"] > .25,
-                           x["distance_miles"], x["unit_parcel"]),
-        )
-        return {**result, "status": "assessor_leads_only", "leads": candidates}
-    except (httpx.HTTPError, ValueError, TypeError):
-        return result
+                candidates.append(item)
+        result["leads"] = sorted(candidates, key=lambda x: (x["distance_miles"], x["unit_parcel"]))
+    return results
+
+
+async def find(client, *, parcel, lat, lon, beds, area, today=None):
+    """One proposed unit size; only assessor leads, not verified comparables."""
+    return (await _find_many(client, parcel=parcel, lat=lat, lon=lon,
+                             targets=((beds, area),), today=today))[0]
 
 
 def hunting_research_targets(parcel, civic_address):
@@ -401,8 +411,10 @@ def _reviewed_renovation_leads(result, already_shown):
 
 async def hunting_public_research(client, parcel, civic_address, lat, lon):
     targets = hunting_research_targets(parcel, civic_address)
-    groups = await asyncio.gather(*(find(client, parcel=parcel, lat=lat, lon=lon, beds=beds, area=area)
-                                    for beds, area in targets))
+    if not targets:
+        return {"status": "unavailable", "parcel_number": parcel,
+                "source_url": ASSESSOR_SOURCE, "groups": []}
+    groups = await _find_many(client, parcel=parcel, lat=lat, lon=lon, targets=targets)
     # Consult a bounded set of additional records inside the same chosen
     # ring before capping the display; closer existing condos must not use
     # every slot if a nearby, City-supported new-build lead is available.

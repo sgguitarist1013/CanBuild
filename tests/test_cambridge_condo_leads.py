@@ -179,8 +179,8 @@ def test_mixed_use_hearing_stays_with_the_exact_condo_sale():
 def test_hunting_checks_newer_project_scope_before_cutting_four_cards(monkeypatch):
     import cambridge_condo_leads as c
 
-    async def find(_client, **kwargs):
-        return {"status":"assessor_leads_only", "leads":[]}
+    async def find_many(_client, *, targets, **kwargs):
+        return [{"status":"assessor_leads_only", "leads":[]} for _ in targets]
 
     observed = []
     def grouping(_g, beds, area, *, selection_limit):
@@ -192,7 +192,7 @@ def test_hunting_checks_newer_project_scope_before_cutting_four_cards(monkeypatc
         for g in groups:
             g["records"][5]["city_new_construction_context"] = {"status":"city_indexes_linked"}
 
-    monkeypatch.setattr(c, "find", find)
+    monkeypatch.setattr(c, "_find_many", find_many)
     monkeypatch.setattr(c, "_public_group", grouping)
     monkeypatch.setattr(c, "_add_project_context", scopes)
     j = asyncio.run(c.hunting_public_research(None,"36-13","21-23 Hunting St",42.38,-71.1))
@@ -242,3 +242,57 @@ def test_exact_outer_renovation_sale_stays_separate_from_close_leads_and_pricing
     for change in ({"unit": "1"}, {"parent_parcel": "25-97"}, {"assessor_book_page": "83493/171"},
                    {"assessor_living_sqft": 581}, {"distance_miles": .501}):
         assert not _reviewed_renovation_leads({**report, "leads": [{**lead, **change}]}, set())
+
+
+def test_city_combined_search_has_one_request_and_keeps_band_boundaries():
+    from cambridge_condo_leads import _find_many
+
+    queries = []
+
+    def row(key, beds, size):
+        return {"gisid": key, "map_lot": key+"-1", "unit": "1", "address": "100 Test St",
+                "yearofassessment": "2027", "stateclasscode": "102", "latitude": "42.373",
+                "longitude": "-71.093", "saledate": "2025-12-02", "saleprice": "900000",
+                "book_page": "84949/528", "interior_bedrooms": str(beds),
+                "interior_livingarea": str(size)}
+
+    def respond(req):
+        queries.append(req.url.params["$where"])
+        return httpx.Response(200, json=[
+            row("1-1",1, 560), row("1-2", 1, 650), row("1-3", 1, 805), row("1-4", 2, 900),
+            row("1-5", 1, 560), row("1-5", 1, 805), row("1-6", 2, 700), row("1-7", 1, 806),
+        ])
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            groups = await _find_many(client, parcel="36-13", lat=42.3734, lon=-71.0912,
+                                      targets=((1, 650), (1, 700), (2, 900)), today=date(2026, 12, 2))
+        assert len(queries) == 1 and queries[0].count(" OR ") == 2
+        assert [(g["status"], [r["unit_parcel"] for r in g["leads"]]) for g in groups] == [
+            ("assessor_leads_only", ["1-1-1", "1-2-1"]),
+            ("assessor_leads_only", ["1-2-1", "1-3-1"]),
+            ("assessor_leads_only", ["1-4-1"]),
+        ]
+
+    asyncio.run(check())
+
+
+def test_hunting_does_not_use_a_truncated_combined_snapshot():
+    import cambridge_condo_leads as c
+
+    queries = []
+
+    def respond(req):
+        query = req.url.params["$where"]
+        queries.append(query)
+        return httpx.Response(200, json=[{}] * c.MAX_ROWS)
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            result = await c.hunting_public_research(client, "36-13", "21-23 Hunting St", 42.3734, -71.0912)
+        assert len(queries) == 1
+        assert result["status"] == "unavailable"
+        assert [g["status"] for g in result["groups"]] == ["bounded_query_incomplete"] * 3
+        assert all(not g["records"] for g in result["groups"])
+
+    asyncio.run(check())
