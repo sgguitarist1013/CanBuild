@@ -49,6 +49,11 @@
 <h2 id="partialTitle" tabindex="-1">Property research</h2>
 <p id="partialParcel"></p>
 <p id="partialSource" class="small muted"></p>
+<section id="partialZoningFeasibility" aria-labelledby="partialZoningFeasibilityTitle" hidden>
+<h3 id="partialZoningFeasibilityTitle">Zoning feasibility</h3>
+<ul id="partialZoningFeasibilityList"></ul>
+<p class="small muted">This is a zoning concept screen, not a permit or site fit. Existing legal use, surveys and project-specific requirements remain separate. Draft rules are not applied here.</p>
+</section>
 <p id="partialZoning" hidden><span></span> <a target="_blank" rel="noopener noreferrer">Municipal map ↗</a></p>
 <p id="partialUnitRule" class="small" hidden></p>
 <details id="partialMappedChecks" class="small" hidden><summary>Municipal map checks</summary><p>These are mapped intersections, not legal clearance. Maps can omit later changes and site-specific restrictions.</p><ul id="partialMappedList"></ul></details>
@@ -1021,7 +1026,37 @@ function renderPartial(report) {
   if(record?.source_url) permitLink($('partialSource'),' City parcel map',record.source_url);
   if(record?.area_source_url) permitLink($('partialSource'),' Assessor lot area',record.area_source_url);
   const zone=report.mapped_zoning, zoningLine=$('partialZoning');
-  zoningLine.hidden=!zone;
+  const zoningScreen=report.zoning_feasibility, zoningList=$('partialZoningFeasibilityList');
+  zoningList.replaceChildren();
+  $('partialZoningFeasibility').hidden=!zoningScreen;
+  zoningLine.hidden=!zone||!!zoningScreen;
+  if(zoningScreen){
+    function zoningItem(label, message, url){
+      const item=document.createElement('li'), strong=document.createElement('strong');
+      strong.textContent=label+': ';item.append(strong,message+' ');
+      if(url)permitLink(item,'Source',url);
+      zoningList.append(item);
+    }
+    zoningItem('Base district',zoningScreen.base_district,zoningScreen.map_url);
+    if(zoningScreen.base_concept)zoningItem('What base zoning allows',
+      zoningScreen.base_concept.summary,zoningScreen.base_concept.source_url);
+    else zoningItem('Development rules','Not verified for this district yet. The map alone does not authorize a concept.');
+    const layer=zoningScreen.geographic_overlay_check;
+    const status={
+      mapped_intersections:'The named map layer returned intersections. Check their exact boundaries and operative text.',
+      none_in_this_layer:'No intersection in this layer. Other site rules and project-specific overlays can still apply.',
+      unavailable:'This map layer could not be checked.',
+      not_checked:'No verified geographic overlay check is available for this lot.'
+    };
+    zoningItem(layer.name||'Geographic overlays',status[layer.status],layer.source_url);
+    for(const hit of layer.mapped_overlays||[]){
+      const boundary={most_or_all:'Covers most or all of the mapped lot. ',part:'Covers part of the mapped lot. ',
+        boundary_or_sliver:'Boundary touch or small overlap only. ',possible_boundary:'Mapped intersection; boundary not confirmed. '}[hit.intersection]||'';
+      zoningItem(hit.name+(hit.article?' · '+hit.article:''),boundary+(hit.effect||
+        'The overlay’s effect on this project is not verified.'),hit.rule_url);
+    }
+    for(const path of zoningScreen.conditional_paths||[])zoningItem('Conditional: '+path.name,path.summary,path.source_url);
+  }
   if(zone){
     zoningLine.querySelector('span').textContent='Mapped district: '+zone.district+'. Check current rules and overlays before relying on it.';
     zoningLine.querySelector('a').href=zone.source_url;

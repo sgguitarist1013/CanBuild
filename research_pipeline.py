@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from developer_comparison import publish_comparison
 import cambridge_condo_leads
 import cambridge_parcels
+from zoning_feasibility import first_pass as zoning_first_pass
 from permit_research import coverage as permit_coverage
 from construction_references import (
     cambridge_new_construction_reference,
@@ -393,6 +394,8 @@ def public_report(report):
                     "official_lookup_url": "https://www.somervillema.gov/citizenserve",
                     "coverage_note": "City application and permit indexes do not establish legal occupancy.",
                 }
+        if zoning_screen := zoning_first_pass(municipality, result, report.get("constraints") or []):
+            result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:
             result["as_is_market_range"] = {key: valuation[key] for key in (

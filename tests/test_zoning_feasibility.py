@@ -1,0 +1,58 @@
+from zoning_feasibility import first_pass, SOM_OVERLAY
+
+
+def evidence(district, basis):
+    return {
+        "parcel_record": {"match": "verified_address"},
+        "mapped_zoning": {"district": district, "source_url": "https://city.example/zoning"},
+        "base_zoning_unit_rule": {"basis": basis, "source_url": "https://city.example/ordinance"},
+    }
+
+
+def test_somerville_polygon_negative_does_not_remove_affordable_path():
+    d = evidence("NR", "principal_building_type")
+    d["affordable_overlay_screen"] = {"status": "parcel_layer_flag"}
+    out = first_pass("SOMERVILLE", d, [{"source_url": SOM_OVERLAY, "status": "no mapped intersection"}])
+    assert out["status"] == "zoning_concept_only"
+    assert "three stories and three units" in out["base_concept"]["summary"]
+    assert out["geographic_overlay_check"]["status"] == "none_in_this_layer"
+    assert "does not increase market-rate capacity" in out["conditional_paths"][0]["summary"]
+    assert "flags it separately" in out["conditional_paths"][0]["summary"]
+    assert first_pass("SOMERVILLE", d, [])["geographic_overlay_check"]["status"] == "unavailable"
+
+
+def test_cambridge_separates_affordability_from_named_geographic_layer():
+    d = evidence("C-1", "no_base_residential_lot_area_per_unit")
+    d["base_zoning_unit_rule"]["approximate_lot_area_screen"] = "below_threshold"
+    d["cambridge_overlay_map"] = {"status": "none_in_this_layer", "intersections": []}
+    out = first_pass("CAMBRIDGE", d, [])
+    assert "four stories and 45 ft" in out["base_concept"]["summary"]
+    assert out["geographic_overlay_check"]["status"] == "none_in_this_layer"
+    assert len(out["conditional_paths"]) == 2
+    assert "market-rate" in out["conditional_paths"][0]["summary"]
+    assert "below 5,000" in out["conditional_paths"][1]["summary"]
+
+
+def test_overlay_effect_requires_real_mapped_overlap_and_exact_district_name():
+    d = evidence("BA", None)
+    d["cambridge_overlay_map"] = {
+        "status": "mapped_intersections", "intersections": [
+            {"name": "Harvard Square", "article": "20.50", "intersection": "most_or_all"},
+            {"name": "Harvard Square", "article": "20.50", "intersection": "boundary_or_sliver"},
+            {"name": "Other", "article": "20", "intersection": "part"},
+        ],
+    }
+    x = first_pass("CAMBRIDGE", d, [])
+    assert x["base_concept"] is None
+    a, b, c = x["geographic_overlay_check"]["mapped_overlays"]
+    assert "can change" in a["effect"]
+    assert "effect" not in b and "effect" not in c
+
+
+def test_no_zoning_screen_from_provisional_address_or_no_confirmed_map():
+    d = evidence("NR", None)
+    d["parcel_record"]["match"] = "selected_record"
+    assert first_pass("SOMERVILLE", d, []) is None
+    d["parcel_record"]["match"] = "verified_address"
+    d["mapped_zoning"] = {}
+    assert first_pass("SOMERVILLE", d, []) is None
