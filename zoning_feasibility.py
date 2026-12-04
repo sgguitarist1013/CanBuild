@@ -1,7 +1,7 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
 from municipal_zoning import (BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE, NEWTON, REVERE,
-                              SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS)
+                              SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS, WATERTOWN)
 
 SOM_OVERLAY = SOMERVILLE_PARCEL_SCREENS[0][1]
 CAM_MULTI = "https://www.cambridgema.gov/cdd/projects/zoning/multifamilyhousing"
@@ -82,6 +82,10 @@ def city_layer_checks(municipality, constraints):
             for hit in labels[:12] or [label]:
                 context = {"name": hit, "intersection": "possible_boundary"}
                 named = BROOKLINE_RULES.get(hit.upper()) if url == BROOKLINE + "/10" else None
+                if url == WATERTOWN + "/16" and hit.upper() == "TODO":
+                    context["name"] = "Transit Oriented Development Overlay (TODO)"
+                    named = ("Section 5.09 provides a by-right path for qualifying multifamily or mixed-use projects, subject to site plan review. Check flood exclusions and required active frontage separately.",
+                             "https://ecode360.com/45979793")
                 if named:
                     context.update(effect=named[0], rule_url=named[1])
                 elif effect:
@@ -161,6 +165,9 @@ def first_pass(municipality, public, raw_constraints):
             layer["mapped_overlays"] = [{"name": "Multifamily overlay",
                                           "effect": "If the project qualifies and elects this path, the B5 lot-area divisor does not apply.",
                                           "rule_url": rule["overlay_rules_url"]}]
+    elif municipality == "WATERTOWN" and district in {"WSQ1", "WSQ2", "WSQ3", "NMU"}:
+        concept = {"summary": "Section 5.08 sets district-specific uses, height and site standards for Watertown Square and Neighborhood Mixed Use. Check the transit overlay separately; the base district alone does not establish a by-right path.",
+                   "source_url": "https://ecode360.com/37102801"}
     checks = city_layer_checks(municipality, raw_constraints)
     return {"status": "zoning_concept_only", "base_district": zone["district"],
             "map_url": zone["source_url"], "base_concept": concept,

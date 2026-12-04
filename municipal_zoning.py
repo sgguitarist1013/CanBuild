@@ -75,6 +75,7 @@ SMART_GROWTH_DISTRICTS = json.loads((Path(__file__).parent / "docs/massachusetts
 
 ARLINGTON = "https://services2.arcgis.com/s1Sh73K7qtP9JdrG/arcgis/rest/services/Zoning_and_Overlay_Districts/FeatureServer"
 BROOKLINE = "https://gis.brooklinema.gov/server/rest/services/Planning/FeatureServer"
+WATERTOWN = "https://services1.arcgis.com/ntZssxmSoeEqeYQc/arcgis/rest/services/OpenGov/FeatureServer"
 NORTHAMPTON = "https://services3.arcgis.com/rXBMAZhnkewHZIaE/arcgis/rest/services/Northampton_Zoning_and_Overlays_WFL2/FeatureServer"
 NEWTON = "https://gisweb.newtonma.gov/server/rest/services/Data/MapServer"
 WORCESTER = "https://services1.arcgis.com/j8dqo2DJE7mVUBU1/arcgis/rest/services"
@@ -88,6 +89,14 @@ NMCOG_TOWNS = ("BILLERICA", "CHELMSFORD", "DRACUT", "DUNSTABLE", "LOWELL", "PEPP
 
 # New snapshot connectors can be added with verified layer IDs and fields.
 SNAPSHOT_CONNECTORS = {
+    "WATERTOWN": {
+        "base": WATERTOWN + "/17", "field": "ZONE_CODE", "description_field": None,
+        "updated": "2026-08-25", "screens": [("Watertown zoning overlays", WATERTOWN + "/16", "OVERLAY_CODE")],
+        "map_url": "https://www.watertown-ma.gov/geographic-information-system-gis",
+        "code_url": "https://ecode360.com/36825722",
+        "priority": 2, "reason": "Corridor and mixed-use redevelopment",
+        "status": "City GIS base and overlay layers; published layer edit date is not an ordinance amendment cutoff",
+    },
     "BROOKLINE": {
         "base": BROOKLINE + "/9", "field": "ZONECLASS", "description_field": "ZONEDESC",
         "updated": None, "screens": [("Brookline zoning overlays", BROOKLINE + "/10", "ZONEDESC")],

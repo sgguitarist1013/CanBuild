@@ -135,3 +135,22 @@ def test_brookline_matches_municipal_layers_and_withholds_split_district():
     assert "was not moved" in layer["mapped_overlays"][1]["effect"]
     assert asyncio.run(check(False, []))["constraints"][0]["status"] == "no mapped intersection"
     assert asyncio.run(check(True, []))["zoning"] is None
+
+
+def test_watertown_keeps_the_transit_path_separate_from_base_rules():
+    from municipal_zoning import WATERTOWN, coverage
+
+    d = evidence("WSQ2", None)
+    out = first_pass("WATERTOWN", d, [
+        {"source_url": WATERTOWN + "/16", "status": "mapped intersection",
+         "labels": ["TODO", "R/SOD"]},
+    ])
+    assert coverage("WATERTOWN")["base_zoning_connected"]
+    assert "does not establish a by-right path" in out["base_concept"]["summary"]
+    layer, = out["geographic_layer_checks"]
+    assert layer["source_url"] == WATERTOWN + "/16"
+    transit, separate = layer["mapped_overlays"]
+    assert "qualifying multifamily" in transit["effect"]
+    assert transit["intersection"] == "possible_boundary" and "effect" not in separate
+    unavailable = first_pass("WATERTOWN", d, [])["geographic_layer_checks"][0]
+    assert unavailable["status"] == "unavailable" and not unavailable["mapped_overlays"]
