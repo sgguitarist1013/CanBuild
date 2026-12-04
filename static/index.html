@@ -587,6 +587,14 @@ async function loadPermits() {
         limited:'The index returned a limited set.',needs_identity:'A confirmed address and parcel ID are needed.'};
       note.textContent=(statuses[index.status]||'City index entries are listed below.')+' The underlying certificate is needed to verify legal occupancy. No online match does not mean the property lacks lawful approval.';
       section.append(note);
+      const change=index.reported_scope_change;
+      if(change?.basis==='dated_city_index_descriptions_only'){
+        const timeline=document.createElement('p');
+        timeline.textContent='Occupancy history: the City describes '+change.earlier_id+' as '+change.earlier_households_in_description+
+          '-family and '+change.later_id+' as a later conversion to '+change.later_households_in_description+
+          '-family. These describe different stages. Do not add them or treat the index as a verified current count.';
+        section.append(timeline);
+      }
       const history=data.historical_coverage;
       if(history?.occupancy_index_earliest_observed_application_date){
         const limits=document.createElement('p');

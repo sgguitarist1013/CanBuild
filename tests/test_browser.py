@@ -1207,3 +1207,29 @@ def test_cambridge_partial_permits_load_without_setup_and_keep_work_scoped(page,
     expect(details).to_contain_text("does not establish construction completion, lawful occupancy")
     expect(details).to_contain_text("Declared electrical estimate: $32,000. Not a total project cost.")
     expect(page.locator("#results")).to_be_hidden()
+
+
+def test_somerville_occupancy_chronology_is_not_a_current_count(page, app_url):
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "status": "incomplete",
+        "parcel_record": {"match": "verified_address", "parcel_number": "8-A-45",
+                          "assessor_site_address": "233 POWDER HOUSE BLVD"},
+        "remaining_checks": ["Verify existing buildings and lawful dwelling units"],
+        "permit_coverage": {"municipality": "Somerville", "coverage_note": "Not proof of occupancy."},
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.route("**/api/permits?*", lambda route: route.fulfill(json={
+        "status": "partial", "records": [], "occupancy_index": {"status": "found", "entries": [],
+            "reported_scope_change": {"basis": "dated_city_index_descriptions_only",
+               "earlier_id": "CO23-000146", "later_id": "CO25-000179",
+               "earlier_households_in_description": 2, "later_households_in_description": 1}},
+    }))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("233 Powder House Blvd, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    page.get_by_text("Building permits and applications").click()
+    index = page.locator("#permitOccupancy")
+    expect(index).to_contain_text("CO23-000146 as 2-family")
+    expect(index).to_contain_text("CO25-000179 as a later conversion to 1-family")
+    expect(index).to_contain_text("Do not add them")
+    expect(page.locator("#partialChecks")).to_contain_text("Verify existing buildings and lawful dwelling units")

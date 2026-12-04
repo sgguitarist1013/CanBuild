@@ -375,3 +375,37 @@ async def test_cambridge_completed_service_scope_is_not_occupancy_or_whole_proje
         "source_url": permits.CAMBRIDGE_ELECTRICAL_API + "?%24where=id%3D%271155841%27",
     }]
     assert mismatch["entries"] == []
+
+
+@pytest.mark.anyio
+async def test_somerville_occupancy_uses_two_exact_issued_dated_scopes_only():
+    common = {"application_type": "Certificate of Occupancy", "status": "Issued",
+              "application_address": "233 POWDER HOUSE BLVD, SOMERVILLE MASSACHUSETTS 02144",
+              "parcel_number": "008-A-00045-000000"}
+    older = {**common, "application_number": "CO23-000146", "issue_date": "2023-09-21",
+             "project_description_or_business_name": "Certificate of Occupancy for existing 2 family"}
+    newer = {**common, "application_number": "CO25-000179", "issue_date": "2026-04-27",
+             "project_description_or_business_name": "Rehab a two family to a single family home"}
+    sibling = {**newer, "application_number": "CO25-000180", "application_address": "233R POWDER HOUSE BLVD"}
+    subsets = ([newer, older],
+               [newer, older, sibling],
+               [newer, {**older, "parcel_number": "008-A-00045-000001"}],
+               [newer, {**older, "issue_date": newer["issue_date"]}],
+               [newer, {**older, "status": "Approved"}],
+               [newer, {**older, "project_description_or_business_name": "Certificate of Occupancy for existing 3 family"}],
+               [older, {**newer, "project_description_or_business_name": "Temporary certificate. Rehab a two family to a single family home"}],
+               [newer, older, {**older, "status": "Revoked"}],
+               [newer, older, *[{} for _ in range(49)]])
+
+    for i, records in enumerate(subsets):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: httpx.Response(200, json=records))) as client:
+            report = await permits.somerville_occupancy_index(client, "233 Powder House Blvd", "8-A-45")
+        if i == 0:
+            assert report["reported_scope_change"] == {
+                "basis": "dated_city_index_descriptions_only", "earlier_id": "CO23-000146",
+                "later_id": "CO25-000179", "earlier_households_in_description": 2,
+                "later_households_in_description": 1,
+            }
+            assert len(report["entries"]) == 2 and "legal_occupancy" not in report
+        else:
+            assert "reported_scope_change" not in report, i

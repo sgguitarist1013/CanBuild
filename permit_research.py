@@ -484,6 +484,38 @@ def attach_somerville_construction_evidence(construction, duplicates):
                 construction[child][0]["construction_evidence"]["related_construction_application"] = parent
 
 
+_FAMILY_NUMBER = {"single": 1, "one": 1, "1": 1, "two": 2, "2": 2,
+                  "three": 3, "3": 3, "four": 4, "4": 4}
+_FAMILY_TYPE = "(" + "|".join(_FAMILY_NUMBER) + r")[- ]family"
+_PRIOR_OCCUPANCY = re.compile(
+    r"(?:certificate of occupancy|c of o) for (?:an? )?existing " + _FAMILY_TYPE + r"(?: (?:home|dwelling))?\.?", re.I,
+)
+_CONVERTED_OCCUPANCY = re.compile(
+    r"(?:rehab|convert) (?:an? )?" + _FAMILY_TYPE + r" (?:to|into) (?:an? )?" +
+    _FAMILY_TYPE + r"(?: (?:home|dwelling))?\.?", re.I,
+)
+
+
+def _somerville_occupancy_chronology(entries):
+    """Identify unambiguous City index wording; never adjudicate legal use."""
+    if (len(entries) != 2 or any(e["classification"] != "issued_index_entry" or e.get("restriction_mentioned")
+                                 or not e.get("date") for e in entries)):
+        return None
+    a, b = sorted(entries, key=lambda e: e["date"])
+    if a["date"] >= b["date"]:
+        return None
+    original = _PRIOR_OCCUPANCY.fullmatch(a.get("city_scope_excerpt", ""))
+    change = _CONVERTED_OCCUPANCY.fullmatch(b.get("city_scope_excerpt", ""))
+    if not original or not change:
+        return None
+    before, after = (_FAMILY_NUMBER[k.casefold()] for k in change.groups())
+    if before == after or before != _FAMILY_NUMBER[original[1].casefold()]:
+        return None
+    return {"basis": "dated_city_index_descriptions_only", "earlier_id": a["id"],
+            "later_id": b["id"], "earlier_households_in_description": before,
+            "later_households_in_description": after}
+
+
 async def somerville_occupancy_index(client, address, parcel):
     """Search certificate entries directly rather than rely on the recent permit slice."""
     prefix = somerville_parcel_prefix(parcel)
@@ -545,6 +577,10 @@ async def somerville_occupancy_index(client, address, parcel):
             siblings = [r for k, r in related.items() if k not in unique and r.get("address")]
             if siblings:
                 result["other_addresses_on_same_city_parcel"] = siblings[:8]
+            else:
+                chronology = _somerville_occupancy_chronology(list(unique.values()))
+                if chronology:
+                    result["reported_scope_change"] = chronology
     return result
 
 
