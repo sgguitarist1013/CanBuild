@@ -280,6 +280,25 @@ def test_verified_market_preview_only_identifies_comps_used_in_the_range():
     assert len(preview["as_is_market_range"]["sale_references"]) == 1
 
 
+def test_watertown_city_parcel_publishes_zoning_without_claiming_assessor_or_ownership():
+    from municipal_zoning import WATERTOWN, WATERTOWN_PARCELS, WATERTOWN_PARCEL_VERIFICATION
+    from research_pipeline import public_report
+
+    report = {"address": "1 Main Street, Watertown, MA",
+              "parcel": {"parcel_number": "1002 2 0", "assessor_site_address": "1 Main Street, Watertown, MA",
+                         "recorded_owners": ["Not assessor verified"]},
+              "verification": {"parcel": WATERTOWN_PARCEL_VERIFICATION},
+              "municipality_match": {"municipality": "Watertown"},
+              "zoning": {"district": "WSQ3", "source_url": WATERTOWN + "/17",
+                         "match_method": "At least 98% selected-parcel polygon coverage"}}
+    preview = public_report(report)
+    assert preview["parcel_record"]["source_url"] == WATERTOWN_PARCELS
+    assert preview["parcel_record"]["parcel_number"] == "1002 2 0"
+    assert "recorded_owners" not in preview["parcel_record"]
+    assert preview["mapped_zoning"]["district"] == "WSQ3"
+    assert not preview["ready"]
+
+
 def test_partial_map_checks_only_publish_allowlisted_successful_somerville_queries():
     from municipal_zoning import SOMERVILLE
     from research_pipeline import public_report

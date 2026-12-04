@@ -76,6 +76,8 @@ SMART_GROWTH_DISTRICTS = json.loads((Path(__file__).parent / "docs/massachusetts
 ARLINGTON = "https://services2.arcgis.com/s1Sh73K7qtP9JdrG/arcgis/rest/services/Zoning_and_Overlay_Districts/FeatureServer"
 BROOKLINE = "https://gis.brooklinema.gov/server/rest/services/Planning/FeatureServer"
 WATERTOWN = "https://services1.arcgis.com/ntZssxmSoeEqeYQc/arcgis/rest/services/OpenGov/FeatureServer"
+WATERTOWN_PARCELS = WATERTOWN + "/18"
+WATERTOWN_PARCEL_VERIFICATION = "Watertown municipal parcel GIS; not a legal survey"
 NORTHAMPTON = "https://services3.arcgis.com/rXBMAZhnkewHZIaE/arcgis/rest/services/Northampton_Zoning_and_Overlays_WFL2/FeatureServer"
 NEWTON = "https://gisweb.newtonma.gov/server/rest/services/Data/MapServer"
 WORCESTER = "https://services1.arcgis.com/j8dqo2DJE7mVUBU1/arcgis/rest/services"
@@ -204,7 +206,7 @@ REGISTRY = {
     "CAMBRIDGE": {"priority": 1, "reason": "Multifamily and inclusionary housing capacity", "status": "District connector and C-1 conceptual rules", "map_url": "https://www.cambridgema.gov/gis/gisdatadictionary/cdd/cdd_zoningdistricts", "code_url": "https://www.cambridgema.gov/cdd/zoninganddevelopment/zoning/ordinance"},
     "SOMERVILLE": {"priority": 1, "reason": "Building type, density, and mixed-use redevelopment", "status": "Published June 2025 parcel zoning and official district-rule links; later amendments require review", "map_url": "https://map.viewprogis.com/ecp/somerville-test?widget=9efa8bb5-3de1-4ff7-86b1-f698d0d6fb0d", "code_url": "https://online.encodeplus.com/regs/somerville-ma/doc-viewer.aspx"},
     "BOSTON": {"priority": 1, "reason": "Subdistrict, overlays, and redevelopment capacity", "status": "Municipal subdistrict GIS connector; project rules require review", "map_url": "https://www.bostonplans.org/zoning/zoning-viewer", "code_url": "https://www.bostonplans.org/zoning/zoning-code"},
-    "WATERTOWN": {"priority": 2, "reason": "Corridor and mixed-use redevelopment", "status": "Watertown Square overlay rules linked to state parcel screening; citywide base districts pending", "map_url": "https://www.watertown-ma.gov/zoning", "code_url": "https://ecode360.com/36825722"},
+    "WATERTOWN": {"priority": 2, "reason": "Corridor and mixed-use redevelopment", "status": "City base and named overlay snapshots; site-specific standards need review", "map_url": "https://www.watertown-ma.gov/zoning", "code_url": "https://ecode360.com/36825722"},
     "EVERETT": {"priority": 2, "reason": "Commercial Triangle and Lower Broadway redevelopment", "status": "Historical city zoning map available (July 2019); current district requires confirmation", "map_url": "https://www.arcgis.com/home/item.html?id=53ba373249404bae80dbb1e5366bd9b5", "code_url": "https://cityofeverett.com/city-hall/departments/planning-development/", "historical_zoning_only": True},
     "CHELSEA": {"priority": 2, "reason": "Density and conversion opportunities", "status": "City GIS snapshot from March 2023; confirm current base zoning and overlays", "map_url": "https://www.arcgis.com/home/item.html?id=ba933034c3eb41ebad0d14ba0c6ea3b1", "code_url": "https://library.municode.com/ma/chelsea/codes/code_of_ordinances"},
     "REVERE": {"priority": 2, "reason": "Transit and corridor redevelopment", "status": "City GIS base districts and overlay screening; selected transit and smart growth code references", "map_url": "https://www.revere.org/gis", "code_url": "https://ecode360.com/45390701"},
@@ -553,6 +555,58 @@ def somerville_street(address):
     if not match:
         return None
     return re.split(r"\s+(?:#|unit\s+|apt\.?\s+)|,", match[1], maxsplit=1, flags=re.I)[0].strip()
+
+
+def watertown_street(address):
+    match = re.fullmatch(r"(.+?)(?:,\s*|\s+)Watertown(?:,\s*|\s+)(?:MA|Massachusetts)(?:(?:,\s*|\s+)\d{5}(?:-\d{4})?)?",
+                         address.strip(), re.I)
+    return match[1] if match else None
+
+
+async def watertown_parcel(client, address):
+    """Use a unique exact civic address in the City parcel layer, not a road point."""
+    line = watertown_street(address)
+    number = requested_house_number(line)
+    if not number or not re.fullmatch(r"\d{1,5}[A-Z]?", number):
+        return None
+    street = line.split(maxsplit=1)[1]
+    response = await client.get(WATERTOWN_PARCELS + "/query", params={
+        "f": "json", "where": f"streetNo = '{number}' AND TOWN_ID = 314 AND POLY_TYPE = 'FEE'",
+        "outFields": "MAP_PAR_ID,LOC_ID,POLY_TYPE,TOWN_ID,streetNo,streetName",
+        "outSR": 3857, "returnGeometry": "true", "resultRecordCount": 150,
+    }, timeout=httpx.Timeout(8, connect=3))
+    response.raise_for_status()
+    data = response.json()
+    features, sr = data.get("features"), data.get("spatialReference") or {}
+    if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(features, list)
+            or len(features) >= 150 or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}):
+        return None
+    matches = [f for f in features if (a := f.get("attributes") or {}).get("streetNo") == number
+               and a.get("TOWN_ID") == 314 and a.get("POLY_TYPE") == "FEE" and same_street(a.get("streetName"), street)]
+    if len(matches) != 1:
+        return None
+    feature, attrs = matches[0], matches[0]["attributes"]
+    loc_id, parcel_id = attrs.get("LOC_ID"), attrs.get("MAP_PAR_ID")
+    if (not re.fullmatch(r"M_\d{6}_\d{6}", loc_id or "")
+            or not re.fullmatch(r"[0-9A-Z]+ [0-9A-Z]+ [0-9A-Z]+", parcel_id or "")):
+        return None
+    geometry = esri_polygon(feature.get("geometry"))
+    if geometry.is_empty or not geometry.is_valid:
+        return None
+    point = geometry.representative_point()
+    lat = math.degrees(math.atan(math.sinh(point.y / 6378137)))
+    lon = math.degrees(point.x / 6378137)
+    if not (42.34 < lat < 42.40 and -71.22 < lon < -71.13):
+        return None
+    polygon = to_ground(geometry, lat)
+    if not 100 < polygon.area <= 1_000_000_000:
+        return None
+    label = f"{number} {attrs['streetName'].title()}, Watertown, MA"
+    parcel = {"parcel_number": parcel_id, "loc_id": loc_id, "assessor_site_address": label,
+              "recorded_owners": [], "polygon_area_sqft_unrounded": polygon.area,
+              "polygon_area_sqft_approx": round(polygon.area), "gis_area_sqft_approx": round(polygon.area),
+              "area_source": "Watertown municipal GIS polygon, approximate"}
+    return parcel, polygon, label, lon, lat
 
 
 async def somerville_parcel(client, address):

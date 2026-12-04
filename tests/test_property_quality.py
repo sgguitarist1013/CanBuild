@@ -402,6 +402,36 @@ async def test_somerville_municipal_fallback_uses_requested_street():
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("case", ["exact", "duplicate", "wrong_street", "partial_response"])
+async def test_watertown_city_parcel_requires_one_exact_complete_match(case):
+    from municipal_zoning import watertown_parcel, WATERTOWN_PARCELS
+    geometry = {"rings": [list(box(-7924500, 5215500, -7924470, 5215530).exterior.coords)]}
+    feature = {"attributes": {"MAP_PAR_ID": "1002 2 0", "LOC_ID": "M_226002_901717", "streetNo": "1",
+                              "streetName": "MAIN STREET", "POLY_TYPE": "FEE", "TOWN_ID": 314}, "geometry": geometry}
+    neighbor = {"attributes": dict(feature["attributes"], streetName="MAIN PLACE"), "geometry": geometry}
+    rows = [neighbor, feature] if case != "wrong_street" else [neighbor]
+    if case == "duplicate":
+        rows.append(feature)
+
+    def handler(request):
+        assert str(request.url).split("?")[0] == WATERTOWN_PARCELS + "/query"
+        assert request.url.params["where"] == "streetNo = '1' AND TOWN_ID = 314 AND POLY_TYPE = 'FEE'"
+        assert request.url.params["outSR"] == "3857"
+        return httpx.Response(200, json={"features": rows, "spatialReference": {"wkid": 3857},
+                                         "exceededTransferLimit": case == "partial_response"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        match = await watertown_parcel(client, "1 Main St, Watertown, MA")
+    if case == "exact":
+        parcel, polygon, label, lon, lat = match
+        assert label == "1 Main Street, Watertown, MA"
+        assert parcel["parcel_number"] == "1002 2 0" and parcel["recorded_owners"] == []
+        assert polygon.area > 100 and -71.22 < lon < -71.13 and 42.34 < lat < 42.40
+    else:
+        assert match is None
+
+
+@pytest.mark.anyio
 async def test_somerville_wetland_flood_and_register_queries_use_parcel_geometry():
     seen = set()
 
