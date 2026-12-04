@@ -23,7 +23,8 @@ from construction_references import (
 )
 from municipal_zoning import (ARLINGTON, CAMBRIDGE_OVERLAY_SOURCE, SOMERVILLE_BUILDINGS,
                               SOMERVILLE_PARCEL_SCREENS, SOMERVILLE_PARCEL_ZONING,
-                              WATERTOWN_PARCELS, WATERTOWN_PARCEL_VERIFICATION)
+                              WATERTOWN_PARCELS, WATERTOWN_PARCEL_VERIFICATION,
+                              WRENTHAM_PARCELS, WRENTHAM_PARCEL_VERIFICATION)
 from somerville_assessor import CARD, comparison_profile, residential_tax_reference
 from zoning_density import (arlington_b5_base_reference, cambridge_c1_base_reference,
                             somerville_ur_apartment_density_reference)
@@ -226,7 +227,7 @@ def public_report(report):
     verified = match in {
         "MassGIS address-verified parcel record; not a legal survey",
         "Somerville municipal parcel GIS; not a legal survey",
-        WATERTOWN_PARCEL_VERIFICATION,
+        WATERTOWN_PARCEL_VERIFICATION, WRENTHAM_PARCEL_VERIFICATION,
         cambridge_parcels.VERIFICATION,
         "Exact Boston municipal street and house-number match",
     }
@@ -239,14 +240,17 @@ def public_report(report):
             "Boston municipal assessor" if selected or match.startswith("Exact Boston")
             else "Somerville municipal GIS" if match.startswith("Somerville")
             else "Watertown municipal GIS" if match == WATERTOWN_PARCEL_VERIFICATION
+            else "Wrentham municipal GIS" if match == WRENTHAM_PARCEL_VERIFICATION
             else "Cambridge municipal address and parcel GIS" if match == cambridge_parcels.VERIFICATION
             else "MassGIS assessor extract"
         )
-        if selected or (verified and match not in {"Somerville municipal parcel GIS; not a legal survey", WATERTOWN_PARCEL_VERIFICATION}
+        if selected or (verified and match not in {"Somerville municipal parcel GIS; not a legal survey", WATERTOWN_PARCEL_VERIFICATION, WRENTHAM_PARCEL_VERIFICATION}
                         and parcel.get("assessor_account_count", 1) == 1):
             record["recorded_owners"] = parcel.get("recorded_owners") or []
         if match == WATERTOWN_PARCEL_VERIFICATION:
             record["source_url"] = WATERTOWN_PARCELS
+        if match == WRENTHAM_PARCEL_VERIFICATION:
+            record["source_url"] = WRENTHAM_PARCELS
         if match == cambridge_parcels.VERIFICATION:
             record["source_url"] = cambridge_parcels.PARCEL_SOURCE
             record["address_source_url"] = cambridge_parcels.ADDR_SOURCE

@@ -227,3 +227,47 @@ def test_watertown_keeps_the_transit_path_separate_from_base_rules():
     assert transit["intersection"] == "possible_boundary" and "effect" not in separate
     unavailable = first_pass("WATERTOWN", d, [])["geographic_layer_checks"][0]
     assert unavailable["status"] == "unavailable" and not unavailable["mapped_overlays"]
+
+
+def test_large_arcgis_online_polygon_uses_read_only_post_without_truncating_geometry():
+    import asyncio
+    import json
+    from urllib.parse import parse_qs
+    import httpx
+    from municipal_zoning import ATLAS, fetch_layer
+
+    short = json.dumps({"rings": [[[1, 2], [2, 2], [2, 1], [1, 2]]]})
+    long = json.dumps({"rings": [[[i, i] for i in range(500)] + [[0, 0]]]})
+    lengths = iter([short, long, long])
+
+    def respond(request):
+        assert request.url.path.endswith("/FeatureServer/0/query")
+        geometry = next(lengths)
+        if geometry == short:
+            assert request.method == "GET"
+            params = dict(request.url.params)
+        else:
+            assert request.method == "POST"
+            assert not request.url.query
+            params = {k: v[0] for k, v in parse_qs(request.content.decode()).items()}
+        assert params["geometry"] == geometry
+        assert params["inSR"] == params["outSR"] == "3857"
+        assert params["where"] == "STATUS = 'Compliant'"
+        assert params["outFields"] == "MUNI" and params["returnGeometry"] == "false"
+        return httpx.Response(200, json={"features": [{"attributes": {"MUNI": "WRENTHAM"}}],
+                                         "exceededTransferLimit": request.method == "POST" and not len(seen)})
+
+    seen = []
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            for polygon in (short, long, long):
+                result = await fetch_layer(client, ATLAS + "/0", polygon, "MUNI", False, where="STATUS = 'Compliant'")
+                if polygon == long:
+                    seen.append(result)
+                else:
+                    assert result == ([{"attributes": {"MUNI": "WRENTHAM"}}], None)
+
+    asyncio.run(check())
+    assert seen[0] == ([], "Source unavailable or response incomplete")
+    assert seen[1] == ([{"attributes": {"MUNI": "WRENTHAM"}}], None)

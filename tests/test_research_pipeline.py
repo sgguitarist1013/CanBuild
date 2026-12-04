@@ -533,3 +533,24 @@ def test_somerville_conversion_reference_expires_dated_relocation_amounts():
     for missing_rate in [date(2026, 1, 31), date(2027, 2, 1)]:
         assert "relocation_schedule" not in somerville_conversion_reference(missing_rate)
     assert "parcel_cost" not in fee and "unit_count" not in fee and "sellout_date" not in fee
+
+
+def test_wrentham_town_geometry_does_not_publish_assessor_or_entitlement():
+    from municipal_zoning import SNAPSHOT_CONNECTORS, WRENTHAM_PARCELS, WRENTHAM_PARCEL_VERIFICATION
+    from research_pipeline import public_report
+
+    address = "78 Elysium St, Wrentham, MA"
+    preview = public_report({
+        "address": address,
+        "parcel": {"parcel_number": "J-09_1_1_0", "assessor_site_address": address,
+                   "recorded_owners": ["Historical owner"]},
+        "verification": {"parcel": WRENTHAM_PARCEL_VERIFICATION},
+        "municipality_match": {"municipality": "Wrentham"},
+        "zoning": {"district": "R-87", "source_url": SNAPSHOT_CONNECTORS["WRENTHAM"]["base"],
+                   "match_method": "At least 98% selected-parcel polygon coverage"},
+    })
+    assert preview["parcel_record"]["source"] == "Wrentham municipal GIS"
+    assert preview["parcel_record"]["source_url"] == WRENTHAM_PARCELS
+    assert "recorded_owners" not in preview["parcel_record"]
+    assert preview["mapped_zoning"]["district"] == "R-87"
+    assert not preview["ready"]

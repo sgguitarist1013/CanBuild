@@ -331,7 +331,14 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
     result={"query":address,"checked_at":now(),"parcel_candidates":[],"sales_research":{"status":"Sales connector not configured for this municipality","candidates":[]},"address":None,"coordinates":None,"parcel":None,"zoning":None,"existing_building":None,"zoning_potential":None,"recommendations":[],"constraints":[],"zoning_review":None,"verification":{"address":"unverified","parcel":"unverified","assessor":"not matched","zoning":"unverified","amendments":"not checked"},"warnings":[],"sources":[SOURCES[0].copy()]}
     async with httpx.AsyncClient(timeout=13,follow_redirects=True) as client:
         somerville_street = municipal_zoning.somerville_street(address)
-        watertown_street = municipal_zoning.watertown_street(address)
+        municipal_fallback = next(((name, lookup, verification, source)
+            for name, street, lookup, verification, source in (
+                ("Watertown", municipal_zoning.watertown_street, municipal_zoning.watertown_parcel,
+                 municipal_zoning.WATERTOWN_PARCEL_VERIFICATION, municipal_zoning.WATERTOWN_PARCELS),
+                ("Wrentham", municipal_zoning.wrentham_street, municipal_zoning.wrentham_parcel,
+                 municipal_zoning.WRENTHAM_PARCEL_VERIFICATION, municipal_zoning.WRENTHAM_PARCELS),
+            ) if street(address)), None)
+        fallback_town = municipal_fallback[0] if municipal_fallback else None
         cambridge_match = None
         if cambridge_parcels.requested_street(address):
             try:
@@ -364,7 +371,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             except (httpx.HTTPError, ValueError):
                 geocoding_failed = True
                 matches = []
-            if not matches and not (somerville_street or watertown_street):
+            if not matches and not (somerville_street or fallback_town):
                 raise HTTPException(503 if geocoding_failed else 404,
                     "Census geocoding is temporarily unavailable." if geocoding_failed else
                     "Address not matched. Check the street number and name.")
@@ -373,8 +380,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             other_cities = {municipality_for_match(match)[0] for match in matches[1:]}
             if city and cambridge_parcels.requested_street(address) and city.upper() != "CAMBRIDGE":
                 raise HTTPException(409, "The requested Cambridge address could not be confirmed.")
-            if city and watertown_street and city.upper() != "WATERTOWN":
-                raise HTTPException(409, "The requested Watertown address could not be confirmed.")
+            if city and fallback_town and city.upper() != fallback_town.upper():
+                raise HTTPException(409, f"The requested {fallback_town} address could not be confirmed.")
             if city and other_cities - {"", city}:
                 raise HTTPException(409, "The address matches multiple municipalities. Include the city or town and ZIP code.")
             parts = dict(m.get("addressComponents") or {})
@@ -395,9 +402,9 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 if not geocoded:
                     parts = {"city": "Somerville", "state": "MA"}
                     jurisdiction_source = "Somerville address request"
-            elif watertown_street and not geocoded:
-                parts = {"city": "Watertown", "state": "MA"}
-                jurisdiction_source = "Watertown address request"
+            elif fallback_town and not geocoded:
+                parts = {"city": fallback_town, "state": "MA"}
+                jurisdiction_source = f"{fallback_town} address request"
             elif not geocoded:
                 raise HTTPException(502, "Geocoder returned no coordinates.")
             result["address"] = m.get("matchedAddress") if geocoded else address
@@ -425,24 +432,25 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             except Exception as exc:
                 result["warnings"].append("Statewide parcel matcher unavailable: "+type(exc).__name__+".")
                 print("Statewide parcel lookup failed:",type(exc).__name__,str(exc)[:200],flush=True)
-            if watertown_street and polygon is None:
+            if municipal_fallback and polygon is None:
+                town, lookup_parcel, verification, source = municipal_fallback
                 try:
-                    watertown_match = await municipal_zoning.watertown_parcel(client, address)
+                    town_match = await lookup_parcel(client, address)
                 except (httpx.HTTPError, ValueError, TypeError, AttributeError):
-                    watertown_match = None
-                if watertown_match:
-                    city_parcel, polygon, city_address, lon, lat = watertown_match
+                    town_match = None
+                if town_match:
+                    city_parcel, polygon, city_address, lon, lat = town_match
                     result["parcel"] = city_parcel
                     result["existing_building"] = None
                     result["address"] = city_address
                     result["coordinates"] = {"lat": lat, "lon": lon}
-                    parts = {"city": "Watertown", "state": "MA", "postal_city": "Watertown"}
-                    postal_city = "Watertown"
-                    jurisdiction_source = "Watertown municipal parcel address match"
-                    result["verification"]["address"] = "Exact Watertown municipal GIS address"
-                    result["verification"]["parcel"] = municipal_zoning.WATERTOWN_PARCEL_VERIFICATION
+                    parts = {"city": town, "state": "MA", "postal_city": town}
+                    postal_city = town
+                    jurisdiction_source = f"{town} municipal parcel address match"
+                    result["verification"]["address"] = f"Exact {town} municipal GIS address"
+                    result["verification"]["parcel"] = verification
                     result["verification"]["assessor"] = "Assessor record unconfirmed"
-                    result["sources"].append({"name": "Watertown municipal parcel GIS", "url": municipal_zoning.WATERTOWN_PARCELS})
+                    result["sources"].append({"name": f"{town} municipal parcel GIS", "url": source})
                 elif not geocoded:
                     raise HTTPException(503 if geocoding_failed else 404,
                         "Address sources are temporarily unavailable." if geocoding_failed else

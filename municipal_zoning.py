@@ -5,9 +5,9 @@ import math
 import re
 from pathlib import Path
 from datetime import datetime, timezone
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
 
-from parcel_engine import requested_house_number, same_street
+from parcel_engine import requested_house_number, same_street, street_tokens
 
 import httpx
 from shapely import make_valid
@@ -80,6 +80,8 @@ WATERTOWN = "https://services1.arcgis.com/ntZssxmSoeEqeYQc/arcgis/rest/services/
 WATERTOWN_PARCELS = WATERTOWN + "/18"
 WATERTOWN_PARCEL_VERIFICATION = "Watertown municipal parcel GIS; not a legal survey"
 WRENTHAM = "https://services8.arcgis.com/MkUfAWaYm2SQf4Qa/ArcGIS/rest/services"
+WRENTHAM_PARCELS = WRENTHAM + "/WR4159_Parcels_04012026_M350TaxPar_Assess/FeatureServer/0"
+WRENTHAM_PARCEL_VERIFICATION = "Wrentham municipal parcel GIS; not a legal survey"
 WRENTHAM_WATERSHED = WRENTHAM + "/WR4159_WatershedProtectionDistrict/FeatureServer/0"
 WRENTHAM_ZONE_II = WRENTHAM + "/WR4159_DEPApprovedZoneII/FeatureServer/0"
 WRENTHAM_FLOODPLAIN = WRENTHAM + "/WR4159_Floodplains/FeatureServer/0"
@@ -339,10 +341,18 @@ def esri_query_geometry(parcel, latitude):
 
 async def fetch_layer(client, url, geometry, fields='*', include_geometry=True, *, where='1=1', timeout=18):
     try:
-        response = await client.get(url + "/query", params={"f": "json", "where": where, "geometry": geometry,
-            "geometryType": "esriGeometryPolygon", "inSR": 3857, "outSR": 3857,
-            "spatialRel": "esriSpatialRelIntersects", "outFields": fields, "returnGeometry": str(include_geometry).lower(), "resultRecordCount": 250},
-            timeout=httpx.Timeout(timeout, connect=4))
+        params = {"f": "json", "where": where, "geometry": geometry, "geometryType": "esriGeometryPolygon",
+                  "inSR": 3857, "outSR": 3857, "spatialRel": "esriSpatialRelIntersects", "outFields": fields,
+                  "returnGeometry": str(include_geometry).lower(), "resultRecordCount": 250}
+        endpoint = url + "/query"
+        request_timeout = httpx.Timeout(timeout, connect=4)
+        # ArcGIS Online's public layer Query supports form POST. Keep ordinary
+        # GET requests for smaller polygons and other municipal servers.
+        if (len(endpoint) + len(urlencode(params)) + 1 > 4000
+                and re.fullmatch(r"https://services[0-9]*\.arcgis\.com/[A-Za-z0-9]+/arcgis/rest/services/[^/?#]+/FeatureServer/[0-9]+", url, re.I)):
+            response = await client.post(endpoint, data=params, timeout=request_timeout)
+        else:
+            response = await client.get(endpoint, params=params, timeout=request_timeout)
         response.raise_for_status()
         data = await asyncio.to_thread(response.json)
         if not isinstance(data, dict) or not isinstance(data.get("features"), list) or data.get("error") or data.get("exceededTransferLimit"):
@@ -643,6 +653,77 @@ async def watertown_parcel(client, address):
               "recorded_owners": [], "polygon_area_sqft_unrounded": polygon.area,
               "polygon_area_sqft_approx": round(polygon.area), "gis_area_sqft_approx": round(polygon.area),
               "area_source": "Watertown municipal GIS polygon, approximate"}
+    return parcel, polygon, label, lon, lat
+
+
+def wrentham_street(address):
+    match = re.fullmatch(r"(.+?)(?:,\s*|\s+)Wrentham(?:,\s*|\s+)(?:MA|Massachusetts)(?:(?:,\s*|\s+)\d{5}(?:-\d{4})?)?",
+                         address.strip(), re.I)
+    return match[1] if match else None
+
+
+async def wrentham_parcel(client, address):
+    """Use the Town layer for exact civic geometry only; its assessor join is historical."""
+    line = wrentham_street(address)
+    number = requested_house_number(line)
+    if not number or not re.fullmatch(r"\d{1,5}[A-Z]?", number):
+        return None
+    street = line.split(maxsplit=1)[1]
+    requested_tokens = street_tokens(street)
+    response = await client.get(WRENTHAM_PARCELS + "/query", params={
+        "f": "json", "where": f"ADDR_NUM = '{number}' AND TOWN_ID = 350 AND POLY_TYPE = 'FEE'",
+        "outFields": "MAP_PAR_ID,LOC_ID,POLY_TYPE,TOWN_ID,ADDR_NUM,FULL_STR,SITE_ADDR,CITY",
+        "outSR": 3857, "returnGeometry": "true", "resultRecordCount": 150,
+    }, timeout=httpx.Timeout(8, connect=3))
+    response.raise_for_status()
+    data = response.json()
+    features, sr = data.get("features"), data.get("spatialReference") or {}
+    if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(features, list)
+            or len(features) >= 150 or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}
+            or any(not isinstance(f, dict) or not isinstance(f.get("attributes"), dict) for f in features)):
+        return None
+    matches = []
+    for f in features:
+        a = f["attributes"]
+        if (a.get("ADDR_NUM") == number and a.get("TOWN_ID") == 350 and a.get("CITY") == "WRENTHAM"
+                and a.get("POLY_TYPE") == "FEE" and requested_tokens
+                and street_tokens(a.get("FULL_STR")) == requested_tokens
+                and (site := str(a.get("SITE_ADDR") or "").split(maxsplit=1))
+                and len(site) == 2 and site[0] == number and street_tokens(site[1]) == requested_tokens):
+            matches.append(f)
+    if len(matches) != 1:
+        return None
+    feature = matches[0]
+    attrs = feature["attributes"]
+    loc_id, parcel_id = attrs.get("LOC_ID"), attrs.get("MAP_PAR_ID")
+    if (not re.fullmatch(r"[FM]_\d{6}_\d{6,7}", str(loc_id or ""))
+            or not re.fullmatch(r"[A-Z]-\d{2}(?:_[0-9A-Z]+){3}", str(parcel_id or ""))
+            or not isinstance(feature.get("geometry"), dict)
+            or not isinstance(feature["geometry"].get("rings"), list)):
+        return None
+    try:
+        geometry = esri_polygon(feature["geometry"])
+    except (GEOSException, ValueError, TypeError):
+        return None
+    if geometry.is_empty or not geometry.is_valid:
+        return None
+    min_x, min_y, max_x, max_y = geometry.bounds
+    if not all(math.isfinite(v) and abs(v) < 20037509 for v in geometry.bounds) or not all(
+            41.99 < math.degrees(math.atan(math.sinh(y / 6378137))) < 42.13
+            and -71.45 < math.degrees(x / 6378137) < -71.10
+            for x, y in [(min_x, min_y), (max_x, max_y)]):
+        return None
+    point = geometry.representative_point()
+    lat = math.degrees(math.atan(math.sinh(point.y / 6378137)))
+    lon = math.degrees(point.x / 6378137)
+    polygon = to_ground(geometry, lat)
+    if not 100 < polygon.area <= 1_000_000_000:
+        return None
+    label = f"{attrs['SITE_ADDR'].strip().title()}, Wrentham, MA"
+    parcel = {"parcel_number": parcel_id, "loc_id": loc_id, "assessor_site_address": label,
+              "recorded_owners": [], "polygon_area_sqft_unrounded": polygon.area,
+              "polygon_area_sqft_approx": round(polygon.area), "gis_area_sqft_approx": round(polygon.area),
+              "area_source": "Wrentham municipal GIS polygon, approximate"}
     return parcel, polygon, label, lon, lat
 
 

@@ -643,3 +643,37 @@ async def test_somerville_zoning_requires_full_exact_parcel_rows_before_geometry
         assert result["zoning"]["current_amendments_verified"] is False
     else:
         assert result["zoning"] is None and len(result["constraints"]) == 6
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("case", ["exact", "duplicate", "wrong_street", "wrong_town", "partial_response", "unit", "bad_crs"])
+async def test_wrentham_town_parcel_requires_one_exact_civic_match(case):
+    from municipal_zoning import wrentham_parcel, WRENTHAM_PARCELS
+    geometry = {"rings": [list(box(-7935200, 5170000, -7935170, 5170030).exterior.coords)]}
+    feature = {"attributes": {"MAP_PAR_ID": "J-09_1_1_0", "LOC_ID": "F_692783_2848250",
+                              "ADDR_NUM": "78", "FULL_STR": "ELYSIUM ST", "SITE_ADDR": "78 ELYSIUM ST",
+                              "CITY": "WRENTHAM", "POLY_TYPE": "FEE", "TOWN_ID": 350,
+                              "OWNER1": "historical owner", "FY": 2020}, "geometry": geometry}
+    if case == "wrong_street":
+        feature["attributes"]["SITE_ADDR"] = "78 ELYSIUM CT"
+    if case == "wrong_town":
+        feature["attributes"]["TOWN_ID"] = 349
+
+    def handler(request):
+        assert str(request.url).split("?")[0] == WRENTHAM_PARCELS + "/query"
+        assert request.url.params["where"] == "ADDR_NUM = '78' AND TOWN_ID = 350 AND POLY_TYPE = 'FEE'"
+        assert "OWNER1" not in request.url.params["outFields"]
+        return httpx.Response(200, json={"features": [feature] * (2 if case == "duplicate" else 1),
+                                         "spatialReference": {"wkid": 4326 if case == "bad_crs" else 3857},
+                                         "exceededTransferLimit": case == "partial_response"})
+
+    street = "78 Elysium Street" + (" Unit 1" if case == "unit" else "")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        match = await wrentham_parcel(client, street + ", Wrentham, MA")
+    if case == "exact":
+        parcel, polygon, label, _, _ = match
+        assert label == "78 Elysium St, Wrentham, MA" and polygon.area > 100
+        assert parcel["parcel_number"] == "J-09_1_1_0" and parcel["recorded_owners"] == []
+        assert "fiscal_year" not in parcel
+    else:
+        assert match is None
