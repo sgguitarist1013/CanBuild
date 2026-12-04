@@ -554,3 +554,27 @@ def test_wrentham_town_geometry_does_not_publish_assessor_or_entitlement():
     assert "recorded_owners" not in preview["parcel_record"]
     assert preview["mapped_zoning"]["district"] == "R-87"
     assert not preview["ready"]
+
+
+def test_cottage_scope_is_bound_to_9_gorham_and_does_not_supply_price_or_yield():
+    from research_pipeline import public_report
+    report = {
+        "municipality_match": {"municipality": "Somerville"},
+        "verification": {"parcel": "Somerville municipal parcel GIS; not a legal survey"},
+        "parcel": {"parcel_number": "17-A-6", "assessor_site_address": "9 Gorham Street, Somerville, MA"},
+    }
+    result = public_report(report)
+    cottage = result["nearby_cottage_scope_reference"]
+    assert cottage["distance_miles"] == 0.166 and cottage["parent_parcel"] == "17-J-9"
+    assert cottage["cottage_permit"]["declared_usd"] == 350000
+    assert cottage["foundation_permit"]["declared_usd"] == 20000
+    assert cottage["cottage_occupancy_index"]["source_url"].endswith("CO26-000111")
+    assert cottage["main_occupancy_index"]["source_url"].endswith("CO26-000110")
+    assert cottage["condo_board_vote"]["voted_on"] == "2026-06-29"
+    assert cottage["market_context"]["status"] == "excluded_from_existing_rear_building_valuation"
+    assert "price" not in cottage["market_context"] and "sale_price" not in cottage["market_context"]
+    assert not result["ready"] and "redevelopment" not in result and "as_is_market_range" not in result
+    assert "nearby_cottage_scope_reference" not in public_report(dict(report, verification={}))
+    for wrong in ({"parcel_number": "17-A-9"}, {"assessor_site_address": "19 GORHAM ST"}):
+        changed = dict(report, parcel=dict(report["parcel"], **wrong))
+        assert "nearby_cottage_scope_reference" not in public_report(changed)

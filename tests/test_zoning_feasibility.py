@@ -412,7 +412,7 @@ def test_lowell_holds_conflicting_map_only_on_exact_named_parcels_and_shows_inde
     import asyncio
     import httpx
     from shapely.geometry import box
-    from municipal_zoning import LOWELL, LOWELL_BRANCH_ACT, LOWELL_BRANCH_VOTE, lookup, to_ground
+    from municipal_zoning import LOWELL, LOWELL_BRANCH_ACT, LOWELL_BRANCH_VOTE, LOWELL_PAWTUCKET_ACT, LOWELL_PAWTUCKET_VOTE, lookup, to_ground
     from research_pipeline import public_report
 
     parcel_id = "F_703165_3057389"
@@ -454,7 +454,7 @@ def test_lowell_holds_conflicting_map_only_on_exact_named_parcels_and_shows_inde
         screen = preview["zoning_feasibility"]
         assert screen["status"] == "base_map_conflict" and not screen["base_district"] and not screen["base_concept"]
         assert screen["base_map_amendment"] == {"mapped_district": "TMF", "map_url": LOWELL + "/7",
-            "adopted_district": "TMU", "adoption_date": "2025-08-12",
+            "adopted_district": "TMU", "adoption_date": "2025-08-12", "council_item": "4.2",
             "ordinance_url": LOWELL_BRANCH_ACT, "council_vote_url": LOWELL_BRANCH_VOTE}
 
     assert "zoning_feasibility" not in project(named, raw, "Approximate point")
@@ -462,6 +462,23 @@ def test_lowell_holds_conflicting_map_only_on_exact_named_parcels_and_shows_inde
     assert project(named, raw)["zoning_feasibility"]["status"] == "map_amendment_unconfirmed"
     raw = asyncio.run(run(named, "TMU"))
     assert "2,500 sq ft of lot per dwelling" in project(named, raw)["zoning_feasibility"]["base_concept"]["summary"]
+
+    loc = "F_691824_3058089"
+    pawtucket = {"parcel_number": loc, "loc_id": loc, "assessor_site_address": "1190 PAWTUCKET BLVD"}
+    unavailable = project(pawtucket, asyncio.run(run(pawtucket, None)))["zoning_feasibility"]
+    assert unavailable["status"] == "map_amendment_unconfirmed"
+    assert unavailable["base_map_amendment"] == {"mapped_district": None, "map_url": LOWELL + "/7",
+        "adopted_district": "SMU", "adoption_date": "2025-08-12", "council_item": "4.1",
+        "ordinance_url": LOWELL_PAWTUCKET_ACT, "council_vote_url": LOWELL_PAWTUCKET_VOTE}
+    # A hypothetical old code would be reported as conflict, not used as a successful GIS screen.
+    conflicting = project(pawtucket, asyncio.run(run(pawtucket, "SSF")))["zoning_feasibility"]
+    assert conflicting["status"] == "base_map_conflict" and conflicting["base_map_amendment"]["mapped_district"] == "SSF"
+    consistent = project(pawtucket, asyncio.run(run(pawtucket, "SMU")))["zoning_feasibility"]
+    assert consistent["base_district"] == "SMU" and "base_map_amendment" not in consistent
+    other = dict(pawtucket, assessor_site_address="1180 Pawtucket Boulevard")
+    local_only = project(other, asyncio.run(run(other, None)))["zoning_feasibility"]
+    assert local_only["status"] == "overlay_geography_only" and "base_map_amendment" not in local_only
+    assert any(x["status"] == "mapped_intersections" for x in local_only["geographic_layer_checks"] if x["source_url"] == LOWELL + "/4")
 
     for different in [dict(named, loc_id="F_703166_3057389"), dict(named, assessor_site_address="123 Branch St"),
                       dict(named, parcel_number="F_703166_3057389")]:

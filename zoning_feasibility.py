@@ -1,7 +1,7 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
-                              LOWELL, LOWELL_BRANCH_ACT, LOWELL_BRANCH_VOTE, LOWELL_CODE, MEDFIELD, NEWTON, REVERE, SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS,
+                              LOWELL, LOWELL_CODE, MEDFIELD, NEWTON, REVERE, SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS,
                               WATERTOWN, WRENTHAM_FLOODPLAIN, WRENTHAM_SPECIAL_USE, WRENTHAM_WATERSHED,
                               WRENTHAM_ZONE_II)
 
@@ -265,7 +265,7 @@ def state_3a_geography(atlas, municipality=None):
     return out
 
 
-def first_pass(municipality, public, raw_constraints, atlas=None, *, lowell_branch_map_code=None):
+def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -279,26 +279,27 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, lowell_bran
             "summary": "Confirm the current local overlay class and lot boundary, then check site plan review, applicable dimensions, parking, and affordability. An older project approval or zoning freeze does not establish rights for a new project.",
             "source_url": LEXINGTON_PLAN_REVIEW})
     if not zone.get("district"):
-        if municipality == "LOWELL" and lowell_branch_map_code is not None:
-            mapped = lowell_branch_map_code if re.fullmatch(r"[A-Z0-9-]{1,16}", str(lowell_branch_map_code)) else None
-            # A concordant TMU code without a verified polygon is not a map conflict.
-            if mapped == "TMU":
-                mapped = None
-            checks = city_layer_checks(municipality, raw_constraints)
-            if state_layer:
-                checks.append(state_layer)
-            return {"status": "base_map_conflict" if mapped else "map_amendment_unconfirmed",
-                    "base_district": None, "map_url": None, "base_concept": None,
-                    "base_map_amendment": {"mapped_district": mapped, "map_url": LOWELL + "/7",
-                        "adopted_district": "TMU", "adoption_date": "2025-08-12",
-                        "ordinance_url": LOWELL_BRANCH_ACT, "council_vote_url": LOWELL_BRANCH_VOTE},
-                    "conditional_paths": [], "geographic_overlay_check": checks[0],
-                    "geographic_layer_checks": checks}
-        if not state_layer:
+        # Keep local checks visible on exact Lowell parcels even after a failed base query.
+        # Other towns retain the State-only flow until their local source paths are audited.
+        checks = city_layer_checks(municipality, raw_constraints) if municipality == "LOWELL" else []
+        local_sources = {c["source_url"] for c in checks if c["status"] != "unavailable"}
+        if not local_sources and not local_amendment:
+            checks = []
+        if state_layer:
+            checks.append(state_layer)
+        if not checks:
             return None
-        return {"status": "overlay_geography_only", "base_district": None,
-                "map_url": None, "base_concept": None, "conditional_paths": state_paths,
-                "geographic_overlay_check": state_layer, "geographic_layer_checks": [state_layer]}
+        screen = {"status": "overlay_geography_only", "base_district": None,
+                  "map_url": None, "base_concept": None, "conditional_paths": state_paths,
+                  "geographic_overlay_check": checks[0], "geographic_layer_checks": checks}
+        if municipality == "LOWELL" and local_amendment:
+            mapped = local_amendment["mapped_district"]
+            # A concordant code without a verified polygon is not a map conflict.
+            mapped = (mapped if isinstance(mapped, str) and re.fullmatch(r"[A-Z0-9-]{1,16}", mapped)
+                      and mapped != local_amendment["adopted_district"] else None)
+            screen.update(status="base_map_conflict" if mapped else "map_amendment_unconfirmed",
+                          base_map_amendment={**local_amendment, "mapped_district": mapped})
+        return screen
     rule = public.get("base_zoning_unit_rule") or {}
     basis = rule.get("basis")
     district = zone["district"].strip().upper()

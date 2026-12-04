@@ -20,11 +20,12 @@ from construction_references import (
     somerville_utility_reference,
     somerville_new_construction_reference,
     somerville_renovation_permit_reference,
+    somerville_cottage_scope_reference,
 )
 from municipal_zoning import (ARLINGTON, BELMONT, BELMONT_MATCH, CAMBRIDGE_OVERLAY_SOURCE, LOWELL, SOMERVILLE_BUILDINGS,
                               SOMERVILLE_PARCEL_SCREENS, SOMERVILLE_PARCEL_ZONING,
                               WATERTOWN_PARCELS, WATERTOWN_PARCEL_VERIFICATION,
-                              WRENTHAM_PARCELS, WRENTHAM_PARCEL_VERIFICATION, lowell_branch_amendment)
+                              WRENTHAM_PARCELS, WRENTHAM_PARCEL_VERIFICATION, lowell_adopted_map_change)
 from somerville_assessor import CARD, comparison_profile, residential_tax_reference
 from zoning_density import (arlington_b5_base_reference, cambridge_c1_base_reference,
                             somerville_ur_apartment_density_reference)
@@ -273,9 +274,10 @@ def public_report(report):
                          and zoning.get("match_method") == BELMONT_MATCH)
         lowell_exact = municipality == "LOWELL" and match == "MassGIS address-verified parcel record; not a legal survey"
         lowell_map = lowell_exact and url.geturl() == LOWELL + "/7"
+        local_amendment = lowell_adopted_map_change(parcel) if lowell_exact else None
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
                 and (municipality != "LOWELL" or lowell_map)
-                and not (lowell_map and lowell_branch_amendment(parcel) and zoning["district"] != "TMU")
+                and not (local_amendment and zoning["district"] != local_amendment["adopted_district"])
                 and (exact_belmont or zoning.get("match_method") == "At least 98% selected-parcel polygon coverage")
                 and url.scheme == "https" and url.hostname and not url.username):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
@@ -352,6 +354,8 @@ def public_report(report):
                 result["assessor_map_dimensions"] = mapped_dimensions
             result["market_cost_reference"] = somerville_new_construction_reference()
             result["renovation_permit_reference"] = somerville_renovation_permit_reference(parcel["parcel_number"])
+            if cottage := somerville_cottage_scope_reference(parcel["parcel_number"], parcel["assessor_site_address"]):
+                result["nearby_cottage_scope_reference"] = cottage
             if (result.get("mapped_zoning") or {}).get("district", "").strip().upper() in {"NR", "NEIGHBORHOOD RESIDENCE"}:
                 result["municipal_amendments_available"] = True
                 result["base_zoning_unit_rule"] = nr_base_unit_rule()
@@ -412,11 +416,13 @@ def public_report(report):
                     "official_lookup_url": "https://www.somervillema.gov/citizenserve",
                     "coverage_note": "City application and permit indexes do not establish legal occupancy.",
                 }
-        branch_map_code = None
-        if lowell_exact and lowell_branch_amendment(parcel) and not result.get("mapped_zoning"):
-            branch_map_code = report.get("municipal_amendment_map_code") or (zoning.get("district") if lowell_map else None) or ""
+        if local_amendment and not result.get("mapped_zoning"):
+            mapped = report.get("municipal_amendment_map_code") or (zoning.get("district") if lowell_map else None)
+            local_amendment = {**local_amendment, "mapped_district": mapped}
+        else:
+            local_amendment = None
         if zoning_screen := zoning_first_pass(municipality, result, report.get("constraints") or [],
-                                              report.get("multifamily_screen"), lowell_branch_map_code=branch_map_code):
+                                              report.get("multifamily_screen"), local_amendment=local_amendment):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:

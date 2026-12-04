@@ -87,6 +87,13 @@ _LOWELL_BRANCH_PARCELS = {
     "F_703165_3057389": "121", "F_703123_3057394": "125",
     "F_703055_3057414": "129", "F_703009_3057406": "135",
 }
+LOWELL_PAWTUCKET_ACT = "https://www.lowellma.gov/AgendaCenter/ViewFile/Item/31748?fileID=73165#page=1"
+LOWELL_PAWTUCKET_VOTE = "https://www.lowellma.gov/AgendaCenter/ViewFile/Minutes/_08122025-3572#page=2"
+_LOWELL_AMENDMENTS = {
+    **{loc: (f"{number} BRANCH STREET", "TMU", "4.2", LOWELL_BRANCH_ACT, LOWELL_BRANCH_VOTE)
+       for loc, number in _LOWELL_BRANCH_PARCELS.items()},
+    "F_691824_3058089": ("1190 PAWTUCKET BOULEVARD", "SMU", "4.1", LOWELL_PAWTUCKET_ACT, LOWELL_PAWTUCKET_VOTE),
+}
 MEDFIELD = "https://services3.arcgis.com/kW0zQLlh4tHvENK7/ArcGIS/rest/services/AxisGISDataSync/FeatureServer"
 WATERTOWN = "https://services1.arcgis.com/ntZssxmSoeEqeYQc/arcgis/rest/services/OpenGov/FeatureServer"
 WATERTOWN_PARCELS = WATERTOWN + "/18"
@@ -123,7 +130,7 @@ SNAPSHOT_CONNECTORS = {
         "screen_label_only": True,
         "map_url": "https://gis.lowellma.gov/public/", "code_url": LOWELL_CODE,
         "priority": 2, "reason": "Downtown and transit-area multifamily and mixed-use redevelopment",
-        "status": "City base and selected overlay layers; identified Branch Street map conflict is withheld",
+        "status": "City base and selected overlay layers; known Branch Street and Pawtucket Boulevard amendments are checked separately",
     },
     "BELMONT": {
         "base": BELMONT + "/10", "field": "zoning", "description_field": None, "updated": "2026-08-19",
@@ -861,14 +868,17 @@ async def belmont_exact_zoning_rows(client, geometry, parcel):
     return rows, None
 
 
-def lowell_branch_amendment(parcel):
-    """Resolve the four entire lots named in item 4.2; never extrapolate along the street."""
+def lowell_adopted_map_change(parcel):
+    """Keep exact municipal amendment evidence independent of map geometry and district."""
     loc = parcel.get("loc_id")
-    if not isinstance(loc, str) or loc not in _LOWELL_BRANCH_PARCELS or parcel.get("parcel_number") != loc:
-        return False
-    segment = str(parcel.get("assessor_site_address") or "").split(",", 1)[0].strip().split(maxsplit=1)
-    return (len(segment) == 2 and segment[0] == _LOWELL_BRANCH_PARCELS[loc]
-            and street_tokens(segment[1]) == ["BRANCH", "STREET"])
+    if not isinstance(loc, str) or loc not in _LOWELL_AMENDMENTS or parcel.get("parcel_number") != loc:
+        return None
+    address, district, item, ordinance, vote = _LOWELL_AMENDMENTS[loc]
+    segment = str(parcel.get("assessor_site_address") or "").split(",", 1)[0].strip()
+    if street_tokens(segment) != street_tokens(address):
+        return None
+    return {"adopted_district": district, "adoption_date": "2025-08-12", "council_item": item,
+            "ordinance_url": ordinance, "council_vote_url": vote, "map_url": LOWELL + "/7"}
 
 
 async def lookup(client, city, parcel_geometry, latitude, parcel):
@@ -972,13 +982,14 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
                 for code in codes if code in REVERE_OVERLAY_REFERENCES
             ]
     amendment_map_code = None
-    if city == "LOWELL" and lowell_branch_amendment(parcel) and (error or district != "TMU"):
+    amendment = lowell_adopted_map_change(parcel) if city == "LOWELL" else None
+    if amendment and (error or district != amendment["adopted_district"]):
         # Do not pass the conflicting map district to the generic recommendation engine.
         if not error and isinstance(district, str) and re.fullmatch(r"[A-Z0-9-]{1,16}", district):
             amendment_map_code = district
         district = None
-        error = ("Lowell map conflicts with the Council-adopted Branch Street TMU extension"
-                 if amendment_map_code else "Lowell map could not corroborate the Council-adopted Branch Street TMU extension")
+        error = ("Lowell map conflicts with the Council-adopted district extension"
+                 if amendment_map_code else "Lowell map could not corroborate the Council-adopted district extension")
     zoning = None
     if district:
         if attrs is None:

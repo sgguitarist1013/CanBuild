@@ -221,3 +221,31 @@ def somerville_utility_reference(parcel, address):
             "source_url": "https://s3.amazonaws.com/somervillema-live/s3fs-public/Service%20Line%20Inventory%20Website%2020250710.xlsx",
         }
     return result
+
+
+def somerville_cottage_scope_reference(parcel_number, civic_address):
+    """Reviewed, nearby scope evidence; never a cost, sale, or conveyance assumption."""
+    from parcel_engine import street_tokens
+
+    if (parcel_number != "17-A-6"
+            or street_tokens(str(civic_address or "").split(",", 1)[0]) != ["9", "GORHAM", "STREET"]):
+        return None
+    def permit(number):
+        return _CITY_PERMIT_API + "?" + urlencode({"application_number": number})
+    return {
+        "basis": "separate_neighbor_project_scopes_not_subject_estimate",
+        "address": "37 Kingston St Unit R", "parent_parcel": "17-J-9", "distance_miles": 0.166,
+        "cottage_permit": {"declared_usd": 350000, "issued_on": "2025-09-16", "source_url": permit("B25-001494")},
+        "foundation_permit": {"declared_usd": 20000, "issued_on": "2025-05-01", "source_url": permit("B24-002311")},
+        "cottage_occupancy_index": {"issued_on": "2026-09-08", "source_url": permit("CO26-000111")},
+        "main_occupancy_index": {"source_url": permit("CO26-000110")},
+        "condo_board_vote": {
+            "voted_on": "2026-06-29",
+            "source_url": "https://s3.amazonaws.com/somervillema-live/s3fs-public/2026-08/condo-review-20260629-minutes.pdf#page=3",
+        },
+        "market_context": {
+            "status": "excluded_from_existing_rear_building_valuation",
+            "source_url": "https://www.realtor.com/realestateandhomes-detail/37-Kingston-St-R_Somerville_MA_02144_M93504-24992",
+            "note": "The public listing describes a materially larger newly built cottage than the subject’s existing rear building. Area bases are unverified and no independently confirmed exact unit deed is included.",
+        },
+    }

@@ -1359,6 +1359,54 @@ def test_lowell_amendment_conflict_is_not_rendered_as_operative_base_or_financia
     expect(panel).to_contain_text("The City Council adopted a TMU district extension")
     expect(panel.locator(f'a[href="{LOWELL_BRANCH_ACT}"]')).to_be_visible()
     expect(panel.locator(f'a[href="{LOWELL_BRANCH_VOTE}"]')).to_be_visible()
+    expect(panel).to_contain_text("See item 4.2 in the meeting minutes.")
     expect(panel).to_contain_text("200 sq ft of lot area per dwelling")
     expect(panel).not_to_contain_text("What base zoning allows")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_lowell_pawtucket_vote_shows_without_an_observed_map_conflict(page, app_url):
+    from municipal_zoning import LOWELL_PAWTUCKET_ACT, LOWELL_PAWTUCKET_VOTE
+    from research_pipeline import public_report
+
+    loc_id = "F_691824_3058089"
+    payload = public_report({
+        "municipality_match": {"municipality": "Lowell"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": loc_id, "loc_id": loc_id, "assessor_site_address": "1190 PAWTUCKET BLVD"},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("1190 Pawtucket Blvd, Lowell, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("The City GIS could not corroborate the adopted change")
+    expect(panel).to_contain_text("The City Council adopted a SMU district extension")
+    expect(panel).to_contain_text("See item 4.1 in the meeting minutes.")
+    expect(panel.locator(f'a[href="{LOWELL_PAWTUCKET_ACT}"]')).to_be_visible()
+    expect(panel.locator(f'a[href="{LOWELL_PAWTUCKET_VOTE}"]')).to_be_visible()
+    expect(panel).not_to_contain_text("Shows SSF")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_gorham_cottage_reference_keeps_permits_and_sale_evidence_separate(page, app_url):
+    from construction_references import somerville_cottage_scope_reference
+    address = "9 GORHAM ST"
+    payload = {"ready": False, "parcel_record": {
+        "match": "verified_address", "assessor_site_address": address, "parcel_number": "17-A-6",
+    }, "nearby_cottage_scope_reference": somerville_cottage_scope_reference("17-A-6", address)}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("9 Gorham St, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialDevelopmentChecks")
+    panel.locator("summary").click()
+    expect(panel).to_contain_text("37 Kingston St Unit R (about 0.17 mi away)")
+    expect(panel).to_contain_text("$350,000")
+    expect(panel).to_contain_text("$20,000")
+    expect(panel).to_contain_text("Not a pricing comparable")
+    expect(panel.get_by_role("link", name="City Condo Review Board vote")).to_be_visible()
+    expect(panel).not_to_contain_text("$370,000")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
