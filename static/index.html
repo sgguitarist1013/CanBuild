@@ -1037,7 +1037,8 @@ function renderPartial(report) {
       if(url)permitLink(item,'Source',url);
       zoningList.append(item);
     }
-    zoningItem('Base district',zoningScreen.base_district,zoningScreen.map_url);
+    zoningItem(zone?.map_feed==='town_parcel_flag'?'Town parcel zoning flag':'Base district',
+      zoningScreen.base_district,zoningScreen.map_url);
     if(zoningScreen.base_concept)zoningItem('What base zoning allows',
       zoningScreen.base_concept.summary,zoningScreen.base_concept.source_url);
     else zoningItem('Development rules','Not verified for this district yet. The map alone does not authorize a concept.');

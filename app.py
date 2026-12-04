@@ -581,6 +581,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             if local['zoning']:
                 result['verification']['zoning'] = (
                     'Historical zoning map match; current zoning unverified' if local['zoning'].get('historical_reference')
+                    else 'Exact Town tax parcel zoning flag; district boundaries and current rules unverified'
+                    if local['zoning'].get('map_feed') == 'town_parcel_flag'
                     else 'Municipal GIS selected-parcel polygon snapshot; amendments and full overlay coverage not verified'
                 )
                 result['warnings'].append(local['zoning']['snapshot_note'])

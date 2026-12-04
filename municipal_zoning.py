@@ -74,6 +74,10 @@ SMART_GROWTH_SOURCE = "https://www.mass.gov/info-details/chapter-40r-smart-growt
 SMART_GROWTH_DISTRICTS = json.loads((Path(__file__).parent / "docs/massachusetts_40r_districts.json").read_text())
 
 ARLINGTON = "https://services2.arcgis.com/s1Sh73K7qtP9JdrG/arcgis/rest/services/Zoning_and_Overlay_Districts/FeatureServer"
+BELMONT = "https://services5.arcgis.com/HyKtfpTKzT5f04qT/arcgis/rest/services/OpenGov_Flags/FeatureServer"
+BELMONT_CODE = "https://www.belmont-ma.gov/359/Zoning-By-Laws-Map"
+BELMONT_MATCH = "Exact Belmont parcel zoning flag; not a district boundary"
+BELMONT_BASE_CODES = ("SR A", "SR B", "SR C", "SR D", "GR", "AH", "LB I", "LB II", "LB III", "GB", "PL", "BUD")
 BROOKLINE = "https://gis.brooklinema.gov/server/rest/services/Planning/FeatureServer"
 MEDFIELD = "https://services3.arcgis.com/kW0zQLlh4tHvENK7/ArcGIS/rest/services/AxisGISDataSync/FeatureServer"
 WATERTOWN = "https://services1.arcgis.com/ntZssxmSoeEqeYQc/arcgis/rest/services/OpenGov/FeatureServer"
@@ -101,6 +105,18 @@ NMCOG_TOWNS = ("BILLERICA", "CHELMSFORD", "DRACUT", "DUNSTABLE", "LOWELL", "PEPP
 
 # New snapshot connectors can be added with verified layer IDs and fields.
 SNAPSHOT_CONNECTORS = {
+    "BELMONT": {
+        "base": BELMONT + "/10", "field": "zoning", "description_field": None, "updated": "2026-08-19",
+        "priority": 2, "reason": "Belmont Center redevelopment and multifamily subdistricts",
+        "status": "Town parcel zoning flags and selected overlay layers; district boundaries and later changes require review",
+        "map_url": "https://maps.belmont-ma.gov/", "code_url": BELMONT_CODE,
+        "screens": [("Town multifamily overlay", BELMONT + "/1", "zone_type"),
+                    ("Town named overlay layer", BELMONT + "/6", "Overlay_Di"),
+                    ("Town Center and Gateway form-based parcel layer", BELMONT + "/5", "FBC_Zone"),
+                    ("Mapped local historic districts", BELMONT + "/2", "DistrictNa"),
+                    ("Town-published FEMA special-flood-hazard screen", BELMONT + "/13", "FLD_ZONE")],
+        "screen_where": {BELMONT + "/13": "FLD_ZONE IN ('A','AE')"},
+    },
     "WRENTHAM": {
         "base": WRENTHAM + "/WR4159_Zoning_04012026_Wrentham_Zoning_20220606/FeatureServer/0",
         "field": "Name", "description_field": None, "updated": None,
@@ -804,6 +820,27 @@ async def somerville_exact_zoning_rows(client, parcel):
         return [], "City parcel zoning source unavailable or response incomplete"
 
 
+async def belmont_exact_zoning_rows(client, geometry, parcel):
+    """A municipal parcel join, independently keyed to the address-verified parcel."""
+    loc, lot = parcel.get("loc_id"), parcel.get("parcel_number")
+    if (not re.fullmatch(r"[FM]_\d{6}_\d{7}", str(loc or ""))
+            or not re.fullmatch(r"\d{1,3}-\d{1,5}(?:-[0-9A-Z]{1,5})?", str(lot or ""))):
+        return [], "Town zoning flag requires exact LOC_ID and map lot"
+    rows, error = await fetch_layer(client, BELMONT + "/10", geometry,
+        "loc_id,map_par_id,poly_type,zoning", False,
+        where=f"loc_id = '{loc}' AND map_par_id = '{lot}' AND poly_type = 'FEE'", timeout=8)
+    if error:
+        return [], error
+    if len(rows) != 1:
+        return [], "No unique Town zoning flag matches the verified parcel"
+    a = rows[0]["attributes"]
+    if (a.get("loc_id"), a.get("map_par_id"), a.get("poly_type")) != (loc, lot, "FEE"):
+        return [], "Town zoning flag did not verify both parcel identifiers"
+    if a.get("zoning") not in BELMONT_BASE_CODES:
+        return [], "Town parcel flag does not identify a reviewed base district"
+    return rows, None
+
+
 async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
@@ -839,10 +876,17 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     geometry = esri_query_geometry(parcel_geometry, latitude)
     town_field = snapshot.get("town_field") if snapshot else None
     where = f"UPPER({town_field}) = '{city}'" if town_field else (snapshot or {}).get("base_where", "1=1")
-    queries = ([somerville_exact_zoning_rows(client, parcel)] if city == "SOMERVILLE" else
-               [fetch_layer(client, base, geometry, where=where)])
-    queries.extend(fetch_layer(client, url, geometry, fields=(snapshot or {}).get("screen_fields", "*"),
-                               include_geometry=False) for _, url, _ in screens)
+    if city == "SOMERVILLE":
+        base_query = somerville_exact_zoning_rows(client, parcel)
+    elif city == "BELMONT":
+        base_query = belmont_exact_zoning_rows(client, geometry, parcel)
+    else:
+        base_query = fetch_layer(client, base, geometry, where=where)
+    queries = [base_query]
+    queries.extend(fetch_layer(client, url, geometry,
+                               fields=(label or "OBJECTID") if city == "BELMONT" else (snapshot or {}).get("screen_fields", "*"),
+                               include_geometry=False, where=(snapshot or {}).get("screen_where", {}).get(url, "1=1"))
+                   for _, url, label in screens)
     if city == "SOMERVILLE":
         queries.append(fetch_layer(client, SOMERVILLE_BUILDINGS, geometry, fields="OBJECTID"))
     results = await asyncio.gather(*queries)
@@ -865,16 +909,22 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
         features = [f for f in features if f["attributes"][field] in snapshot["base_codes"]]
     matches, district = [], None
     repair_ring = city == "EVERETT" or bool(snapshot and snapshot.get("repair_ring"))
-    try:
-        matches = await asyncio.to_thread(
-            overlap_features, features, parcel_geometry, latitude, repair_ring=repair_ring,
-            local_rings_only=bool(snapshot and snapshot.get("local_rings_only")),
-        )
-        clipped = [(a, g.intersection(parcel_geometry), n) for a, g, n in matches]
-        district = district_match(clipped, field, parcel_geometry.area)
-    except (GEOSException, ValueError, TypeError):
-        # Base district geometry and the attributes-only overlay screens are independent.
-        error = "Base zoning geometry could not be validated"
+    attrs = None
+    if city == "BELMONT":
+        if features and not error:
+            attrs = features[0]["attributes"]
+            district = attrs[field]
+    else:
+        try:
+            matches = await asyncio.to_thread(
+                overlap_features, features, parcel_geometry, latitude, repair_ring=repair_ring,
+                local_rings_only=bool(snapshot and snapshot.get("local_rings_only")),
+            )
+            clipped = [(a, g.intersection(parcel_geometry), n) for a, g, n in matches]
+            district = district_match(clipped, field, parcel_geometry.area)
+        except (GEOSException, ValueError, TypeError):
+            # Base district geometry and the attributes-only overlay screens are independent.
+            error = "Base zoning geometry could not be validated"
     constraints = []
     for (name, url, label), (rows, failure) in zip(screens, results[1:]):
         # The server performs the parcel intersection. Screening needs attributes only;
@@ -893,7 +943,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
             ]
     zoning = None
     if district:
-        attrs = next(a for a, _, _ in matches if a.get(field) == district)
+        if attrs is None:
+            attrs = next(a for a, _, _ in matches if a.get(field) == district)
         zoning = {"district": attrs["zoning_subdistrict"] if city == "BOSTON" else district,
             "source_url": base, "source_checked_at": datetime.now(timezone.utc).isoformat(),
             "source_updated_at": updated, "match_method": "At least 98% selected-parcel polygon coverage", "current_amendments_verified": False,
@@ -910,6 +961,9 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
                 zoning["snapshot_note"] = f"City viewer reports amendments through {snapshot['amendments_through']}. Confirm later changes and project requirements."
             if snapshot.get("code_url"):
                 zoning["regulatory_links"] = [{"name": f"{city.title()} zoning resources", "url": snapshot["code_url"]}]
+        if city == "BELMONT":
+            zoning.update(match_method=BELMONT_MATCH, map_feed="town_parcel_flag",
+                          snapshot_note="Town zoning flag for the exact address-verified tax parcel. It cannot resolve a split district, overlay eligibility, or later amendments.")
         if city == 'BOSTON':
             matched_rows = [a for a, _, _ in matches if a[field] == district]
             zoning.update(article=attrs["article"], zoning_district=attrs["zoning_district"],
@@ -954,7 +1008,7 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
                 if isinstance(attrs.get(key),str) and urlparse(attrs[key]).scheme=='https' and urlparse(attrs[key]).hostname=='online.encodeplus.com']
     return {"coverage": coverage(city), "zoning": zoning, "constraints": constraints,
         "mapped_building_footprints": building_footprints,
-        "status": error or ("Parcel crosses zoning boundaries or GIS coverage is incomplete" if matches and not district else "No zoning polygon matched" if not district else "Municipal GIS snapshot matched"),
+        "status": error or ("Parcel crosses zoning boundaries or GIS coverage is incomplete" if matches and not district else "No zoning polygon matched" if not district else "Municipal parcel zoning flag matched" if city == "BELMONT" else "Municipal GIS snapshot matched"),
         "review": reference_review(district, parcel) if city == "CHICOPEE" else None}
 
 

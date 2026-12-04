@@ -1,6 +1,6 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
-from municipal_zoning import (ATLAS_SOURCE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
+from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
                               MEDFIELD, NEWTON, REVERE, SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS,
                               WATERTOWN, WRENTHAM_FLOODPLAIN, WRENTHAM_SPECIAL_USE, WRENTHAM_WATERSHED,
                               WRENTHAM_ZONE_II)
@@ -43,11 +43,34 @@ CITY_OVERLAY_LAYERS = {
     "CHICOPEE": ((CHICOPEE + "/105", "Zoning overlays"),),
     "REVERE": ((REVERE + "/20", "Revere zoning overlays"),),
     **{town: tuple((url, name) for name, url, _ in config["screens"] if
-                  url != config.get("split_layer") and "local historic" not in name.lower())
+                  url != config.get("split_layer") and (town == "BELMONT" or "local historic" not in name.lower()))
        for town, config in SNAPSHOT_CONNECTORS.items()
        if not config.get("historical_zoning_only") and town != "ARLINGTON"},
 }
+BELMONT_MOZ = "https://www.belmont-ma.gov/DocumentCenter/View/12801/Section_9--Final-As-Amended-Through--03-03-2025"
+BELMONT_BCOD = "https://www.belmont-ma.gov/DocumentCenter/View/11207/Section-10-BCOD-FINAL2"
+BELMONT_CGOD = "https://www.belmont-ma.gov/DocumentCenter/View/11204/Section-10A-CGOD-FINAL"
+BELMONT_LAYER_RULES = {
+    "CENTER GATEWAY": (
+        "Section 10A provides a separate commercial and hotel-oriented path. Check its use table and review requirements rather than applying the Belmont Center rules.",
+        BELMONT_CGOD),
+    "CUSHING SQUARE": (
+        "Check Section 8 and the Cushing Square guidelines for project-specific uses and review.", BELMONT_CODE),
+    "OAKLEY NEIGHBORHOOD SMART GROWTH": (
+        "Check Section 6C for the separate Smart Growth standards and approval process.", BELMONT_CODE),
+}
 CITY_LAYER_REFERENCES = {
+    BELMONT + "/1": ("Multifamily Housing Overlay",
+        "Section 9 uses different standards by subdistrict. An eligible project may elect this path and requires Design and Site Plan Review; a map hit does not set a unit count.",
+        BELMONT_MOZ),
+    BELMONT + "/5": ("Center and Gateway form-based parcel layer",
+        "Check the adopted regulating plans in Sections 10 and 10A. A mapped parcel label may reflect a boundary touch and does not establish the applicable subdistrict or project rights.",
+        BELMONT_CODE),
+    BELMONT + "/2": ("Local historic districts",
+        "Check whether the specific work needs historic district review.", BELMONT_CODE),
+    BELMONT + "/13": ("Mapped FEMA A or AE zone",
+        "Section 2.4 links these mapped zones to the Town floodplain overlay. Confirm the applicable boundary and elevations.",
+        "https://www.belmont-ma.gov/DocumentCenter/View/12786/section_2---Final-As-Amended-Through--03-03-2025"),
     WRENTHAM_WATERSHED: ("Watershed Protection District",
         "Article V limits uses and can change review for qualifying work. Check the proposed use and applicable approval path.",
         "https://ecode360.com/35947697"),
@@ -108,6 +131,13 @@ def city_layer_checks(municipality, constraints):
             for hit in labels[:12] or [label]:
                 context = {"name": hit, "intersection": "possible_boundary"}
                 named = BROOKLINE_RULES.get(hit.upper()) if url == BROOKLINE + "/10" else None
+                if url == BELMONT + "/1" and re.fullmatch(r"[1-5][AB]?", hit):
+                    context["name"] = "Multifamily subdistrict " + hit
+                if url == BELMONT + "/6":
+                    named = BELMONT_LAYER_RULES.get(hit.upper())
+                if url == BELMONT + "/5" and re.fullmatch(r"FB[1-4]: .+", hit):
+                    named = ("This is a Belmont Center form-based label from the Town parcel layer; confirm the boundary and building type on the adopted §10 regulating plan before applying standards.",
+                             BELMONT_BCOD)
                 if url == WATERTOWN + "/16" and hit.upper() == "TODO":
                     context["name"] = "Transit Oriented Development Overlay (TODO)"
                     named = ("Section 5.09 provides a by-right path for qualifying multifamily or mixed-use projects, subject to site plan review. Check flood exclusions and required active frontage separately.",
@@ -225,6 +255,9 @@ def first_pass(municipality, public, raw_constraints, atlas=None):
     elif municipality == "WATERTOWN" and district in {"WSQ1", "WSQ2", "WSQ3", "NMU"}:
         concept = {"summary": "Section 5.08 sets district-specific uses, height and site standards for Watertown Square and Neighborhood Mixed Use. Check the transit overlay separately; the base district alone does not establish a by-right path.",
                    "source_url": "https://ecode360.com/37102801"}
+    if municipality == "BELMONT":
+        concept = {"summary": "The Town flags this exact tax parcel with a district. This is not a survey or a split-zoning check. Start with the Town's use and dimensional tables; check the separate adopted overlays before assuming what can be built.",
+                   "source_url": BELMONT_CODE}
     if municipality == "MEDFIELD":
         if zone["district"] == "MSH":
             concept = {"summary": "The State Hospital District has separate permitted uses, subzones, affordability and plan approval under Article 20. The base district does not establish a project capacity.",

@@ -21,7 +21,7 @@ from construction_references import (
     somerville_new_construction_reference,
     somerville_renovation_permit_reference,
 )
-from municipal_zoning import (ARLINGTON, CAMBRIDGE_OVERLAY_SOURCE, SOMERVILLE_BUILDINGS,
+from municipal_zoning import (ARLINGTON, BELMONT, BELMONT_MATCH, CAMBRIDGE_OVERLAY_SOURCE, SOMERVILLE_BUILDINGS,
                               SOMERVILLE_PARCEL_SCREENS, SOMERVILLE_PARCEL_ZONING,
                               WATERTOWN_PARCELS, WATERTOWN_PARCEL_VERIFICATION,
                               WRENTHAM_PARCELS, WRENTHAM_PARCEL_VERIFICATION)
@@ -267,11 +267,16 @@ def public_report(report):
             record["approximate_lot_sqft"] = land_area
         zoning = report.get("zoning") or {}
         url = urlparse(zoning.get("source_url") or "")
+        municipality = str((report.get("municipality_match") or {}).get("municipality")).strip().upper()
+        exact_belmont = (municipality == "BELMONT" and url.geturl() == BELMONT + "/10"
+                         and zoning.get("map_feed") == "town_parcel_flag"
+                         and zoning.get("match_method") == BELMONT_MATCH)
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
-                and zoning.get("match_method") == "At least 98% selected-parcel polygon coverage"
+                and (exact_belmont or zoning.get("match_method") == "At least 98% selected-parcel polygon coverage")
                 and url.scheme == "https" and url.hostname and not url.username):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
-        municipality = str((report.get("municipality_match") or {}).get("municipality")).strip().upper()
+            if exact_belmont:
+                result["mapped_zoning"]["map_feed"] = "town_parcel_flag"
         district = str((result.get("mapped_zoning") or {}).get("district", "")).strip().upper()
         if municipality == "CAMBRIDGE" and district and zoning.get("map_feed") in {"city_arcgis", "city_socrata"}:
             result["mapped_zoning"]["map_feed"] = zoning["map_feed"]

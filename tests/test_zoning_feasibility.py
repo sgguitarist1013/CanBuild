@@ -271,3 +271,64 @@ def test_large_arcgis_online_polygon_uses_read_only_post_without_truncating_geom
     asyncio.run(check())
     assert seen[0] == ([], "Source unavailable or response incomplete")
     assert seen[1] == ([{"attributes": {"MUNI": "WRENTHAM"}}], None)
+
+
+def test_belmont_matches_exact_town_parcel_flags_not_nearby_or_unreviewed_rows():
+    import asyncio
+    import httpx
+    from shapely.geometry import box
+    from municipal_zoning import BELMONT, BELMONT_MATCH, lookup
+    from research_pipeline import public_report
+
+    picked = {"parcel_number": "35-31", "loc_id": "F_744123_2969410", "assessor_site_address": "405 CONCORD AVE"}
+
+    async def run(case):
+        def respond(request):
+            layer = int(request.url.path.split("/")[-2])
+            params = request.url.params
+            assert params["returnGeometry"] == "false" and params["geometryType"] == "esriGeometryPolygon"
+            if layer == 10:
+                assert params["where"] == "loc_id = 'F_744123_2969410' AND map_par_id = '35-31' AND poly_type = 'FEE'"
+                assert params["outFields"] == "loc_id,map_par_id,poly_type,zoning"
+                attrs = {"loc_id": picked["loc_id"], "map_par_id": picked["parcel_number"], "poly_type": "FEE", "zoning": "LB I"}
+                if case == "mismatch":
+                    attrs["loc_id"] = "F_744241_2970406"
+                if case == "unsupported":
+                    attrs["zoning"] = "Senior Sub"
+                return httpx.Response(200, json={"features": [{"attributes": attrs}] * (2 if case == "duplicate" else 1),
+                                                 "exceededTransferLimit": case == "truncated"})
+            if layer == 13:
+                assert params["where"] == "FLD_ZONE IN ('A','AE')"
+                assert params["outFields"] == "FLD_ZONE"
+                return httpx.Response(200, json={"features": []})
+            mapped = {1: {"zone_type": "1A"}, 5: {"FBC_Zone": "FB4: Core"}, 6: {"Overlay_Di": "Center Gateway"}}
+            if layer == 2:
+                return httpx.Response(503)
+            return httpx.Response(200, json={"features": [{"attributes": mapped[layer]}]})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            return await lookup(client, "Belmont", box(-19032450, 12443900, -19032400, 12443940), 42.4, picked)
+
+    for case in ("mismatch", "unsupported", "duplicate", "truncated"):
+        assert asyncio.run(run(case))["zoning"] is None
+    result = asyncio.run(run("verified"))
+    report = {
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "municipality_match": {"municipality": "Belmont"}, "parcel": picked,
+        "zoning": result["zoning"], "constraints": result["constraints"],
+    }
+    assert result["coverage"]["base_zoning_connected"]
+    assert result["zoning"]["match_method"] == BELMONT_MATCH
+    preview = public_report(report)
+    assert preview["mapped_zoning"]["map_feed"] == "town_parcel_flag"
+    assert "split-zoning" in preview["zoning_feasibility"]["base_concept"]["summary"]
+    checks = {layer["source_url"]: layer for layer in preview["zoning_feasibility"]["geographic_layer_checks"]}
+    assert checks[BELMONT + "/1"]["mapped_overlays"][0]["name"] == "Multifamily subdistrict 1A"
+    assert "Section 9" in checks[BELMONT + "/1"]["mapped_overlays"][0]["effect"]
+    assert checks[BELMONT + "/5"]["mapped_overlays"][0]["intersection"] == "possible_boundary"
+    assert checks[BELMONT + "/6"]["mapped_overlays"][0]["name"] == "Center Gateway"
+    assert checks[BELMONT + "/2"]["status"] == "unavailable"
+    assert checks[BELMONT + "/13"]["status"] == "none_in_this_layer"
+    assert preview["ready"] is False
+    report["zoning"]["source_url"] = "https://example.com/parcel"
+    assert "mapped_zoning" not in public_report(report)
