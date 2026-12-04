@@ -1309,3 +1309,28 @@ def test_somerville_ur_density_explains_which_area_to_use_without_unit_count(pag
     expect(panel).to_contain_text("No unit count shown")
     expect(panel.get_by_role("link", name="Parking exclusions and rounding")).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_atlas_only_preview_says_base_zoning_unverified(page, app_url):
+    from municipal_zoning import ATLAS_SOURCE
+    from zoning_feasibility import first_pass
+
+    parcel = {"match": "verified_address", "assessor_site_address": "17 HARTWELL AVE", "parcel_number": "sample"}
+    screen = first_pass("LEXINGTON", {"parcel_record": parcel}, [], {
+        "status": "Mapped Section 3A district intersection", "source_url": ATLAS_SOURCE, "districts": [
+            {"code": "LEX01", "name": "Hartwell Avenue", "parcel_overlap_pct": 60}], "modeled_units": 455,
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "parcel_record": parcel, "zoning_feasibility": screen
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("17 Hartwell Ave, Lexington, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified.")
+    expect(panel).to_contain_text("Hartwell Avenue: Covers part of the mapped lot.")
+    expect(panel).to_contain_text("does not rule out local multifamily zoning")
+    expect(panel).not_to_contain_text("455")
+    expect(panel).not_to_contain_text("null")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

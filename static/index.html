@@ -1037,11 +1037,12 @@ function renderPartial(report) {
       if(url)permitLink(item,'Source',url);
       zoningList.append(item);
     }
-    zoningItem(zone?.map_feed==='town_parcel_flag'?'Town parcel zoning flag':'Base district',
+    if(zoningScreen.base_district)zoningItem(zone?.map_feed==='town_parcel_flag'?'Town parcel zoning flag':'Base district',
       zoningScreen.base_district,zoningScreen.map_url);
+    else zoningItem('Base district','Not verified. The State multifamily map does not identify the base district.');
     if(zoningScreen.base_concept)zoningItem('What base zoning allows',
       zoningScreen.base_concept.summary,zoningScreen.base_concept.source_url);
-    else zoningItem('Development rules','Not verified for this district yet. The map alone does not authorize a concept.');
+    else if(zoningScreen.base_district)zoningItem('Development rules','Not verified for this district yet. The map alone does not authorize a concept.');
     const layer=zoningScreen.geographic_overlay_check;
     const status={
       mapped_intersections:'The named map layer returned intersections. Check their exact boundaries and operative text.',
@@ -1051,7 +1052,7 @@ function renderPartial(report) {
     };
     const layers=zoningScreen.geographic_layer_checks?.length?zoningScreen.geographic_layer_checks:[layer];
     for(const check of layers){
-      zoningItem(check.name||'Geographic overlays',status[check.status],check.source_url);
+      zoningItem(check.name||'Geographic overlays',status[check.status]+(check.scope_note?' '+check.scope_note:''),check.source_url);
       for(const hit of check.mapped_overlays||[]){
         const boundary={most_or_all:'Covers most or all of the mapped lot. ',part:'Covers part of the mapped lot. ',
           boundary_or_sliver:'Boundary touch or small overlap only. ',possible_boundary:'Mapped intersection; boundary not confirmed. '}[hit.intersection]||'';

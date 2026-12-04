@@ -193,11 +193,54 @@ def wrentham_3a_check(atlas):
     return out
 
 
+def state_3a_geography(atlas):
+    """Project only the State's geographic evidence, never modeled capacity."""
+    if not isinstance(atlas, dict) or atlas.get("source_url") != ATLAS_SOURCE:
+        return None
+    out = {"name": "State Section 3A multifamily map", "source_url": ATLAS_SOURCE,
+           "status": "unavailable", "mapped_overlays": [],
+           "scope_note": "Checks districts in the published State compliance map only. No hit does not rule out local multifamily zoning."}
+    status = atlas.get("status")
+    rows = atlas.get("districts")
+    if status == "No district matched in the published state atlas" and rows == []:
+        out["status"] = "none_in_this_layer"
+        return out
+    if status != "Mapped Section 3A district intersection" or not isinstance(rows, list) or not 0 < len(rows) <= 20:
+        return out
+    seen = set()
+    hits = []
+    for row in rows:
+        if not isinstance(row, dict):
+            return out
+        code, name, share = row.get("code"), row.get("name"), row.get("parcel_overlap_pct")
+        if (not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9._:/() -]{1,80}", code)
+                or code in seen or not isinstance(name, str)
+                or not re.fullmatch(r"[\w .()'’&,/–-]{1,120}", name)
+                or type(share) not in (int, float) or not 0 < share <= 100):
+            return out
+        seen.add(code)
+        label = ("Multifamily subdistrict " + name) if re.fullmatch(r"\d{1,3}[A-Z]?", name) else name
+        hits.append({"name": label, "intersection": "most_or_all" if share >= 98 else "part",
+                     "effect": "The State map records a compliant district. Check the local bylaw and map for permitted uses, project standards, and review. This is not base zoning or a unit count.",
+                     "rule_url": ATLAS_SOURCE})
+    out.update(status="mapped_intersections", mapped_overlays=hits)
+    return out
+
+
 def first_pass(municipality, public, raw_constraints, atlas=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
-    if record.get("match") != "verified_address" or not zone.get("district"):
+    if record.get("match") != "verified_address":
         return None
+    state_layer = state_3a_geography(atlas)
+    if municipality == "WRENTHAM" and state_layer:
+        state_layer = wrentham_3a_check(atlas)
+    if not zone.get("district"):
+        if not state_layer:
+            return None
+        return {"status": "overlay_geography_only", "base_district": None,
+                "map_url": None, "base_concept": None, "conditional_paths": [],
+                "geographic_overlay_check": state_layer, "geographic_layer_checks": [state_layer]}
     rule = public.get("base_zoning_unit_rule") or {}
     basis = rule.get("basis")
     district = zone["district"].strip().upper()
@@ -270,7 +313,11 @@ def first_pass(municipality, public, raw_constraints, atlas=None):
         concept = {"summary": "Use the Town's base district standards and check the separate overlays. "
                               "The MBTA map describes a different review path, not an increase in base zoning.",
                    "source_url": "https://ecode360.com/35947433"}
-        checks.append(wrentham_3a_check(atlas))
+    if state_layer:
+        # Keep city checks first; a State layer does not replace local overlays.
+        if not checks and layer["status"] != "not_checked":
+            checks.append(layer)
+        checks.append(state_layer)
     return {"status": "zoning_concept_only", "base_district": zone["district"],
             "map_url": zone["source_url"], "base_concept": concept,
             "geographic_overlay_check": checks[0] if checks else layer, "conditional_paths": paths,

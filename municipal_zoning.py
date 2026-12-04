@@ -1078,7 +1078,26 @@ def watertown_overlay_review(districts):
     }
 
 
-async def multifamily_screen(client, city, polygon, latitude, loc_id):
+def atlas_intersections(rows, parcel, latitude, city):
+    groups = {}
+    for row in rows:
+        attrs = row["attributes"]
+        code = attrs.get("ZONECOD")
+        if (not isinstance(code, str) or not code.strip() or str(attrs.get("MUNI")).upper() != city
+                or not isinstance(attrs.get("ZONENAM"), (str, type(None)))):
+            raise ValueError("Unexpected State district attributes")
+        shape_ = to_ground(esri_polygon(row.get("geometry")), latitude)
+        if shape_.is_empty or not shape_.is_valid or shape_.distance(parcel) > 1:
+            # The service returned an intersection, so an empty or unrelated shape
+            # is not evidence that the lot is outside the published district.
+            raise ValueError("Unexpected State district geometry")
+        clipped = shape_.intersection(parcel)
+        if clipped.area > max(1, parcel.area * .001):
+            groups.setdefault(code, []).append((attrs, clipped))
+    return groups
+
+
+async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include_model=False):
     """Keep the state compliance model separate from base zoning and permitted yield."""
     city = city.upper()
     result = {"status": "Parcel geometry unavailable", "districts": [], "modeled_units": None, "source_url": ATLAS_SOURCE}
@@ -1088,20 +1107,15 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id):
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     geometry = esri_query_geometry(polygon, latitude)
     rows, error = await fetch_layer(
-        client, ATLAS + "/0", geometry, "MUNI,ZONECOD,ZONENAM,DATE_,DU_CAP",
+        client, ATLAS + "/0", geometry, "MUNI,ZONECOD,ZONENAM,DATE_" + (",DU_CAP" if include_model else ""),
         where=where, timeout=8,
     )
     if error:
         return {**result, "status": "State atlas temporarily unavailable"}
     try:
-        matches = await asyncio.to_thread(overlap_features, rows, polygon, latitude)
-    except (GEOSException, ValueError, TypeError):
+        by_code = await asyncio.to_thread(atlas_intersections, rows, polygon, latitude, city)
+    except (GEOSException, ValueError, TypeError, AttributeError):
         return {**result, "status": "State atlas geometry could not be validated"}
-    by_code = {}
-    for attrs, shape_, _ in matches:
-        code = attrs.get("ZONECOD")
-        if code and str(attrs.get("MUNI")).upper() == city:
-            by_code.setdefault(code, []).append((attrs, shape_.intersection(polygon)))
     if not by_code:
         return {**result, "status": "No district matched in the published state atlas"}
 
@@ -1115,8 +1129,9 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id):
             "code": code, "name": " ".join((attrs.get("ZONENAM") or code).split()),
             "parcel_overlap_pct": round(100 * share, 1),
             "municipal_submission_date": datetime.fromtimestamp(date / 1000, timezone.utc).date().isoformat() if date else None,
-            "district_cap_reported": attrs.get("DU_CAP"),
         })
+        if include_model:
+            result["districts"][-1]["district_cap_reported"] = attrs.get("DU_CAP")
     result["status"] = "Mapped Section 3A district intersection"
     if city == "WATERTOWN":
         review = watertown_overlay_review(result["districts"])
@@ -1125,6 +1140,8 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id):
     if city == "WRENTHAM":
         # The district/parcel model does not establish a lawful or feasible
         # yield for either Wrentham subdistrict.
+        return result
+    if not include_model:
         return result
     district = result["districts"][0]
     # Withhold the model if the parcel spans multiple districts, has shifted, or lacks an exact ID.

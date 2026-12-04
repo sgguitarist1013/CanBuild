@@ -264,7 +264,7 @@ async def test_atlas_capacity_requires_full_district_and_exact_parcel(district_w
         ]})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        result = await multifamily_screen(client, 'Watertown', parcel, 42, 'M_100_200')
+        result = await multifamily_screen(client, 'Watertown', parcel, 42, 'M_100_200', include_model=True)
     assert result['districts'][0]['name'] == 'Transit district'
     assert result['local_rule_review']['district_references'][0]['district'] == 'WSQ2'
     assert result['modeled_units'] == units
@@ -677,3 +677,21 @@ async def test_wrentham_town_parcel_requires_one_exact_civic_match(case):
         assert "fiscal_year" not in parcel
     else:
         assert match is None
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("width,expected", [(100, "Mapped Section 3A district intersection"), (0, "State atlas geometry could not be validated")])
+async def test_state_atlas_default_only_queries_geography_and_fails_closed(width, expected):
+    parcel = to_ground(box(0, 0, 100, 100), 42)
+
+    def handler(request):
+        assert request.url.path.endswith("/0/query")
+        assert request.url.params["outFields"] == "MUNI,ZONECOD,ZONENAM,DATE_"
+        geom = {"rings": [list(box(0, 0, width, width).exterior.coords)]} if width else {"rings": []}
+        return httpx.Response(200, json={"features": [{
+            "attributes": {"MUNI": "Lexington", "ZONECOD": "LEX01", "ZONENAM": "Hartwell", "DU_CAP": 222}, "geometry": geom}]})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        result = await multifamily_screen(client, "Lexington", parcel, 42, "M_100_200")
+    assert result["status"] == expected
+    assert result["modeled_units"] is None and "district_cap_reported" not in str(result)

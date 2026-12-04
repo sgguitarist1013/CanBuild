@@ -332,3 +332,45 @@ def test_belmont_matches_exact_town_parcel_flags_not_nearby_or_unreviewed_rows()
     assert preview["ready"] is False
     report["zoning"]["source_url"] = "https://example.com/parcel"
     assert "mapped_zoning" not in public_report(report)
+
+
+def test_state_atlas_can_show_partial_geography_without_a_base_district_or_capacity():
+    from municipal_zoning import ATLAS_SOURCE
+    from research_pipeline import public_report
+    report = {
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "municipality_match": {"municipality": "Lexington"},
+        "parcel": {"parcel_number": "67-23", "assessor_site_address": "17 HARTWELL AVE"},
+        "multifamily_screen": {"source_url": ATLAS_SOURCE,
+            "status": "Mapped Section 3A district intersection", "districts": [
+                {"code": "LEX-HW", "name": "Hartwell Avenue", "parcel_overlap_pct": 67.3,
+                 "district_cap_reported": 762, "unreviewed": "payload"}], "modeled_units": 174},
+    }
+    preview = public_report(report)
+    screen = preview["zoning_feasibility"]
+    assert not preview["ready"] and "mapped_zoning" not in preview
+    assert screen["status"] == "overlay_geography_only" and screen["base_district"] is None
+    assert screen["geographic_overlay_check"]["mapped_overlays"][0]["intersection"] == "part"
+    assert "Hartwell Avenue" in str(screen)
+    assert not any(s in str(preview) for s in ("district_cap_reported", "modeled_units", "unreviewed"))
+    report["verification"]["parcel"] = "unverified"
+    assert "zoning_feasibility" not in public_report(report)
+    report["verification"]["parcel"] = "User-selected Boston assessor record; address alias not verified"
+    assert "zoning_feasibility" not in public_report(report)
+
+
+def test_state_atlas_negative_unavailable_and_malformed_do_not_displace_local_checks():
+    from municipal_zoning import ATLAS_SOURCE
+    d = evidence("NR", "principal_building_type")
+    args = [{"source_url": SOM_OVERLAY, "status": "mapped intersection", "labels": ["Local overlay"]}]
+    atlas = {"source_url": ATLAS_SOURCE, "status": "No district matched in the published state atlas", "districts": []}
+    out = first_pass("SOMERVILLE", d, args, atlas)
+    assert out["geographic_layer_checks"][0]["source_url"] == SOM_OVERLAY
+    assert out["geographic_layer_checks"][1]["status"] == "none_in_this_layer"
+    atlas["status"] = "State atlas temporarily unavailable"
+    assert first_pass("SOMERVILLE", d, args, atlas)["geographic_layer_checks"][1]["status"] == "unavailable"
+    atlas.update(status="Mapped Section 3A district intersection", districts=[
+        {"code": "TEST", "name": "Current state map", "parcel_overlap_pct": float("nan")}])
+    assert first_pass("SOMERVILLE", d, args, atlas)["geographic_layer_checks"][1]["status"] == "unavailable"
+    atlas["source_url"] = "https://example.com/not-state"
+    assert len(first_pass("SOMERVILLE", d, args, atlas)["geographic_layer_checks"]) == 0
