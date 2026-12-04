@@ -626,7 +626,7 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
         base, field, updated = CHICOPEE + "/4", "ZoneCode", "2025-01-01"
         screens = [("Zoning overlays", CHICOPEE + "/105", "OverlayDistrictName"), ("Historic districts", CHICOPEE + "/99", "HISTORIC_N"), ("Mapped resource buffers", CHICOPEE + "/102", None), ("Mapped floodplain", CHICOPEE + "/107", "FLD_ZONE")]
     elif city == "BOSTON":
-        base, field, updated = BOSTON + "/28", "Zoning_Subdistrict", None
+        base, field, updated = BOSTON + "/28", "boston_zoning_identity", None
         screens = [("Planned development areas", BOSTON + "/41", None), ("Groundwater conservation", BOSTON + "/35", None), ("Interim planning overlays", BOSTON + "/38", None)]
     elif city == "REVERE":
         base, field, updated = REVERE + "/62", "zone_name", None
@@ -661,6 +661,11 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
         building_footprints = await asyncio.to_thread(
             mapped_building_footprints, building_rows, parcel_geometry, latitude, building_error)
     features, error = results[0]
+    if city == "BOSTON" and not error:
+        try:
+            features = _boston_zoning_features(features)
+        except ValueError:
+            features, error = [], "Boston zoning response lacks an unambiguous article and district"
     if town_field:
         features = [f for f in features if str((f.get("attributes") or {}).get(town_field)).upper() == city]
     # Features without a district code cannot contribute to a district match.
@@ -696,7 +701,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     zoning = None
     if district:
         attrs = next(a for a, _, _ in matches if a.get(field) == district)
-        zoning = {"district": district, "source_url": base, "source_checked_at": datetime.now(timezone.utc).isoformat(),
+        zoning = {"district": attrs["zoning_subdistrict"] if city == "BOSTON" else district,
+            "source_url": base, "source_checked_at": datetime.now(timezone.utc).isoformat(),
             "source_updated_at": updated, "match_method": "At least 98% selected-parcel polygon coverage", "current_amendments_verified": False,
             "snapshot_note": "Published municipal GIS snapshot; confirm amendments and full overlay coverage before design.",
             "article": attrs.get("Article"), "zoning_district": attrs.get("Zoning_District"), "amendment_date_reported": attrs.get("Latest_Amendment_Effective_Date")}
@@ -712,10 +718,21 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
             if snapshot.get("code_url"):
                 zoning["regulatory_links"] = [{"name": f"{city.title()} zoning resources", "url": snapshot["code_url"]}]
         if city == 'BOSTON':
-            zoning['reference_standards'] = {label: attrs[key] for label, key in (
-                ('Maximum FAR', 'Max_FAR'), ('Maximum height', 'Max_Height'), ('Front setback', 'Front_Setback'),
-                ('Side setback', 'Side_Setback'), ('Rear setback', 'Rear_Setback')) if attrs.get(key) is not None}
-            zoning['reference_conditions'] = attrs.get('Condition_Text') or attrs.get('Additional_Restrictions_or_Foot')
+            matched_rows = [a for a, _, _ in matches if a[field] == district]
+            zoning.update(article=attrs["article"], zoning_district=attrs["zoning_district"],
+                          amendment_date_reported=_boston_shared(matched_rows, "latest_amendment_effective_date"))
+            # Geometry can repeat for different use-specific rows. Do not
+            # pick the first dimensional condition as though it governs.
+            zoning['reference_standards'] = {}
+            for label, key in (
+                ('Maximum FAR', 'max_far'), ('Maximum height', 'max_height'), ('Front setback', 'front_setback'),
+                ('Side setback', 'side_setback'), ('Rear setback', 'rear_setback')
+            ):
+                value = _boston_shared(matched_rows, key)
+                if value is not None:
+                    zoning['reference_standards'][label] = value
+            zoning['reference_conditions'] = (_boston_shared(matched_rows, "condition_text")
+                                              or _boston_shared(matched_rows, "additional_restrictions_or_foot"))
         if city == 'REVERE':
             zoning["snapshot_note"] = "Revere municipal GIS snapshot. Confirm the current zoning atlas, amendments and project requirements with the city."
             zoning["regulatory_links"] = [
@@ -746,6 +763,32 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
         "mapped_building_footprints": building_footprints,
         "status": error or ("Parcel crosses zoning boundaries or GIS coverage is incomplete" if matches and not district else "No zoning polygon matched" if not district else "Municipal GIS snapshot matched"),
         "review": reference_review(district, parcel) if city == "CHICOPEE" else None}
+
+
+def _boston_zoning_features(rows):
+    """Boston's ArcGIS field case has changed; bind coverage to the full identity."""
+    output = []
+    for row in rows:
+        normalized = {}
+        for key, value in row["attributes"].items():
+            key = key.lower()
+            if key in normalized and normalized[key] != value:
+                raise ValueError("Conflicting Boston zoning attributes")
+            normalized[key] = value
+        keys = ("article", "zoning_district", "zoning_subdistrict")
+        values = [normalized.get(key) for key in keys]
+        if (any(not isinstance(value, str) or not value.strip() for value in values)
+                or not isinstance(row.get("geometry"), dict) or not row["geometry"].get("rings")):
+            raise ValueError("Incomplete Boston zoning identity")
+        normalized.update(zip(keys, (" ".join(value.split()) for value in values)))
+        normalized["boston_zoning_identity"] = json.dumps([normalized[key].casefold() for key in keys])
+        output.append({**row, "attributes": normalized})
+    return output
+
+
+def _boston_shared(rows, field):
+    first = rows[0].get(field)
+    return first if all(row.get(field) == first for row in rows) else None
 
 
 def watertown_overlay_review(districts):

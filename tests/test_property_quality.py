@@ -79,6 +79,47 @@ async def test_unavailable_municipal_service_is_not_clearance():
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("variant", ["live_case", "legacy_case", "use_rows", "same_name_split", "field_conflict"])
+async def test_boston_zoning_uses_full_article_and_subdistrict_identity(variant):
+    latitude = 42
+    whole = box(0, 0, 100, 100)
+    attrs = {"article": "51", "zoning_district": "Allston/Brighton Neighborhood",
+             "zoning_subdistrict": "3F-5000", "max_far": .8, "rear_setback": 30,
+             "condition_text": "Any other Dwelling or Use"}
+    if variant == "legacy_case":
+        attrs = {"Article": "51", "Zoning_District": "Allston/Brighton Neighborhood",
+                 "Zoning_Subdistrict": "3F-5000", "Max_FAR": .8, "Rear_Setback": 30,
+                 "Condition_Text": "Any other Dwelling or Use"}
+    def feature(values, geometry=whole):
+        return {"attributes": values, "geometry": {"rings": [list(geometry.exterior.coords)]}}
+    rows = [feature(attrs)]
+    if variant == "use_rows":
+        rows.append(feature(dict(attrs, rear_setback=40, condition_text="Semi-attached dwelling")))
+    if variant == "same_name_split":
+        rows = [feature(attrs, box(0, 0, 60, 100)),
+                feature(dict(attrs, article="56", zoning_district="Different Neighborhood"), box(60, 0, 100, 100))]
+    if variant == "field_conflict":
+        attrs["Zoning_Subdistrict"] = "MFR-2"
+    async with httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda req: httpx.Response(200, json={"features": rows if req.url.path.endswith("/28/query") else []})
+    )) as client:
+        result = await lookup(client, "Boston", to_ground(whole, latitude), latitude, {})
+    if variant in {"same_name_split", "field_conflict"}:
+        assert result["zoning"] is None
+    else:
+        zoning = result["zoning"]
+        assert (zoning["article"], zoning["district"]) == ("51", "3F-5000")
+        assert zoning["current_amendments_verified"] is False
+        assert zoning["reference_standards"]["Maximum FAR"] == .8
+        if variant == "use_rows":
+            assert "Rear setback" not in zoning["reference_standards"]
+            assert zoning["reference_conditions"] is None
+        else:
+            assert zoning["reference_standards"]["Rear setback"] == 30
+    assert all(c["status"] == "no mapped intersection" for c in result["constraints"])
+
+
+@pytest.mark.anyio
 async def test_polygon_sales_candidates_use_same_area_and_property_type():
     sold = (date.today() - timedelta(days=90)).strftime('%Y%m%d')
     attrs = {'CITY': 'CHICOPEE', 'LOC_ID': 'candidate', 'MAP_PAR_ID': '2', 'SITE_ADDR': 'Test St', 'LS_DATE': sold, 'LS_PRICE': 300000, 'RES_AREA': 1200, 'BLD_AREA': 2400, 'USE_DESC': 'Single Family Residential'}

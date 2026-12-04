@@ -18,6 +18,30 @@ or allows a pro forma to pass its evidence checks.
   and zoning GFA are not interchangeable. The Boston Article 51 example in regression tests is not enabled
   for live parcels without precise scope and overlay/exemption verification.
 
+### Boston Allston–Brighton proof of scope (not a live density rule)
+
+Boston's current GIS returns lowercase field names. District coverage must bind
+the article, neighborhood and subdistrict, not just a short name shared by
+separate zoning articles. Verified municipal geometry recovered Article 51
+3F-5000 at 152, 148 and 144 Strathmore Road, while 160 Strathmore Road was MFR-1.
+City assessor lot observations at 152 (8,000 sq ft) and 148 (6,768 sq ft) bracket
+the published 7,500 sq ft threshold, but do not establish either site's legal
+lot area or project unit yield.
+
+The City's published [Table D](https://www.bostonplans.org/getattachment/219fb7a1-90ac-4f11-81dc-14ecd99bddda#page=101)
+has separate rows for attached forms and other dwellings. In 3F-5000 the
+other-dwelling row starts at 5,000 sq ft for one or two units, plus 2,500 for a
+third, before other constraints. [Section 51-7](https://www.bostonplans.org/getattachment/0579df91-224e-4dde-8fbb-fecc84988332#page=4)
+limits a single building to three units, regardless of area arithmetic; that
+is not a parcel-wide entitlement. The City's [April 2026 hearing agenda](https://www.boston.gov/sites/default/files/file/2026/03/ZBA%204.7.2026%20Agenda%20w.%20Advisory.pdf#page=3)
+identified both additional lot-area and separate use, open-space, dimensional,
+parking and multiple-building issues with a six-unit proposal at 140 Strathmore,
+associated with 1863 Commonwealth. The agenda is not a final decision and its
+application-lot acreage is not the assessor measurement. Continue to require
+applicable ordinance edition and overlays, building type, lawful lot geometry
+and independent current occupancy evidence before a live result. No lot-area
+divisor, building count or approved unit count follows from a GIS label.
+
 For a detached triple-decker in Somerville NR, the City's adopted Ord. 2023-23
 redline in [File 23-1198](https://somervillema.legistar.com/View.ashx?GUID=92451B2E-15F8-4E7E-BC43-4AF8FC152038&ID=12473641&M=F#page=21)
 leaves the driveway-based 34 or 36 ft lot-width standards but strikes the old
