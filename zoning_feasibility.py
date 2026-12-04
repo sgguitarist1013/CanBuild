@@ -1,4 +1,5 @@
 """A source-linked zoning screen, independent of financial release gates."""
+import re
 from municipal_zoning import CAMBRIDGE_OVERLAY_SOURCE, SOMERVILLE_PARCEL_SCREENS
 
 SOM_OVERLAY = SOMERVILLE_PARCEL_SCREENS[0][1]
@@ -7,6 +8,41 @@ CAM_AHO = "https://www.cambridgema.gov/cdd/housing/housingdevelopment/aho"
 SOM_AH = ("https://online.encodeplus.com/regs/somerville-ma/doclibrary.aspx"
           "?id=97ec2981-fdc2-407a-b6fb-8b75157f0a29#page=2")
 CAM_HARVARD = "https://library.municode.com/ma/cambridge/codes/zoning_ordinance?nodeId=ZOOR_ART20.000OVDI_20.50HASQ"
+CAM_MAPS = "https://www.cambridgema.gov/cdd/zoninganddevelopment/zoning/maps"
+CAM_OVERLAY_DISTRICTS = "https://library.municode.com/ma/cambridge/codes/zoning_ordinance?nodeId=ZOOR_ART20.000OVDI"
+CAM_CENTRAL = "https://www.cambridgema.gov/cdd/zoninganddevelopment/advcomms/centraladvcomm"
+CAM_ECCE = "https://library.municode.com/ma/cambridge/ordinances/zoning_ordinance?nodeId=1372470"
+CAM_OVERLAY_REFERENCES = {
+    ("harvard square", "20.50"): (
+        "Article 20.50 can change dimensional limits and trigger additional development review.", CAM_HARVARD),
+    ("harvard square overlay district", "20.50"): (
+        "Article 20.50 can change dimensional limits and trigger additional development review.", CAM_HARVARD),
+    ("basement housing", "20.600"): (
+        "Some existing multifamily buildings can seek a special permit for new basement units. A map match is not permission; building and use criteria must be met.", CAM_MAPS),
+    ("central square", "20.300"): (
+        "Central Square has additional development-review and design rules. The Advisory Committee reviews and comments on applicable proposals.", CAM_CENTRAL),
+    ("central square / mass and main", "20.307"): (
+        "Both areas are mapped. Central Square review still matters; the Mass and Main mixed-income path can change dimensional standards only subject to its special-permit and affordability rules.", CAM_OVERLAY_DISTRICTS),
+    ("eastern cambridge housing overlay (echo)", "20.40"): (
+        "ECHO can change residential development rules and permitted heights; check the separate height map and underlying district before using a height or floor-area number.", CAM_OVERLAY_DISTRICTS),
+    ("east cambridge community enhancement (ecce)", "20.1200"): (
+        "The Planning Board can grant project-specific dimensional changes through an ECCE special permit; this is not a by-right increase.", CAM_ECCE),
+    ("echo / ecce", "20.1200"): (
+        "Both overlays are mapped. A project subject to an ECCE overlay special permit does not use the ECHO provisions; do not combine the two allowances.", CAM_ECCE),
+    ("prospect street", "20.200"): (
+        "Additional dimensional and review standards can apply along Prospect Street. Check the project and frontage before relying on the base envelope.", CAM_OVERLAY_DISTRICTS),
+}
+
+
+def cambridge_mapped_overlay_effect(hit):
+    if hit.get("intersection") not in {"part", "most_or_all"}:
+        return {}
+    article = re.fullmatch(r"(?:section\s+)?(20\.\d+)", str(hit.get("article") or "").strip().lower())
+    if not article:
+        return {}
+    key = (" ".join(str(hit.get("name") or "").lower().split()), article[1])
+    detail = CAM_OVERLAY_REFERENCES.get(key)
+    return {"effect": detail[0], "rule_url": detail[1]} if detail else {}
 
 
 def first_pass(municipality, public, raw_constraints):
@@ -27,10 +63,7 @@ def first_pass(municipality, public, raw_constraints):
                      status=state if state in {"mapped_intersections", "none_in_this_layer", "unavailable"} else "not_checked")
         for hit in mapped.get("intersections", []) if state == "mapped_intersections" else []:
             item = {k: hit[k] for k in ("name", "article", "intersection") if k in hit}
-            if (str(hit.get("name")).strip().lower() in {"harvard square", "harvard square overlay district"}
-                    and hit.get("intersection") in {"part", "most_or_all"}):
-                item.update(effect="Article 20.50 can change dimensional limits and trigger additional development review.",
-                            rule_url=CAM_HARVARD)
+            item.update(cambridge_mapped_overlay_effect(hit))
             layer["mapped_overlays"].append(item)
         paths.append({"name": "100% Affordable Housing Overlay · §11.207",
                       "summary": "Separate citywide rules for permanently affordable projects. It can change dimensional and review standards; do not apply its allowances to a market-rate concept.",

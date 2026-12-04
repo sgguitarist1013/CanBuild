@@ -56,3 +56,15 @@ def test_no_zoning_screen_from_provisional_address_or_no_confirmed_map():
     d["parcel_record"]["match"] = "verified_address"
     d["mapped_zoning"] = {}
     assert first_pass("SOMERVILLE", d, []) is None
+
+
+def test_compound_cambridge_overlay_does_not_stack_entitlements():
+    from zoning_feasibility import cambridge_mapped_overlay_effect
+    exact = {"name": "ECHO / ECCE", "article": "Section 20.1200", "intersection": "most_or_all"}
+    assert "does not use the ECHO provisions" in cambridge_mapped_overlay_effect(exact)["effect"]
+    for change in ({"name": "Grand Junction Pathway / ECHO"}, {"article": "Section 20.40"},
+                   {"intersection": "boundary_or_sliver"}, {"article": None}):
+        assert cambridge_mapped_overlay_effect({**exact, **change}) == {}
+    assert "special permit" in cambridge_mapped_overlay_effect({
+        "name": "Basement Housing", "article": "Section 20.600", "intersection": "part",
+    })["effect"]
