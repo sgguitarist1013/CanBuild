@@ -200,3 +200,42 @@ components, not measured project space or current lawful occupancy.
   also 34% larger than the 900-sq-ft target, outside the 15% band.
   No current title or sale terms reviewed; keep it out of the first-sale
   cohort. No verified pricing added.
+
+### December 4: adjacent transfer with a public acquisition flag
+
+**149 Willow Street (36-12)** is very close to 21–23 Hunting but not a
+like-for-like as-is or finished-condo comparable. The
+[exact Cambridge FY27 assessor row](https://data.cambridgema.gov/resource/4xjz-zvc9.json?%24where=map_lot%3D%2736-12%27&%24select=map_lot%2Caddress%2Cinterior_livingarea%2Csaleprice%2Csaledate%2Cbook_page)
+reports 4,099 living sq ft (more than twice Hunting's 2,040),
+May 29, 2026, consideration $2,511,600, and 85670/156. The
+[Commonwealth's Central Register notice](https://www.sec.state.ma.us/PublicationSubscriptionPublic/Subscriber/GetPDF.aspx?a=dgCzc7tJkEMKqiM4z9tJBLcXRCvbmJqhEAyYjbYAPEw%3D&b=jlMwmzJuKePCm+JzU0ILLQ%3D%3D#page=124)
+identifies a public-related proposed purchase by Essex Street Management
+through the Cambridge Housing Authority for the same address and
+identical appraised amount. The [Authority's subsequent renovation bid](https://cambridge-housing.org/bid/property-renovation-2-bedroom-to-3-bedroom-149-willow-street-cambridge-ma-02139/)
+is independent property-specific context, not a recorded conveyance. An
+MLS feed calls June 1 the sale date; do not collapse that to the assessor's
+May 29. Leave the transaction out of the market cohort without the
+actual recorded deed and terms. The notice is not proof of consideration,
+current restrictions, or any legal condition at 21–23 Hunting.
+
+Other near-address checks: **133–135 Willow Unit 2 (36-16-2)** is close
+and 835 assessor living sq ft, but the City reports a nominal 2013
+transfer, 62382/343, an 1873 building, and a 2023 permit for two
+replacement windows only. It is not a current finished new-build sale.
+**22 Hunting Unit 2 (36-41-2)** has a 2025 City transfer (174/169), but
+715 assessor living sq ft and two bedrooms, outside the 900-sq-ft
+two-bedroom band. Its small book/page-like reference alone does not
+identify a Registry division or instrument. The 1,040-sq-ft Unit 1
+is three-bedroom and outside the 900 band; the 1,225-sq-ft Unit 3 is
+larger and its City transfer is nominal. These are separate units and
+should not be counted as independent projects.
+
+The [MassGIS LA3 map's public ArcGIS layer](https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/LA3_Sales_Parcels_gdb/FeatureServer/0)
+returned a statewide range of July 1, 2021 to June 30, 2022, and
+Cambridge rows through December 31, 2021. The source name does not mean it
+is a live closing feed; no current comp or door-to-door pricing was
+derived from it. At 145 Willow, brokerage feeds still do not reconcile
+Unit 2's $1.1M Jan. 31, 2025 marketed close with the assessor's
+nominal April 11 transfer. The Unit 1 City/market price agreement and
+26-sq-ft City area-basis difference remain research evidence only;
+the recorded instrument was not opened on this pass.
