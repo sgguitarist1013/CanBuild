@@ -1,3 +1,4 @@
+import asyncio
 from unittest.mock import AsyncMock
 
 import httpx
@@ -99,3 +100,48 @@ def test_conflicting_municipalities_require_a_more_specific_address(mock_census)
     response = TestClient(server.app).get("/api/property", params={"address": "367 Main St, MA"})
     assert response.status_code == 409
     assert "multiple municipalities" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("wait_for_sales", [False, True])
+def test_slow_assessor_sales_dont_delay_or_unlock_zoning(monkeypatch, mock_census, wait_for_sales):
+    mock_census([census_match("CHICOPEE", "Chicopee city", "Chicopee")])
+    parcel = {"parcel_number": "test-lot", "loc_id": "test-lot", "assessor_site_address": "367 Main St",
+              "fiscal_year": 2026}
+    monkeypatch.setattr(server, "resolve_parcel", AsyncMock(return_value=(parcel, {"use_description": "Single Family"}, None)))
+    monkeypatch.setattr(server.municipal_zoning, "lookup", AsyncMock(return_value={
+        "zoning": {"district": "ResB", "source_url": "https://www.chicopeema.gov/",
+                   "match_method": "At least 98% selected-parcel polygon coverage", "snapshot_note": "Unverified amendments"},
+        "constraints": [], "review": None,
+    }))
+    monkeypatch.setattr(server.municipal_zoning, "multifamily_screen", AsyncMock(return_value={}))
+    monkeypatch.setattr(server, "search_zoning_sources", AsyncMock(return_value={}))
+    monkeypatch.setattr(server, "queue_registry_review", lambda *args: None)
+    monkeypatch.setattr(server, "PROPERTY_ASSESSOR_SALES_WAIT_SECONDS", .001)
+    observed = {}
+    guard = server.guard_report
+
+    def capture(report):
+        observed["sales"] = report["sales_research"]
+        return guard(report)
+
+    async def slow_sales(*args):
+        try:
+            await asyncio.sleep(.03)
+            observed["completed"] = True
+            return {"status": "Test source finished", "candidates": []}
+        except asyncio.CancelledError:
+            observed["cancelled"] = True
+            raise
+
+    monkeypatch.setattr(server, "guard_report", capture)
+    monkeypatch.setattr(server.ma_sales, "search", slow_sales)
+    response = TestClient(server.app).get("/api/property", params={"address": "367 Main St, Chicopee, MA",
+                                                                  "wait_for_sales": wait_for_sales})
+    assert response.status_code == 200
+    assert response.json()["mapped_zoning"]["district"] == "ResB"
+    assert response.json()["ready"] is False
+    assert "as_is_market_range" not in response.json()
+    if wait_for_sales:
+        assert observed["completed"] and observed["sales"]["status"] == "Test source finished"
+    else:
+        assert observed["cancelled"] and observed["sales"]["truncated"]

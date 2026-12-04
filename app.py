@@ -41,6 +41,7 @@ configure_monitoring()
 ROOT=Path(__file__).parent
 VERSION = "0.16.13"
 PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
+PROPERTY_ASSESSOR_SALES_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
 app.mount("/static",StaticFiles(directory=ROOT/"static"),name="static")
 CENSUS="https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress"
@@ -323,7 +324,8 @@ def municipality_for_match(match):
 
 
 @app.get("/api/property")
-async def property_lookup(address:str=Query(min_length=5,max_length=240), boston_pid:str|None=Query(default=None,pattern=r"^\d{10}$")):
+async def property_lookup(address:str=Query(min_length=5,max_length=240), boston_pid:str|None=Query(default=None,pattern=r"^\d{10}$"),
+                          wait_for_sales:bool=False):
     address=normalize_address(re.sub(r",\s*(?:USA|United States(?: of America)?)\s*$", "", address, flags=re.I))
     if not re.search(r"\b(MA|Massachusetts)\b",address,re.I): address=address.rstrip(", ") + ", MA"
     result={"query":address,"checked_at":now(),"parcel_candidates":[],"sales_research":{"status":"Sales connector not configured for this municipality","candidates":[]},"address":None,"coordinates":None,"parcel":None,"zoning":None,"existing_building":None,"zoning_potential":None,"recommendations":[],"constraints":[],"zoning_review":None,"verification":{"address":"unverified","parcel":"unverified","assessor":"not matched","zoning":"unverified","amendments":"not checked"},"warnings":[],"sources":[SOURCES[0].copy()]}
@@ -505,6 +507,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                     result["existing_building"] = municipal_building
                     result["verification"]["assessor"] = "Somerville municipal GIS assessor attributes; ownership and dwelling count unconfirmed"
         sales_task = None
+        generic_sales = False
         if parts.get("city","").upper()=="BOSTON":
             result["sources"].insert(0, {"name": "Boston municipal assessor FY2026 and recorded sales", "url": boston.SOURCE})
             try:
@@ -537,6 +540,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 client, lon, lat, result["parcel"], result["existing_building"],
             ))
         elif result.get("parcel") and result.get("existing_building") and result["verification"]["assessor"] != "Assessor record unconfirmed":
+            generic_sales = True
             sales_task = asyncio.create_task(ma_sales.search(
                 client, lon, lat, parts.get("city"), result["parcel"], result.get("existing_building"),
             ))
@@ -600,10 +604,20 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 result["whole_parcel_sales_screen"] = {"source_url": somerville.GIS, "status": "unavailable"}
         if sales_task:
             try:
-                result["sales_research"] = await sales_task
+                # The general MassGIS feed provides leads, not the missing
+                # attributes that qualify a valuation. Give it time alongside
+                # other checks, but don't hold the zoning response for a long
+                # tail unless the caller explicitly wants the full search.
+                if generic_sales and not wait_for_sales:
+                    result["sales_research"] = await asyncio.wait_for(sales_task, PROPERTY_ASSESSOR_SALES_WAIT_SECONDS)
+                else:
+                    result["sales_research"] = await sales_task
                 subject_transfer = result["sales_research"].pop("subject_transfer", None)
                 if subject_transfer and result.get("parcel"):
                     result["parcel"]["last_transfer"] = subject_transfer
+            except TimeoutError:
+                result["sales_research"] = {"status": "The assessor sale search did not finish before the zoning report",
+                                            "candidates": [], "truncated": True}
             except (httpx.HTTPError, ValueError, TypeError):
                 result["sales_research"] = {"status": "Comparable sales service temporarily unavailable", "candidates": []}
     zoning = result.get('zoning') or {}
