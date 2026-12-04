@@ -490,6 +490,15 @@ def test_cambridge_city_cost_references_are_separate_from_underwriting():
     assert [r["usd"] for r in reference["parking_cost_per_space"]] == [15000,55000,85000]
     assert reference["soft_cost_pct_of_hard"] == 15
     assert reference["building_fee_reference"]["small_residential_max_units"] == 3
+    local = reference["nearby_permit_reference"]
+    assert (local["parcel_number"], local["dwellings"], local["stories"], local["gross_sqft"]) == ("79-15", 9, 3, 9995)
+    assert (local["construction_declared_usd"], local["demolition_declared_usd"]) == (2150000, 45000)
+    assert local["basis"] == "nearby_permit_declared_cost_not_subject_estimate"
+    for wrong in ("84-56", "36-130"):
+        modified = {**raw, "parcel": {**raw["parcel"], "parcel_number": wrong}}
+        assert "nearby_permit_reference" not in public_report(modified)["market_cost_reference"]
+    modified = {**raw, "parcel": {**raw["parcel"], "assessor_site_address": "21 Hunting Place"}}
+    assert "nearby_permit_reference" not in public_report(modified)["market_cost_reference"]
     assert "renovation_permit_reference" in result
     assert not result["ready"] and "redevelopment" not in result
 

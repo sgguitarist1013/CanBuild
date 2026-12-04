@@ -127,8 +127,30 @@ _CAMBRIDGE_NEW = {
 }
 
 
-def cambridge_new_construction_reference():
-    return deepcopy(_CAMBRIDGE_NEW)
+def cambridge_new_construction_reference(parcel_number=None, civic_address=None):
+    """Keep a manually reconciled local permit separate from model inputs."""
+    from cambridge_parcels import split_address
+
+    result = deepcopy(_CAMBRIDGE_NEW)
+    n, name = split_address(str(civic_address or "").split(",", 1)[0])
+    if parcel_number == "36-13" and n in {"21-23", "21", "23"} and name == ["HUNTING", "STREET"]:
+        result["nearby_permit_reference"] = {
+            "basis": "nearby_permit_declared_cost_not_subject_estimate",
+            "address": "307 Columbia St",
+            "parcel_number": "79-15",
+            "distance_miles": 0.309,
+            "new_build_permit_id": "1202812",
+            "issued_on": "2026-06-17",
+            "stories": 3,
+            "dwellings": 9,
+            "gross_sqft": 9995,
+            "construction_declared_usd": 2150000,
+            "demolition_declared_usd": 45000,
+            "construction_url": "https://data.cambridgema.gov/resource/9qm7-wbdc.json?%24where=id%3D%271202812%27",
+            "demolition_url": "https://data.cambridgema.gov/resource/kcfi-ackv.json?%24where=id%3D%271175967%27",
+            "scope": "Wood-frame new construction on a raised slab, with no basement or vehicle parking.",
+        }
+    return result
 
 
 _SOMERVILLE_CONVERSION = {

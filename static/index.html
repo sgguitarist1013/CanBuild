@@ -66,7 +66,7 @@
 <p id="partialAssessorBuildingTotals" hidden></p><ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
 <div id="partialValue" hidden></div>
 <details id="partialCostReference" class="small" hidden><summary>Local construction and holding cost references</summary>
-<div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostParking" hidden></p><p id="partialCostSource"></p><p id="partialCostFees" hidden></p></div>
+<div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostParking" hidden></p><p id="partialCostSource"></p><p id="partialCostFees" hidden></p><p id="partialNearbyNewBuild" hidden></p></div>
 <p id="partialExistingTaxReference" hidden></p>
 <div id="partialRenovationReference" hidden><h3>Historical renovation permit examples</h3>
 <p>These are approximate values from selected city permit records, not final costs, a current bid, or a budget for this property. Each covers a different scope; the permitted work area and all-in costs are not shown here.</p>
@@ -1378,9 +1378,9 @@ function renderPartial(report) {
   costCard.open=false;
   costRates.replaceChildren();
   $('partialCostSource').replaceChildren();
-  const costParking=$('partialCostParking'),costFees=$('partialCostFees');
-  costParking.replaceChildren();costFees.replaceChildren();
-  costParking.hidden=true;costFees.hidden=true;
+  const costParking=$('partialCostParking'),costFees=$('partialCostFees'),nearbyBuild=$('partialNearbyNewBuild');
+  costParking.replaceChildren();costFees.replaceChildren();nearbyBuild.replaceChildren();
+  costParking.hidden=true;costFees.hidden=true;nearbyBuild.hidden=true;
   $('partialNewConstruction').hidden=!cost;
   if(cost){
     $('partialCostContext').textContent='Citywide new-construction study published '+cost.published+
@@ -1397,6 +1397,17 @@ function renderPartial(report) {
       costParking.textContent='Separate study inputs per parking space: '+
         cost.parking_cost_per_space.map(row=>row.type+' '+money(row.usd)).join(' · ')+
         '. These do not show whether parking fits or is required.';
+    }
+    const permit=cost.nearby_permit_reference;
+    if(permit?.basis==='nearby_permit_declared_cost_not_subject_estimate'){
+      nearbyBuild.hidden=false;
+      nearbyBuild.textContent=permit.address+' (about '+permit.distance_miles.toFixed(2)+' mi away): '+
+        permit.dwellings+' units, '+permit.stories+' stories, '+fmt(permit.gross_sqft)+' gross sq ft. '+
+        permit.scope+' The June 2026 new-build permit declares '+money(permit.construction_declared_usd)+
+        '; a separate demolition permit declares '+money(permit.demolition_declared_usd)+
+        '. Do not add these figures or assume final costs or a price for this property. ';
+      permitLink(nearbyBuild,'City new-build permit '+permit.new_build_permit_id,permit.construction_url);
+      permitLink(nearbyBuild,'Separate City demolition permit',permit.demolition_url);
     }
     const fee=cost.building_fee_reference;
     if(fee){

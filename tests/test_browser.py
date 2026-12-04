@@ -1023,7 +1023,7 @@ def test_exact_cambridge_flood_levels_load_only_when_development_checks_open(pag
 
 def test_cambridge_public_cost_rates_are_not_a_parcel_budget(page, app_url):
     from construction_references import cambridge_new_construction_reference
-    payload = {"ready": False, "market_cost_reference": cambridge_new_construction_reference(),
+    payload = {"ready": False, "market_cost_reference": cambridge_new_construction_reference("36-13", "21-23 Hunting St"),
                "parcel_record": {"parcel_number": "36-13", "assessor_site_address": "21-23 HUNTING ST",
                                  "match": "verified_address", "source": "City parcel map"}}
     page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
@@ -1039,6 +1039,11 @@ def test_cambridge_public_cost_rates_are_not_a_parcel_budget(page, app_url):
     expect(costs).to_contain_text("not a range, a current bid, or a budget for this property")
     expect(costs).to_contain_text("$20 per $1,000 of declared construction cost")
     expect(costs.get_by_role("link", name="City building fee schedule")).to_be_visible()
+    expect(costs).to_contain_text("307 Columbia St (about 0.31 mi away): 9 units, 3 stories")
+    expect(costs).to_contain_text("new-build permit declares $2,150,000")
+    expect(costs).to_contain_text("separate demolition permit declares $45,000")
+    expect(costs).to_contain_text("Do not add these figures")
+    expect(costs.get_by_role("link", name="City new-build permit 1202812")).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
 
 
