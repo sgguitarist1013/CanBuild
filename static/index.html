@@ -1360,19 +1360,19 @@ function renderPartial(report) {
         [['City water service inventory',line.source_url]]);
     }
   }
-  const cottage=report.nearby_cottage_scope_reference;
-  if(cottage?.basis==='separate_neighbor_project_scopes_not_subject_estimate'){
-    pathCheck(cottage.address+' (about '+cottage.distance_miles.toFixed(2)+' mi away): the City’s new cottage permit declares '+
-      money(cottage.cottage_permit.declared_usd)+'. A separately issued foundation-only permit declares '+
-      money(cottage.foundation_permit.declared_usd)+'. Do not add the amounts or treat either as a project budget. '+
-      'The City indexes the cottage occupancy certificate as issued on '+cottage.cottage_occupancy_index.issued_on+
+  const nearbyCottage=report.nearby_cottage_scope_reference;
+  if(nearbyCottage?.basis==='separate_neighbor_project_scopes_not_subject_estimate'){
+    pathCheck(nearbyCottage.address+' (about '+nearbyCottage.distance_miles.toFixed(2)+' mi away): the City’s new cottage permit declares '+
+      money(nearbyCottage.cottage_permit.declared_usd)+'. A separately issued foundation-only permit declares '+
+      money(nearbyCottage.foundation_permit.declared_usd)+'. Do not add the amounts or treat either as a project budget. '+
+      'The City indexes the cottage occupancy certificate as issued on '+nearbyCottage.cottage_occupancy_index.issued_on+
       '; that entry does not cover the main building.',
-      [['City cottage permit',cottage.cottage_permit.source_url],['Separate City foundation permit',cottage.foundation_permit.source_url],
-      ['Cottage occupancy index',cottage.cottage_occupancy_index.source_url],['Separate main-building occupancy index',cottage.main_occupancy_index.source_url]]);
-    pathCheck(cottage.address+': the Condo Review Board voted for a courtesy permit for the cottage on '+
-      cottage.condo_board_vote.voted_on+'. The main building had separate votes. The minutes do not verify the unit deed, sale terms or a conversion path for this property. '+
-      cottage.market_context.note+' Not a pricing comparable for the existing rear building.',
-      [['City Condo Review Board vote',cottage.condo_board_vote.source_url],['Public listing for size comparison only',cottage.market_context.source_url]]);
+      [['City cottage permit',nearbyCottage.cottage_permit.source_url],['Separate City foundation permit',nearbyCottage.foundation_permit.source_url],
+      ['Cottage occupancy index',nearbyCottage.cottage_occupancy_index.source_url],['Separate main-building occupancy index',nearbyCottage.main_occupancy_index.source_url]]);
+    pathCheck(nearbyCottage.address+': the Condo Review Board voted for a courtesy permit for the cottage on '+
+      nearbyCottage.condo_board_vote.voted_on+'. The main building had separate votes. The minutes do not verify the unit deed, sale terms or a conversion path for this property. '+
+      nearbyCottage.market_context.note+' Not a pricing comparable for the existing rear building.',
+      [['City Condo Review Board vote',nearbyCottage.condo_board_vote.source_url],['Public listing for size comparison only',nearbyCottage.market_context.source_url]]);
   }
   const conversion=report.somerville_conversion_reference;
   if(conversion?.basis==='city_process_and_dated_fee_reference_not_parcel_cost'){
