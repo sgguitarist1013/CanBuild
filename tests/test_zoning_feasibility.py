@@ -92,3 +92,46 @@ def test_connected_city_zoning_layers_keep_distinct_failure_and_overlap():
     springfield = first_pass("SPRINGFIELD", d, [{"source_url": SPRINGFIELD + "/32",
                                                  "status": "mapped intersection"}])
     assert all(row["source_url"] != SPRINGFIELD + "/32" for row in springfield["geographic_layer_checks"])
+
+
+def test_brookline_matches_municipal_layers_and_withholds_split_district():
+    import asyncio
+    import httpx
+    from shapely.geometry import box
+    from municipal_zoning import BROOKLINE, lookup, to_ground
+
+    extent = (0, 0, 100, 100)
+    parcel = to_ground(box(*extent), 42)
+
+    def fixture(bounds, zone):
+        return {"attributes": {"ZONECLASS": zone, "ZONEDESC": "A municipal zoning label"},
+                "geometry": {"rings": [list(box(*bounds).exterior.coords)]}}
+
+    async def check(split, overlay_result):
+        def handler(request):
+            assert request.url.host == "gis.brooklinema.gov"
+            if request.url.path.endswith("/9/query"):
+                assert request.url.params["returnGeometry"] == "true"
+                rows = ([fixture((0, 0, 50, 100), "M-1.5"),
+                         fixture((50, 0, 100, 100), "G-2.0")] if split else
+                        [fixture(extent, "M-1.5")])
+            else:
+                assert request.url.path.endswith("/10/query")
+                assert request.url.params["returnGeometry"] == "false"
+                rows = overlay_result
+            return httpx.Response(200, json={"features": rows})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await lookup(client, "Brookline", parcel, 42, {})
+
+    names = ["MBTA-CA MULTIFAMILY OVERLAY DISTRICT", "TRANSIT PARKING OVERLAY DISTRICT (TPOD)"]
+    good = asyncio.run(check(False, [{"attributes": {"ZONEDESC": x}} for x in names]))
+    assert good["zoning"]["district"] == "M-1.5" and not good["zoning"]["current_amendments_verified"]
+    assert good["coverage"]["base_map_status"] == "municipal_snapshot"
+    out = first_pass("BROOKLINE", evidence("M-1.5", None), good["constraints"])
+    layer = out["geographic_layer_checks"][0]
+    assert layer["source_url"] == BROOKLINE + "/10"
+    assert "as-of-right path" in layer["mapped_overlays"][0]["effect"]
+    assert "was not moved" in layer["mapped_overlays"][1]["effect"]
+    assert asyncio.run(check(False, []))["constraints"][0]["status"] == "no mapped intersection"
+    assert asyncio.run(check(True, []))["zoning"] is None

@@ -74,6 +74,7 @@ SMART_GROWTH_SOURCE = "https://www.mass.gov/info-details/chapter-40r-smart-growt
 SMART_GROWTH_DISTRICTS = json.loads((Path(__file__).parent / "docs/massachusetts_40r_districts.json").read_text())
 
 ARLINGTON = "https://services2.arcgis.com/s1Sh73K7qtP9JdrG/arcgis/rest/services/Zoning_and_Overlay_Districts/FeatureServer"
+BROOKLINE = "https://gis.brooklinema.gov/server/rest/services/Planning/FeatureServer"
 NORTHAMPTON = "https://services3.arcgis.com/rXBMAZhnkewHZIaE/arcgis/rest/services/Northampton_Zoning_and_Overlays_WFL2/FeatureServer"
 NEWTON = "https://gisweb.newtonma.gov/server/rest/services/Data/MapServer"
 WORCESTER = "https://services1.arcgis.com/j8dqo2DJE7mVUBU1/arcgis/rest/services"
@@ -87,6 +88,14 @@ NMCOG_TOWNS = ("BILLERICA", "CHELMSFORD", "DRACUT", "DUNSTABLE", "LOWELL", "PEPP
 
 # New snapshot connectors can be added with verified layer IDs and fields.
 SNAPSHOT_CONNECTORS = {
+    "BROOKLINE": {
+        "base": BROOKLINE + "/9", "field": "ZONECLASS", "description_field": "ZONEDESC",
+        "updated": None, "screens": [("Brookline zoning overlays", BROOKLINE + "/10", "ZONEDESC")],
+        "map_url": "https://www.brooklinema.gov/1480/Find-Property-Information",
+        "code_url": "https://www.brooklinema.gov/1479/Zoning-By-Laws-and-Guidelines",
+        "priority": 2, "reason": "High-value infill and transit corridor redevelopment",
+        "status": "Town interactive GIS base districts and overlays; verify current bylaw amendments and parcel-specific rules",
+    },
     "ARLINGTON": {
         "base": ARLINGTON + "/1", "field": "ZoneCode", "description_field": "ZoneName",
         "updated": "2025-11-07", "repair_ring": True,

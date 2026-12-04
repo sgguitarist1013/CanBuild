@@ -1,6 +1,6 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
-from municipal_zoning import (BOSTON, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE, NEWTON, REVERE,
+from municipal_zoning import (BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE, NEWTON, REVERE,
                               SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS)
 
 SOM_OVERLAY = SOMERVILLE_PARCEL_SCREENS[0][1]
@@ -53,6 +53,17 @@ CITY_LAYER_REFERENCES = {
         "Newton allows eligible projects to use the overlay or base zoning. Check the mapped tier and project rules before applying overlay allowances.",
         "https://www.newtonma.gov/government/planning/zoning/village-center-overlay-district-vcod"),
 }
+BROOKLINE_RULES = {
+    "COOLIDGE CORNER DESIGN OVERLAY": (
+        "Section 5.09 can require design review for qualifying work or substantial demolition. Check the project scope, exceptions and which approval path applies.",
+        "https://ecode360.com/36313447"),
+    "TRANSIT PARKING OVERLAY DISTRICT (TPOD)": (
+        "Section 6.02 has use-specific parking rules. The November 2026 proposal to eliminate residential minimums was not moved; do not assume zero parking is allowed.",
+        "https://ecode360.com/41671633"),
+    "MBTA-CA MULTIFAMILY OVERLAY DISTRICT": (
+        "The overlay provides an as-of-right path for qualifying multifamily housing. Check the subzone, applicable form standards, affordability and site plan review; no unit count is implied.",
+        "https://www.brooklinema.gov/1479/Zoning-By-Laws-and-Guidelines"),
+}
 
 
 def city_layer_checks(municipality, constraints):
@@ -68,9 +79,14 @@ def city_layer_checks(municipality, constraints):
             labels = list(dict.fromkeys(x.strip() for x in row.get("labels", [])
                          if isinstance(x, str) and 0 < len(x.strip()) <= 120))
             label, effect, rule_url = CITY_LAYER_REFERENCES.get(url, (name, None, None))
-            hits = [{"name": hit, "intersection": "possible_boundary",
-                     **({"effect": effect, "rule_url": rule_url} if effect else {})}
-                    for hit in (labels[:12] or [label])]
+            for hit in labels[:12] or [label]:
+                context = {"name": hit, "intersection": "possible_boundary"}
+                named = BROOKLINE_RULES.get(hit.upper()) if url == BROOKLINE + "/10" else None
+                if named:
+                    context.update(effect=named[0], rule_url=named[1])
+                elif effect:
+                    context.update(effect=effect, rule_url=rule_url)
+                hits.append(context)
         layers.append({"name": name, "source_url": url, "status": status, "mapped_overlays": hits})
     return layers
 
