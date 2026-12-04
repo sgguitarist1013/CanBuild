@@ -67,6 +67,7 @@
 <div id="partialValue" hidden></div>
 <details id="partialCostReference" class="small" hidden><summary>Local construction and holding cost references</summary>
 <div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostParking" hidden></p><p id="partialCostSource"></p><p id="partialCostFees" hidden></p><p id="partialNearbyNewBuild" hidden></p></div>
+<div id="partialCambridgeNewBuildLeads"></div>
 <p id="partialExistingTaxReference" hidden></p>
 <div id="partialRenovationReference" hidden><h3>Historical renovation permit examples</h3>
 <p>These are approximate values from selected city permit records, not final costs, a current bid, or a budget for this property. Each covers a different scope; the permitted work area and all-in costs are not shown here.</p>
@@ -1441,6 +1442,40 @@ function renderPartial(report) {
       renovationList.append(li);
     }
     permitLink(renovationSource,renovation.source_name,renovation.source_url);
+  }
+  const permitLeadSlot=$('partialCambridgeNewBuildLeads');
+  permitLeadSlot.replaceChildren();
+  if(cost&&record?.match==='verified_address'&&record.source==='Cambridge municipal address and parcel GIS'){
+    const details=document.createElement('details'), summary=document.createElement('summary'), list=document.createElement('div'),
+      note=document.createElement('p');
+    summary.textContent='Search nearby small-project permit declarations';
+    note.textContent='Issued Cambridge new-build records within ½ mile: 6–12 units and 7,000–12,000 gross sq ft. These are applicant declarations, not comparable sales, bids, actual costs, or inputs to this property’s budget.';
+    details.append(summary,note,list);permitLeadSlot.append(details);
+    let loaded=false, active=false;
+    details.addEventListener('toggle',async ()=>{
+      if(!details.open||loaded||active)return;
+      active=true;list.textContent='Checking the Cambridge permit index…';
+      try{
+        const params=new URLSearchParams({address:record.assessor_site_address.split(',')[0],parcel:record.parcel_number});
+        const response=await jsonResponse('/api/cambridge/nearby-new-builds?'+params);
+        if(!details.isConnected)return;
+        if(response.status!=='research_only'||response.parcel_number!==record.parcel_number||!Array.isArray(response.entries))throw new Error('City index unavailable');
+        loaded=true;list.replaceChildren();
+        const rows=response.entries.filter(row=>row.permit_id!==cost.nearby_permit_reference?.new_build_permit_id);
+        if(!rows.length){
+          list.textContent=response.entries.length?'No additional exact matches in this search.':'No exact matches found in this search. Index coverage may be incomplete.';
+        }
+        for(const row of rows){
+          const line=document.createElement('p');
+          line.textContent=row.address+' · '+row.distance_miles.toFixed(2)+' mi · '+row.stories+' stories · '+row.dwellings+
+            ' units · '+fmt(row.gross_sqft)+' reported gross sq ft · '+money(row.construction_declared_usd)+
+            ' declared construction cost · issued '+row.issued_on+'. ';
+          permitLink(line,'Cambridge permit '+row.permit_id,row.source_url);list.append(line);
+        }
+      }catch(error){
+        if(details.isConnected)list.textContent='The City permit index did not load. Close and reopen to try again.';
+      }finally{active=false;}
+    });
   }
   const market=report.as_is_market_range, value=$('partialValue');
   const cityAreas=report.cambridge_assessor_areas, cityAreaLine=$('partialCambridgeAreas');

@@ -1249,3 +1249,35 @@ def test_somerville_occupancy_chronology_is_not_a_current_count(page, app_url):
     expect(index).to_contain_text("CO25-000179 as a later conversion to 1-family")
     expect(index).to_contain_text("Do not add them")
     expect(page.locator("#partialChecks")).to_contain_text("Verify existing buildings and lawful dwelling units")
+
+
+def test_nearby_cambridge_permit_search_is_lazy_and_not_underwriting(page, app_url):
+    from construction_references import cambridge_new_construction_reference
+    from cambridge_new_build_leads import API
+
+    payload = {"ready": False, "market_cost_reference": cambridge_new_construction_reference("36-13", "21-23 Hunting St"),
+               "parcel_record": {"parcel_number": "36-13", "assessor_site_address": "21-23 Hunting St",
+                                 "match": "verified_address", "source": "Cambridge municipal address and parcel GIS"}}
+    hits = []
+    def lookup(route):
+        hits.append(route.request.url)
+        row = {"permit_id": "1213857", "address": "51 Porter St", "distance_miles": .093, "stories": 3,
+               "dwellings": 9, "gross_sqft": 9998, "construction_declared_usd": 2268600,
+               "issued_on": "2026-09-14", "source_url": API + "?id=1213857"}
+        route.fulfill(json={"status": "research_only", "parcel_number": "36-13", "entries": [row]})
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.route("**/api/cambridge/nearby-new-builds?*", lookup)
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("21-23 Hunting St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    costs = page.locator("#partialCostReference")
+    costs.locator(":scope > summary").click()
+    assert not hits
+    costs.get_by_text("Search nearby small-project permit declarations").click()
+    expect(costs).to_contain_text("51 Porter St · 0.09 mi · 3 stories · 9 units")
+    expect(costs).to_contain_text("$2,268,600 declared construction cost")
+    expect(costs).to_contain_text("not comparable sales, bids, actual costs, or inputs")
+    expect(costs.get_by_role("link", name="Cambridge permit 1213857")).to_be_visible()
+    assert len(hits) == 1 and "parcel=36-13" in hits[0]
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

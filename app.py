@@ -18,6 +18,7 @@ from parcel_engine import resolve_parcel, conceptual_massing, normalize_address,
 import boston
 import cambridge_condo_leads
 import cambridge_flood
+import cambridge_new_build_leads
 import cambridge_parcels
 import ma_sales
 import municipal_zoning
@@ -243,6 +244,23 @@ async def cambridge_nearby_condo_research(address: str = Query(min_length=3, max
             if not cambridge_condo_leads.hunting_research_targets(parcel, label):
                 return empty
             return await cambridge_condo_leads.hunting_public_research(client, parcel, label, lat, lon)
+    except (httpx.HTTPError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
+        return empty
+
+
+@app.get("/api/cambridge/nearby-new-builds")
+async def cambridge_nearby_new_builds(address: str = Query(min_length=3, max_length=180),
+                                    parcel: str = Query(pattern="^" + cambridge_new_build_leads.LOT + "$")):
+    empty = {"status": "unavailable", "source_url": cambridge_new_build_leads.SOURCE, "entries": []}
+    if "," in address:
+        return empty
+    try:
+        async with asyncio.timeout(20), httpx.AsyncClient() as client:
+            match = await cambridge_parcels.lookup(client, address + ", Cambridge, MA")
+            if not match or match[0].get("parcel_number") != parcel:
+                return empty
+            _, _, _, lon, lat = match
+            return await cambridge_new_build_leads.nearby(client, parcel, lat, lon)
     except (httpx.HTTPError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
         return empty
 
