@@ -147,3 +147,18 @@ def test_nr_base_adopted_redline_does_not_restore_deleted_neighbor_rule():
     assert baseline["principal_buildings_per_lot"] == baseline["accessory_buildings_per_lot"] == 1
     assert rule["maximum_units_in_this_building_type"] == 3
     assert "existing_units" not in rule and "eligible" not in baseline and "max_units_per_lot" not in baseline
+
+
+def test_state_alteration_reference_updates_stale_zoning_link_without_parcel_eligibility():
+    from somerville import nr_base_unit_rule
+
+    reference = nr_base_unit_rule()["building_placement_reference"]
+    rule = reference["state_alteration_reference"]
+    assert rule == {
+        "basis": "2026_chapter_137_section_43_reference_not_entitlement",
+        "effective_date": "2026-07-01",
+        "source_url": "https://www.mass.gov/info-details/mass-general-laws-c40a-ss-6",
+        "enacted_text_url": "https://malegislature.gov/Budget/FY2027/FinalBudget",
+    }
+    assert reference["nonconforming_work_source_url"] == rule["source_url"]
+    assert "eligible" not in rule and "maximum_units" not in rule

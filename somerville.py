@@ -21,7 +21,8 @@ CONDO_PROCESS = "https://www.somervillema.gov/condo-conversion-process"
 AFFORDABLE_OVERLAY_ORDINANCE = "https://mcclibraryfunctions.azurewebsites.us/api/ordinanceDownload/14682/1059787/pdf"
 AFFORDABLE_OVERLAY_ACTION = ("https://somervillema.legistar.com/LegislationDetail.aspx"
                              "?GUID=A062D641-4702-434B-9AFC-B00169E9E478&ID=7927982")
-STATE_NONCONFORMING = "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleVII/Chapter40A/Section6"
+STATE_NONCONFORMING = "https://www.mass.gov/info-details/mass-general-laws-c40a-ss-6"
+STATE_FY27_FINAL = "https://malegislature.gov/Budget/FY2027/FinalBudget"
 ADU_FAQ = "https://www.mass.gov/info-details/accessory-dwelling-unit-adu-faqs"
 CLASSES = {"1010": "Single-family", "1040": "Two-family", "1050": "Three-family",
            "1090": "Multiple houses on one parcel"}
@@ -79,6 +80,12 @@ def nr_base_unit_rule():
             "prior_triple_decker_neighbor_rule": "deleted_in_23_1198",
             "source_url": NR_UNIT_RULE_TEXT + "#page=3",
             "nonconforming_work_source_url": STATE_NONCONFORMING,
+            "state_alteration_reference": {
+                "basis": "2026_chapter_137_section_43_reference_not_entitlement",
+                "effective_date": "2026-07-01",
+                "source_url": STATE_NONCONFORMING,
+                "enacted_text_url": STATE_FY27_FINAL,
+            },
         },
         "local_backyard_cottage_reference": {
             "maximum_dwelling_units_in_building_type": 1,

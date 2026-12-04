@@ -1232,6 +1232,13 @@ function renderPartial(report) {
       'Keeping a lawful existing structure and changing, enlarging or replacing it are different zoning checks. '+
       'Do not carry an existing use, footprint or unit count into a rebuild without checking the project-specific approval path.',
       [['Massachusetts law on existing nonconforming structures and uses',placement.nonconforming_work_source_url]]);
+    const rule=placement.state_alteration_reference;
+    if(rule?.basis==='2026_chapter_137_section_43_reference_not_entitlement'&&rule.effective_date==='2026-07-01'){
+      pathCheck('Alter or extend: since July 1, 2026, Massachusetts allows some work by right when lawful existing structures or residential uses are nonconforming because of lot size or shape, frontage, lot coverage, or floor area ratio. '+
+        'The work must meet current height, story and setback rules. This removes one zoning finding for qualifying work, not the need for permits. '+
+        'It does not by itself establish lawful occupancy, authorize new units or carry an existing footprint into a teardown and rebuild.',
+        [['Updated Massachusetts §6',rule.source_url],['Enacted FY27 budget §43',rule.enacted_text_url]]);
+    }
   }
   const cottage=unitRule?.basis==='principal_building_type'&&unitRule.local_backyard_cottage_reference;
   if(cottage){
