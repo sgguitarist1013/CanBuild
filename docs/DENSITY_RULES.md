@@ -139,3 +139,28 @@ describes citywide review of proposed demolitions involving buildings over
 can delay demolition for 12 months; age is not itself a delay or prohibition.
 The permit and preservation record must be reconciled before pricing a
 rebuild schedule or treating a building as eligible for demolition.
+
+### Somerville Urban Residence apartment building: lot tier, GFA calculation
+
+For exact City-mapped UR parcels, [§3.2.10's published table](https://online.encodeplus.com/regs/somerville-ma/doclibrary.aspx?id=e60bca3d-d8c8-4951-84d0-e7d0655439db#page=5)
+is a base reference for the Apartment Building type, not Apartment House
+or the Neighborhood Residence detached triple-decker. A lot under 5,000
+sq ft uses the 1,500 factor; a lot of 5,000 sq ft or more uses 1,125.
+The 875 alternative requires both Net Zero Ready and LEED Platinum
+Certifiable conditions; the tool does not assume those.
+
+[§2.4.5.b.vii](https://online.encodeplus.com/regs/somerville-ma/ereader/20231004somervillemazoningordinance/files/basic-html/page50.html)
+uses building gross floor area, not lot area, in the numerator. The
+[next page](https://online.encodeplus.com/regs/somerville-ma/ereader/20231004somervillemazoningordinance/files/basic-html/page51.html)
+excludes underground structured parking gross area and above-ground
+structured parking net area, then rounds a fractional result up. Current
+assessed area and an estimated envelope are not the input. The plan
+at [181 Pearl Street](https://s3.amazonaws.com/somervillema-live/s3fs-public/2025-07/PearlSt181_SitePlan_2025-05-05.pdf#page=1)
+independently illustrates the rounding idea (3,572 ÷ 1,500 → 3) in its
+own different district/variance context, not as a UR approval or evidence
+for a particular subject. Test the rule's exact thresholds independently
+from other districts that round down. Display the code basis only, until
+an eligible design, lawful lot size, zoning GFA, building type, later
+amendments and overlay checks are independently supported. Numerator,
+building type and approved occupancy must never be inferred from the
+current assessor count.

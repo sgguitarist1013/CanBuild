@@ -20,9 +20,11 @@ from construction_references import (
     somerville_new_construction_reference,
     somerville_renovation_permit_reference,
 )
-from municipal_zoning import ARLINGTON, CAMBRIDGE_OVERLAY_SOURCE, SOMERVILLE_BUILDINGS, SOMERVILLE_PARCEL_SCREENS
+from municipal_zoning import (ARLINGTON, CAMBRIDGE_OVERLAY_SOURCE, SOMERVILLE_BUILDINGS,
+                              SOMERVILLE_PARCEL_SCREENS, SOMERVILLE_PARCEL_ZONING)
 from somerville_assessor import CARD, comparison_profile, residential_tax_reference
-from zoning_density import arlington_b5_base_reference, cambridge_c1_base_reference
+from zoning_density import (arlington_b5_base_reference, cambridge_c1_base_reference,
+                            somerville_ur_apartment_density_reference)
 from somerville import (
     ADU_FAQ, AFFORDABLE_OVERLAY_ACTION, AFFORDABLE_OVERLAY_ORDINANCE, CONDO_PROCESS,
     DEMO_MAP, DEMO_RULE, GIS as SOMERVILLE_GIS, assessor_map_dimensions, nr_base_unit_rule,
@@ -304,6 +306,9 @@ def public_report(report):
             area = parcel.get("assessor_lot_area_sqft_unrounded") if parcel.get("area_source") == "MassGIS assessor LOT_SIZE" else None
             result["base_zoning_unit_rule"] = arlington_b5_base_reference(area, parcel.get("polygon_area_sqft_unrounded"), overlay)
         if verified and municipality == "SOMERVILLE":
+            if (district == "UR" and zoning.get("source_url") == SOMERVILLE_PARCEL_ZONING
+                    and zoning.get("map_feed") == "city_exact_parcel"):
+                result["base_zoning_unit_rule"] = somerville_ur_apartment_density_reference()
             card = report.get("assessor_building_card") or {}
             source = card.get("source_url") or ""
             if (card.get("parcel_number") == parcel["parcel_number"] and source.startswith(CARD + "?pid=")

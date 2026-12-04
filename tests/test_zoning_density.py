@@ -154,3 +154,42 @@ def test_arlington_base_area_rule_requires_exact_town_district_and_separate_sour
     assert no_overlay["base_zoning_unit_rule"]["screen"] == "overlay_unresolved"
     fallback = public_report({**report, "parcel": {**report["parcel"], "area_source": "GIS estimate"}})
     assert fallback["base_zoning_unit_rule"]["screen"] == "missing_area"
+
+
+def test_somerville_ur_apartment_gfa_rule_uses_lot_tier_and_rounds_up():
+    from zoning_density import somerville_ur_apartment_area_only as count
+
+    options = {"applicable_base_rule_verified": True}
+    assert count("4999.99", 4500, **options) == 3
+    assert count(5000, 4500, **options) == 4
+    assert count(5000, "4500.001", **options) == 5
+    assert count(5000, 4500, **options, energy_and_leed_verified=True) == 6
+    assert count(5000, 4500, **options, energy_and_leed_verified="reported") == 4
+    assert count(5000, 4500) is None
+    assert count(5000, None, **options) is None
+    assert count(True, 4500, **options) is None
+    assert count(5000, "NaN", **options) is None
+
+
+def test_live_ur_base_summary_never_promotes_assessor_area_to_project_gfa():
+    from municipal_zoning import SOMERVILLE_PARCEL_ZONING
+
+    raw = {"parcel": {"parcel_number": "12-A-3", "assessor_site_address": "5 TEST ST",
+                      "assessor_lot_area_sqft_unrounded": 5050},
+           "existing_building": {"building_area_sqft": 4500},
+           "municipality_match": {"municipality": "Somerville"},
+           "verification": {"parcel": "Somerville municipal parcel GIS; not a legal survey"},
+           "zoning": {"district": "UR", "source_url": SOMERVILLE_PARCEL_ZONING, "map_feed": "city_exact_parcel",
+                      "match_method": "At least 98% selected-parcel polygon coverage"}}
+    result = public_report(raw)
+    rule = result["base_zoning_unit_rule"]
+    assert rule["basis"] == "somerville_ur_apartment_building_gfa"
+    assert (rule["lot_tier_sqft"], rule["gfa_factor_below_lot_tier"], rule["gfa_factor_at_or_above_lot_tier"]) == (5000, 1500, 1125)
+    assert "area_only_whole_units" not in rule
+    assert not result["ready"] and "zoning_potential" not in result
+    for changed in ({"map_feed": "point"}, {"source_url": "https://example.org/"},
+                    {"historical_reference": True}, {"district": "MR3"}):
+        altered = {**raw, "zoning": {**raw["zoning"], **changed}}
+        assert "base_zoning_unit_rule" not in public_report(altered)
+    nr = public_report({**raw, "zoning": {**raw["zoning"], "district": "NR"}})["base_zoning_unit_rule"]
+    assert nr["basis"] == "principal_building_type" and nr["maximum_units_in_this_building_type"] == 3

@@ -27,8 +27,12 @@ CAMBRIDGE_IHP_NET_FRACTION = Fraction(1, 5)
 
 ARLINGTON_BYLAW = "https://www.arlingtonma.gov/home/showpublisheddocument/43413/638708146634130000"
 ARLINGTON_MFO_SOURCE = ARLINGTON_BYLAW + "#page=98"
-
-
+SOMERVILLE_UR_APARTMENT_TABLE = ("https://online.encodeplus.com/regs/somerville-ma/doclibrary.aspx"
+                               "?id=e60bca3d-d8c8-4951-84d0-e7d0655439db#page=5")
+_SOMERVILLE_DENSITY_MEASUREMENT_BOOK = ("https://online.encodeplus.com/regs/somerville-ma/ereader/"
+                                      "20231004somervillemazoningordinance/files/basic-html/")
+_SOMERVILLE_UR_LOT_TIER = 5000
+_SOMERVILLE_UR_FACTORS = (1500, 1125, 875)
 
 
 def _area(value):
@@ -87,6 +91,40 @@ def minimum_lot_area_screen(minimum_sqft, *observed_lot_areas):
     if len(outcomes) > 1:
         return "sources_disagree"
     return "at_or_above_threshold" if True in outcomes else "below_threshold"
+
+
+def somerville_ur_apartment_density_reference():
+    """Published base table; no case-specific GFA, bonus, or yield asserted."""
+    below, at_or_above, certified = _SOMERVILLE_UR_FACTORS
+    return {
+        "basis": "somerville_ur_apartment_building_gfa",
+        "section": "§3.2.10",
+        "lot_tier_sqft": _SOMERVILLE_UR_LOT_TIER,
+        "gfa_factor_below_lot_tier": below,
+        "gfa_factor_at_or_above_lot_tier": at_or_above,
+        "gfa_factor_for_verified_energy_and_leed": certified,
+        "source_url": SOMERVILLE_UR_APARTMENT_TABLE,
+        "calculation_url": _SOMERVILLE_DENSITY_MEASUREMENT_BOOK + "page50.html",
+        "exclusions_url": _SOMERVILLE_DENSITY_MEASUREMENT_BOOK + "page51.html",
+    }
+
+
+def somerville_ur_apartment_area_only(zoning_lot_area, adjusted_project_gfa, *,
+                                    applicable_base_rule_verified=False,
+                                    energy_and_leed_verified=False):
+    """Arithmetic reference, not a fit or permission; never feed assessor/building areas.
+
+    Caller must verify UR apartment-building scope and measured project zoning GFA,
+    net of the ordinance's underground gross and above-ground net structured
+    parking exclusions. Do not use a forecast floor plate or built area as this GFA.
+    """
+    lot, gfa = _area(zoning_lot_area), _area(adjusted_project_gfa)
+    if applicable_base_rule_verified is not True or lot is None or gfa is None:
+        return None
+    below, at_or_above, certified = _SOMERVILLE_UR_FACTORS
+    factor = (certified if energy_and_leed_verified is True else
+              at_or_above if lot >= _SOMERVILLE_UR_LOT_TIER else below)
+    return -(-gfa // factor)
 
 
 def cambridge_inclusionary_threshold(proposed_units, residential_gfa, *, aggregation_reviewed=False):

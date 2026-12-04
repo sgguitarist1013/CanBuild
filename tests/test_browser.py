@@ -1284,3 +1284,22 @@ def test_nearby_cambridge_permit_search_is_lazy_and_not_underwriting(page, app_u
     expect(costs.get_by_role("link", name="Cambridge permit 1213857")).to_be_visible()
     assert len(hits) == 1 and "parcel=36-13" in hits[0]
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_somerville_ur_density_explains_which_area_to_use_without_unit_count(page, app_url):
+    from zoning_density import somerville_ur_apartment_density_reference
+
+    payload = {"ready": False, "base_zoning_unit_rule": somerville_ur_apartment_density_reference(),
+               "parcel_record": {"parcel_number": "12-A-3", "assessor_site_address": "5 TEST ST",
+                                 "match": "verified_address", "source": "City parcel map"}}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("5 Test St, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialUnitRule")
+    expect(panel).to_contain_text("adjusted building gross floor area, not lot area")
+    expect(panel).to_contain_text("1,500 below 5,000 sq ft")
+    expect(panel).to_contain_text("No unit count shown")
+    expect(panel.get_by_role("link", name="Parking exclusions and rounding")).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
