@@ -1092,6 +1092,8 @@ def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page,
         seen.append(route.request.url)
         route.fulfill(json={"status": "research_only", "parcel_number": "36-13",
             "source_url": "https://data.cambridgema.gov/Assessing/Cambridge-Property-Database-FY2027/4xjz-zvc9",
+            "assessor_snapshot_vintage": {"fiscal_year": 2027, "citywide_latest_reported_date": "2026-02-04",
+                "source_url": "https://data.cambridgema.gov/resource/4xjz-zvc9.json"},
             "groups": [{"status":"assessor_leads_only", "beds":1, "example_living_sqft":650,
                 "radius_miles":.25, "distinct_parent_parcels":3, "records":[{
                     "address":"305 Webster Ave","unit":"204","distance_miles":.19,"assessor_living_sqft":568,
@@ -1126,6 +1128,7 @@ def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page,
                         "amended_case": "BZA-221566",
                         "original_source_url": "https://www.cambridgema.gov/-/media/files/inspectionalservicesdepartment/bza/2021transcripts/62421.pdf#page=84",
                         "parking_testimony_url": "https://www.cambridgema.gov/-/media/files/inspectionalservicesdepartment/bza/2023transcripts/062923.pdf#page=149",
+                        "plan_label_conflict_url": "https://www.cambridgema.gov/citycalendar/-/media/4A986B0B0F7B453AAC98519CD9484B08.ashx#page=7",
                         "amended_vote_url": "https://www.cambridgema.gov/-/media/files/inspectionalservicesdepartment/bza/2023transcripts/062923.pdf#page=155",
                     },
                 }]}]})
@@ -1146,8 +1149,11 @@ def test_cambridge_assessor_condo_research_is_optional_and_not_a_valuation(page,
     expect(panel.get_by_role("link", name="City unit card")).to_have_attribute(
         "href", "https://www.cambridgema.gov/propertydatabase/207556")
     expect(panel).to_contain_text("Book 84949, page 528 (City reference)")
-    expect(panel).to_contain_text("do not assume Unit 1 includes parking")
-    expect(panel).to_contain_text("does not establish deeded rights")
+    expect(panel).to_contain_text("A plan labels it Unit 1, but the hearing testimony assigns it to the third-floor home")
+    expect(panel).to_contain_text("recorded allocation is unresolved")
+    expect(panel).to_contain_text("2026-02-04. This is not a live closing feed")
+    expect(panel.get_by_role("link", name="City snapshot date query")).to_have_attribute(
+        "href", "https://data.cambridgema.gov/resource/4xjz-zvc9.json")
     expect(panel.get_by_role("link", name="Parking testimony")).to_have_attribute(
         "href", "https://www.cambridgema.gov/-/media/files/inspectionalservicesdepartment/bza/2023transcripts/062923.pdf#page=149")
     expect(panel).to_contain_text("mixed-use project, not a residential-only match")

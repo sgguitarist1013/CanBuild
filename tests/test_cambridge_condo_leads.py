@@ -156,6 +156,7 @@ def test_parking_hearing_cannot_be_transferred_to_neighbor_or_another_unit():
     evidence = willow_parking_hearing(exact, occupancy)
     assert evidence["status"] == "hearing_context_only"
     assert evidence["parking_testimony_url"].endswith("#page=149")
+    assert evidence["plan_label_conflict_url"].endswith("#page=7")
     assert "parking_included" not in evidence and "deed_verified" not in evidence
     for change in ({"parent_parcel":"36-13"}, {"unit_parcel":"36-14-3"}, {"unit":"3"},
                    {"address":"145 Willow Ave"}, {"assessor_sale_date":"2024-04-04"},
@@ -195,10 +196,39 @@ def test_hunting_checks_newer_project_scope_before_cutting_four_cards(monkeypatc
     monkeypatch.setattr(c, "_find_many", find_many)
     monkeypatch.setattr(c, "_public_group", grouping)
     monkeypatch.setattr(c, "_add_project_context", scopes)
+    async def unavailable_vintage(_client, *, today):
+        return None
+    monkeypatch.setattr(c, "assessor_sale_date_vintage", unavailable_vintage)
     j = asyncio.run(c.hunting_public_research(None,"36-13","21-23 Hunting St",42.38,-71.1))
+    assert j["assessor_snapshot_vintage"] is None and j["status"] == "research_only"
     assert observed == [12] * 3
     assert all(g["radius_miles"] == .25 and g["distinct_parent_parcels"] == 7 for g in j["groups"])
     assert all([r["label"] for r in g["records"]] == [6,1,2,3] for g in j["groups"])
+
+
+def test_correctly_scoped_assessor_snapshot_date_fails_closed():
+    from cambridge_condo_leads import assessor_sale_date_vintage
+
+    today = date(2026, 12, 4)
+    async def check():
+        for response, expected in (
+            (httpx.Response(200, json=[{"newest_reported_sale_date": "2026-02-04T00:00:00.000"}]), "2026-02-04"),
+            (httpx.Response(200, json=[{"newest_reported_sale_date": "2026-12-05"}]), None),
+            (httpx.Response(200, json=[{"newest_reported_sale_date": "unknown"}]), None),
+            (httpx.Response(200, json=[{}]), None),
+            (httpx.Response(200, json=[]), None),
+            (httpx.Response(503), None),
+        ):
+            def respond(request):
+                assert request.url.params["$select"] == "max(saledate) AS newest_reported_sale_date"
+                where = request.url.params["$where"]
+                assert "yearofassessment=2027" in where and "stateclasscode='102'" in where
+                assert "saleprice>=100000" in where and "saledate < '2026-12-05T00:00:00'" in where
+                return response
+            async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+                actual = await assessor_sale_date_vintage(client, today=today)
+            assert (actual and actual["citywide_latest_reported_date"]) == expected
+    asyncio.run(check())
 
 def test_prior_assessor_snapshot_does_not_turn_the_sale_into_verified_comparable():
     from cambridge_condo_leads import prior_assessed_transfer, inclusionary_project_context
@@ -290,7 +320,9 @@ def test_hunting_does_not_use_a_truncated_combined_snapshot():
     async def check():
         async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
             result = await c.hunting_public_research(client, "36-13", "21-23 Hunting St", 42.3734, -71.0912)
-        assert len(queries) == 1
+        assert len(queries) == 2
+        assert sum("interior_livingarea between" in query for query in queries) == 1
+        assert result["assessor_snapshot_vintage"] is None
         assert result["status"] == "unavailable"
         assert [g["status"] for g in result["groups"]] == ["bounded_query_incomplete"] * 3
         assert all(not g["records"] for g in result["groups"])

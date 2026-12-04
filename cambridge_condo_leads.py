@@ -262,6 +262,9 @@ def willow_parking_hearing(lead, context):
         "original_source_url": city + "2021transcripts/62421.pdf#page=84",
         "parking_testimony_url": city + "2023transcripts/062923.pdf#page=149",
         "amended_vote_url": city + "2023transcripts/062923.pdf#page=155",
+        "plan_label_conflict_url": (
+            "https://www.cambridgema.gov/citycalendar/-/media/4A986B0B0F7B453AAC98519CD9484B08.ashx#page=7"
+        ),
     }
 
 
@@ -409,12 +412,42 @@ def _reviewed_renovation_leads(result, already_shown):
     return references[:2]
 
 
+async def assessor_sale_date_vintage(client, *, today):
+    """Newest reported date in the citywide source query, not market coverage."""
+    params = {
+        "$select": "max(saledate) AS newest_reported_sale_date",
+        "$where": ("yearofassessment=2027 AND stateclasscode='102' AND saleprice>=100000 "
+                   f"AND saledate < '{(today + timedelta(days=1)).isoformat()}T00:00:00'"),
+    }
+    try:
+        async with asyncio.timeout(4):
+            response = await client.get(ASSESSOR, params=params, timeout=TIMEOUT)
+            response.raise_for_status()
+            rows = response.json()
+        if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+            return None
+        value = rows[0].get("newest_reported_sale_date")
+        if not isinstance(value, str):
+            return None
+        newest = date.fromisoformat(value.split("T", 1)[0])
+        if not date(1900, 1, 1) <= newest <= today:
+            return None
+    except (httpx.HTTPError, TimeoutError, ValueError, TypeError):
+        return None
+    return {"fiscal_year": 2027, "citywide_latest_reported_date": newest.isoformat(),
+            "source_url": ASSESSOR + "?" + urlencode(params)}
+
+
 async def hunting_public_research(client, parcel, civic_address, lat, lon):
     targets = hunting_research_targets(parcel, civic_address)
     if not targets:
         return {"status": "unavailable", "parcel_number": parcel,
                 "source_url": ASSESSOR_SOURCE, "groups": []}
-    groups = await _find_many(client, parcel=parcel, lat=lat, lon=lon, targets=targets)
+    today = date.today()
+    groups, vintage = await asyncio.gather(
+        _find_many(client, parcel=parcel, lat=lat, lon=lon, targets=targets, today=today),
+        assessor_sale_date_vintage(client, today=today),
+    )
     # Consult a bounded set of additional records inside the same chosen
     # ring before capping the display; closer existing condos must not use
     # every slot if a nearby, City-supported new-build lead is available.
@@ -431,4 +464,4 @@ async def hunting_public_research(client, parcel, civic_address, lat, lon):
             group["reviewed_renovation_references"] = renovation_references
     return {"status": "research_only" if any(g["status"] == "assessor_leads_only" for g in groups) else "unavailable",
             "parcel_number": parcel, "source_url": ASSESSOR_SOURCE,
-            "groups": public_groups}
+            "groups": public_groups, "assessor_snapshot_vintage": vintage}

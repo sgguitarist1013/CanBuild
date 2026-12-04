@@ -1604,6 +1604,15 @@ function renderPartial(report) {
         if(!details.isConnected)return;
         if(result.status!=='research_only'||result.parcel_number!==record.parcel_number)throw new Error('City research unavailable');
         loaded=true;data.replaceChildren();
+        const vintage=result.assessor_snapshot_vintage;
+        const timing=document.createElement('p');data.append(timing);
+        if(vintage?.fiscal_year===2027&&/^\d{4}-\d{2}-\d{2}$/.test(vintage.citywide_latest_reported_date??'')){
+          timing.textContent='Newest reported sale date in the citywide FY2027 condo snapshot for sales of $100,000 or more: '+
+            vintage.citywide_latest_reported_date+'. This is not a live closing feed; newer sales may be missing. ';
+          permitLink(timing,'City snapshot date query',vintage.source_url);
+        }else{
+          timing.textContent='This City assessor snapshot is not a live closing feed; newer sales may be missing.';
+        }
         for(const group of result.groups){
           const title=document.createElement('h3');
           title.textContent=group.beds+'-bedroom · '+fmt(group.example_living_sqft)+' sq ft search';
@@ -1632,8 +1641,9 @@ function renderPartial(report) {
             const parking=r.city_parking_hearing_context;
             if(parking?.status==='hearing_context_only'){
               const detail=document.createElement('div');
-              detail.textContent='Cambridge’s zoning board voted to allow one parking space for the project. The architect identified it with the third-floor home, so do not assume Unit 1 includes parking. The hearing does not establish deeded rights. ';
+              detail.textContent='Cambridge’s zoning board voted to allow one project parking space. A plan labels it Unit 1, but the hearing testimony assigns it to the third-floor home. The recorded allocation is unresolved. ';
               permitLink(detail,parking.original_case+' initial vote',parking.original_source_url);
+              permitLink(detail,'Conflicting plan label',parking.plan_label_conflict_url);
               permitLink(detail,'Parking testimony',parking.parking_testimony_url);
               permitLink(detail,parking.amended_case+' amended vote',parking.amended_vote_url);
               row.append(detail);
