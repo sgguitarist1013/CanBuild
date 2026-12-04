@@ -8,6 +8,7 @@ from cambridge_parcels import split_address
 SOURCE = "https://www.cambridgema.gov/services/floodmap"
 RULES = ("https://www.cambridgema.gov/-/media/files/publicworksdepartment/stormwatermanagement/"
          "floodviewerupdate2025/november2025finalregulations.pdf")
+DESIGN_GUIDANCE = "https://www.cambridgema.gov/services/climateresiliencezoning"
 LAYER = ("https://services1.arcgis.com/WnzC35krSYGuYov4/arcgis/rest/services/"
          "FV2025_Parcels_FINAL_DRAFT_FOR_PUBLIC_REVIEW/FeatureServer/192")
 FIELDS = "ML,Full_Addr,MIN_GRND,MAX_GRND,LTFE_10perc,LTFE_1perc"
@@ -47,11 +48,16 @@ def parse(data, parcel_id, verified_street):
         return base
     if low > high or (ten is not None and one is not None and ten > one):
         return base
+    # This is a difference against parcel-wide modeled extrema, not surveyed
+    # grade at the building or the rise of an accessible path.
+    offset = ({"min_ft": round(one - high, 3), "max_ft": round(one - low, 3)}
+              if one is not None and one > high else None)
     return {**base, "status": "verified_map_record", "parcel_number": parcel_id,
             "datum": "Cambridge City Base", "projection_year": 2070,
             "ltfe_10pct_ft": ten, "ltfe_1pct_ft": one,
             "modeled_ground_min_ft": low, "modeled_ground_max_ft": high,
-            "regulations_url": RULES}
+            "habitable_protection_above_modeled_ground_ft": offset,
+            "regulations_url": RULES, "design_guidance_url": DESIGN_GUIDANCE}
 
 
 async def lookup(client, parcel_id, verified_street):

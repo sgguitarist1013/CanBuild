@@ -1151,8 +1151,21 @@ function renderPartial(report) {
                 level(flood.modeled_ground_min_ft)+' to '+level(flood.modeled_ground_max_ft)+
                 '. All elevations use Cambridge City Base. Compare a surveyed design in the same datum. '+
                 'These are not surveyed grades, proof of basement eligibility, or flood-compliance approval. ';
+              const offset=flood.habitable_protection_above_modeled_ground_ft;
+              if(Number.isFinite(flood.ltfe_1pct_ft)){
+                data.append(' For a project subject to Cambridge flood-resilience rules, living and sleeping areas and critical equipment need protection to the 1% elevation.');
+              }
+              if(Number.isFinite(flood.ltfe_10pct_ft)){
+                data.append(' Other occupiable space generally uses the 10% elevation.');
+              }
+              if(Number.isFinite(offset?.min_ft)&&Number.isFinite(offset?.max_ft)&&offset.min_ft>=0.05&&offset.max_ft>=offset.min_ft){
+                data.append(' The 1% elevation is '+offset.min_ft.toFixed(1)+'–'+offset.max_ft.toFixed(1)+
+                  ' ft above the City’s modeled parcel grades. This is not a required floor rise. Check surveyed entry elevation, the accessible route, and equipment placement before counting the ground floor or basement.');
+              }
+              data.append(' ');
               permitLink(data,'Official FloodViewer',flood.source_url);
               permitLink(data,'City flood elevation regulations',flood.regulations_url);
+              permitLink(data,'City flood design requirements',flood.design_guidance_url);
               loaded=true;
             }else if(flood.status==='no_exact_record'){
               data.textContent='The City flood layer returned no exact parcel row. This is not an absence of flood risk. ';

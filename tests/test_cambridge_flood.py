@@ -17,6 +17,7 @@ def test_floodviewer_uses_exact_parcel_and_city_datum_without_approving_project(
     assert data["status"] == "verified_map_record"
     assert (data["ltfe_10pct_ft"], data["ltfe_1pct_ft"]) == (21.2, 23.3)
     assert (data["modeled_ground_min_ft"], data["modeled_ground_max_ft"]) == (20.8, 22.2)
+    assert data["habitable_protection_above_modeled_ground_ft"] == {"min_ft": 1.1, "max_ft": 2.5}
     assert data["datum"] == "Cambridge City Base"
     assert data["projection_year"] == 2070 and data["source_url"] == SOURCE
     assert "approval" not in str(data)
@@ -40,6 +41,16 @@ def test_explicit_not_modeled_is_not_zero_or_a_failed_query():
     assert parse({"features": []}, "36-13", "21 Hunting St")["status"] == "no_exact_record"
     assert parse({"error": "unavailable", "features": []}, "36-13", "21 Hunting St")["status"] == "unavailable"
     assert parse({"features": ROW["features"] * 2}, "36-13", "21 Hunting St")["status"] == "unavailable"
+
+
+
+@pytest.mark.parametrize("ground_top, target", [(23.3, "23.3"), (24, "23.3"), (22.2, "N/A")])
+def test_no_positive_offset_if_threshold_is_not_above_entire_modeled_range(ground_top, target):
+    row = deepcopy(ROW)
+    row["features"][0]["attributes"].update(MAX_GRND=ground_top, LTFE_1perc=target)
+    result = parse(row, "36-13", "21 Hunting St")
+    assert result["status"] == "verified_map_record"
+    assert result["habitable_protection_above_modeled_ground_ft"] is None
 
 
 @pytest.mark.anyio

@@ -992,6 +992,8 @@ def test_exact_cambridge_flood_levels_load_only_when_development_checks_open(pag
                             "datum": "Cambridge City Base", "projection_year": 2070,
                             "ltfe_10pct_ft": 21.2, "ltfe_1pct_ft": 23.3,
                             "modeled_ground_min_ft": 20.8, "modeled_ground_max_ft": 22.2,
+                            "habitable_protection_above_modeled_ground_ft": {"min_ft": 1.1, "max_ft": 2.5},
+                            "design_guidance_url": "https://www.cambridgema.gov/services/climateresiliencezoning",
                             "source_url": SOURCE})
     page.route("**/api/cambridge/flood-elevations?*", flood)
     page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
@@ -1005,6 +1007,10 @@ def test_exact_cambridge_flood_levels_load_only_when_development_checks_open(pag
     expect(checks).to_contain_text("10% annual chance elevation 21.2 ft; 1% annual chance elevation 23.3 ft")
     expect(checks).to_contain_text("Modeled parcel ground: 20.8 ft to 22.2 ft")
     expect(checks).to_contain_text("not surveyed grades, proof of basement eligibility, or flood-compliance approval")
+    expect(checks).to_contain_text("living and sleeping areas and critical equipment")
+    expect(checks).to_contain_text("1.1–2.5 ft above")
+    expect(checks).to_contain_text("This is not a required floor rise")
+    expect(checks.get_by_role("link", name="City flood design requirements")).to_be_visible()
     expect(checks.get_by_role("link", name="Official FloodViewer")).to_have_attribute("href", SOURCE)
     assert len(queries) == 1 and "parcel=36-13" in queries[0] and "address=21-23+HUNTING+ST" in queries[0]
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
