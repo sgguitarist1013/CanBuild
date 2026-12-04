@@ -68,3 +68,27 @@ def test_compound_cambridge_overlay_does_not_stack_entitlements():
     assert "special permit" in cambridge_mapped_overlay_effect({
         "name": "Basement Housing", "article": "Section 20.600", "intersection": "part",
     })["effect"]
+
+
+def test_connected_city_zoning_layers_keep_distinct_failure_and_overlap():
+    from municipal_zoning import BOSTON, NEWTON, SPRINGFIELD
+
+    d = evidence("R-2", None)
+    boston = first_pass("BOSTON", d, [
+        {"source_url": BOSTON + "/35", "status": "mapped intersection", "labels": []},
+        {"source_url": BOSTON + "/41", "status": "no mapped intersection", "labels": ["not a hit"]},
+        {"source_url": "https://unlisted.example/overlay", "status": "mapped intersection", "labels": ["Ignore"]},
+    ])
+    a, b, c = boston["geographic_layer_checks"]
+    assert a["status"] == "none_in_this_layer" and not a["mapped_overlays"]
+    assert b["status"] == "mapped_intersections" and len(b["mapped_overlays"]) == 1
+    assert "groundwater recharge" in b["mapped_overlays"][0]["effect"]
+    assert b["mapped_overlays"][0]["intersection"] == "possible_boundary"
+    assert c["status"] == "unavailable" and not c["mapped_overlays"]
+    assert "Ignore" not in str(boston)
+    assert boston["base_concept"] is None
+    assert first_pass("NEWTON", d, [{"source_url": NEWTON + "/23", "status": "mapped intersection",
+                                     "labels": ["VC3"]}])["geographic_layer_checks"][0]["mapped_overlays"][0]["name"] == "VC3"
+    springfield = first_pass("SPRINGFIELD", d, [{"source_url": SPRINGFIELD + "/32",
+                                                 "status": "mapped intersection"}])
+    assert all(row["source_url"] != SPRINGFIELD + "/32" for row in springfield["geographic_layer_checks"])

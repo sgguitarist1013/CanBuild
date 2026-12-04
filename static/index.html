@@ -1048,12 +1048,15 @@ function renderPartial(report) {
       unavailable:'This map layer could not be checked.',
       not_checked:'No verified geographic overlay check is available for this lot.'
     };
-    zoningItem(layer.name||'Geographic overlays',status[layer.status],layer.source_url);
-    for(const hit of layer.mapped_overlays||[]){
-      const boundary={most_or_all:'Covers most or all of the mapped lot. ',part:'Covers part of the mapped lot. ',
-        boundary_or_sliver:'Boundary touch or small overlap only. ',possible_boundary:'Mapped intersection; boundary not confirmed. '}[hit.intersection]||'';
-      zoningItem(hit.name+(hit.article?' · '+hit.article:''),boundary+(hit.effect||
-        'The overlay’s effect on this project is not verified.'),hit.rule_url);
+    const layers=zoningScreen.geographic_layer_checks?.length?zoningScreen.geographic_layer_checks:[layer];
+    for(const check of layers){
+      zoningItem(check.name||'Geographic overlays',status[check.status],check.source_url);
+      for(const hit of check.mapped_overlays||[]){
+        const boundary={most_or_all:'Covers most or all of the mapped lot. ',part:'Covers part of the mapped lot. ',
+          boundary_or_sliver:'Boundary touch or small overlap only. ',possible_boundary:'Mapped intersection; boundary not confirmed. '}[hit.intersection]||'';
+        zoningItem(hit.name+(hit.article?' · '+hit.article:''),boundary+(hit.effect||
+          'The overlay’s effect on this project is not verified.'),hit.rule_url);
+      }
     }
     for(const path of zoningScreen.conditional_paths||[])zoningItem('Conditional: '+path.name,path.summary,path.source_url);
   }

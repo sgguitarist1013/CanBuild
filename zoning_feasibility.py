@@ -1,6 +1,7 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
-from municipal_zoning import CAMBRIDGE_OVERLAY_SOURCE, SOMERVILLE_PARCEL_SCREENS
+from municipal_zoning import (BOSTON, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE, NEWTON, REVERE,
+                              SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS)
 
 SOM_OVERLAY = SOMERVILLE_PARCEL_SCREENS[0][1]
 CAM_MULTI = "https://www.cambridgema.gov/cdd/projects/zoning/multifamilyhousing"
@@ -32,6 +33,46 @@ CAM_OVERLAY_REFERENCES = {
     ("prospect street", "20.200"): (
         "Additional dimensional and review standards can apply along Prospect Street. Check the project and frontage before relying on the base envelope.", CAM_OVERLAY_DISTRICTS),
 }
+CITY_OVERLAY_LAYERS = {
+    "BOSTON": ((BOSTON + "/41", "Planned development areas"), (BOSTON + "/35", "Groundwater conservation overlay"),
+               (BOSTON + "/38", "Interim planning overlays")),
+    "CHELSEA": ((CHELSEA + "/7", "Airport overlay"), (CHELSEA + "/8", "Floodplain overlay"),
+                (CHELSEA + "/9", "Gerrish Avenue smart growth overlay"), (CHELSEA + "/13", "Mixed-use overlay")),
+    "CHICOPEE": ((CHICOPEE + "/105", "Zoning overlays"),),
+    "REVERE": ((REVERE + "/20", "Revere zoning overlays"),),
+    **{town: tuple((url, name) for name, url, _ in config["screens"] if
+                  url != config.get("split_layer") and "local historic" not in name.lower())
+       for town, config in SNAPSHOT_CONNECTORS.items()
+       if not config.get("historical_zoning_only") and town != "ARLINGTON"},
+}
+CITY_LAYER_REFERENCES = {
+    BOSTON + "/35": ("Boston Article 32",
+        "Projects that trigger Article 32 must address groundwater recharge and certify no adverse groundwater impact. Check the actual excavation or addition scope.",
+        "https://www.bostonplans.org/planning-zoning/zoning-initiatives/adopted/updating-the-groundwater-conservation-overlay-dist"),
+    NEWTON + "/23": ("Village Center Overlay District",
+        "Newton allows eligible projects to use the overlay or base zoning. Check the mapped tier and project rules before applying overlay allowances.",
+        "https://www.newtonma.gov/government/planning/zoning/village-center-overlay-district-vcod"),
+}
+
+
+def city_layer_checks(municipality, constraints):
+    """Publish only configured zoning layers, with independent availability."""
+    layers = []
+    for url, name in CITY_OVERLAY_LAYERS.get(municipality, ()):
+        rows = [r for r in constraints if r.get("source_url") == url]
+        row = rows[0] if len(rows) == 1 else {}
+        status = {"mapped intersection": "mapped_intersections",
+                  "no mapped intersection": "none_in_this_layer"}.get(row.get("status"), "unavailable")
+        hits = []
+        if status == "mapped_intersections":
+            labels = list(dict.fromkeys(x.strip() for x in row.get("labels", [])
+                         if isinstance(x, str) and 0 < len(x.strip()) <= 120))
+            label, effect, rule_url = CITY_LAYER_REFERENCES.get(url, (name, None, None))
+            hits = [{"name": hit, "intersection": "possible_boundary",
+                     **({"effect": effect, "rule_url": rule_url} if effect else {})}
+                    for hit in (labels[:12] or [label])]
+        layers.append({"name": name, "source_url": url, "status": status, "mapped_overlays": hits})
+    return layers
 
 
 def cambridge_mapped_overlay_effect(hit):
@@ -104,6 +145,8 @@ def first_pass(municipality, public, raw_constraints):
             layer["mapped_overlays"] = [{"name": "Multifamily overlay",
                                           "effect": "If the project qualifies and elects this path, the B5 lot-area divisor does not apply.",
                                           "rule_url": rule["overlay_rules_url"]}]
+    checks = city_layer_checks(municipality, raw_constraints)
     return {"status": "zoning_concept_only", "base_district": zone["district"],
             "map_url": zone["source_url"], "base_concept": concept,
-            "geographic_overlay_check": layer, "conditional_paths": paths}
+            "geographic_overlay_check": checks[0] if checks else layer, "conditional_paths": paths,
+            "geographic_layer_checks": checks}
