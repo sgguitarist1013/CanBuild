@@ -1,6 +1,6 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
-from municipal_zoning import (BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE, NEWTON, REVERE,
+from municipal_zoning import (BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE, MEDFIELD, NEWTON, REVERE,
                               SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS, WATERTOWN)
 
 SOM_OVERLAY = SOMERVILLE_PARCEL_SCREENS[0][1]
@@ -46,6 +46,18 @@ CITY_OVERLAY_LAYERS = {
        if not config.get("historical_zoning_only") and town != "ARLINGTON"},
 }
 CITY_LAYER_REFERENCES = {
+    MEDFIELD + "/59": ("Primary Aquifer Zone",
+        "Section 300-16.6 has separate residential paths for single-family lots of at least 40,000 sq ft and for residential uses allowed in the base district and connected to Town sewer. Confirm which path applies.",
+        "https://ecode360.com/27374751"),
+    MEDFIELD + "/61": ("Secondary Aquifer Zone (Zone 2)",
+        "Under §300-16.7, exceeding the greater of 15% or 2,500 sq ft of impervious area requires an approved recharge system. Check the project scope and the other groundwater rules.",
+        "https://ecode360.com/27374618"),
+    MEDFIELD + "/62": ("Town-mapped Flood Plain",
+        "Check Article 10 for the adopted floodplain boundary and any review required for the proposed work.",
+        "https://ecode360.com/27374306"),
+    MEDFIELD + "/63": ("MBTA multifamily overlay: The PARC",
+        "Article 21 allows qualifying multifamily by right with site plan review. The PARC has its own dimensions, parking and affordability rules. This layer does not check Downtown Core or Maple and Pleasant.",
+        "https://ecode360.com/46024162"),
     BOSTON + "/35": ("Boston Article 32",
         "Projects that trigger Article 32 must address groundwater recharge and certify no adverse groundwater impact. Check the actual excavation or addition scope.",
         "https://www.bostonplans.org/planning-zoning/zoning-initiatives/adopted/updating-the-groundwater-conservation-overlay-dist"),
@@ -168,6 +180,13 @@ def first_pass(municipality, public, raw_constraints):
     elif municipality == "WATERTOWN" and district in {"WSQ1", "WSQ2", "WSQ3", "NMU"}:
         concept = {"summary": "Section 5.08 sets district-specific uses, height and site standards for Watertown Square and Neighborhood Mixed Use. Check the transit overlay separately; the base district alone does not establish a by-right path.",
                    "source_url": "https://ecode360.com/37102801"}
+    if municipality == "MEDFIELD":
+        if zone["district"] == "MSH":
+            concept = {"summary": "The State Hospital District has separate permitted uses, subzones, affordability and plan approval under Article 20. The base district does not establish a project capacity.",
+                       "source_url": "https://ecode360.com/36301159"}
+        else:
+            concept = {"summary": "Use the base district with the Town use and dimensional tables. Check separately for overlays not in this map, including the two other Article 21 subdistricts.",
+                       "source_url": "https://ecode360.com/27374011"}
     checks = city_layer_checks(municipality, raw_constraints)
     return {"status": "zoning_concept_only", "base_district": zone["district"],
             "map_url": zone["source_url"], "base_concept": concept,

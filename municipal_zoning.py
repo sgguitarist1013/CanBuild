@@ -75,6 +75,7 @@ SMART_GROWTH_DISTRICTS = json.loads((Path(__file__).parent / "docs/massachusetts
 
 ARLINGTON = "https://services2.arcgis.com/s1Sh73K7qtP9JdrG/arcgis/rest/services/Zoning_and_Overlay_Districts/FeatureServer"
 BROOKLINE = "https://gis.brooklinema.gov/server/rest/services/Planning/FeatureServer"
+MEDFIELD = "https://services3.arcgis.com/kW0zQLlh4tHvENK7/ArcGIS/rest/services/AxisGISDataSync/FeatureServer"
 WATERTOWN = "https://services1.arcgis.com/ntZssxmSoeEqeYQc/arcgis/rest/services/OpenGov/FeatureServer"
 WATERTOWN_PARCELS = WATERTOWN + "/18"
 WATERTOWN_PARCEL_VERIFICATION = "Watertown municipal parcel GIS; not a legal survey"
@@ -91,6 +92,20 @@ NMCOG_TOWNS = ("BILLERICA", "CHELMSFORD", "DRACUT", "DUNSTABLE", "LOWELL", "PEPP
 
 # New snapshot connectors can be added with verified layer IDs and fields.
 SNAPSHOT_CONNECTORS = {
+    "MEDFIELD": {
+        "base": MEDFIELD + "/64", "field": "Text_", "description_field": "Text_1",
+        "updated": "2026-11-30",
+        "screens": [("Primary Aquifer Zone", MEDFIELD + "/59", None),
+                    ("Secondary Aquifer Zone (Zone 2)", MEDFIELD + "/61", None),
+                    ("Town-mapped Flood Plain", MEDFIELD + "/62", None),
+                    ("Upper Spring Street Overlay District", MEDFIELD + "/57", None),
+                    ("MBTA multifamily overlay: The PARC only", MEDFIELD + "/63", None)],
+        "screen_fields": "OBJECTID",
+        "map_url": "https://www.town.medfield.net/514/Zoning-Map",
+        "code_url": "https://ecode360.com/27374011",
+        "priority": 2, "reason": "Business corridor, aquifer and multifamily rules",
+        "status": "Town GIS base districts and selected overlay layers; the Town MBTA layer only depicts The PARC, not all Article 21 areas",
+    },
     "WATERTOWN": {
         "base": WATERTOWN + "/17", "field": "ZONE_CODE", "description_field": None,
         "updated": "2026-08-25", "screens": [("Watertown zoning overlays", WATERTOWN + "/16", "OVERLAY_CODE")],
@@ -723,7 +738,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     where = f"UPPER({town_field}) = '{city}'" if town_field else (snapshot or {}).get("base_where", "1=1")
     queries = ([somerville_exact_zoning_rows(client, parcel)] if city == "SOMERVILLE" else
                [fetch_layer(client, base, geometry, where=where)])
-    queries.extend(fetch_layer(client, url, geometry, include_geometry=False) for _, url, _ in screens)
+    queries.extend(fetch_layer(client, url, geometry, fields=(snapshot or {}).get("screen_fields", "*"),
+                               include_geometry=False) for _, url, _ in screens)
     if city == "SOMERVILLE":
         queries.append(fetch_layer(client, SOMERVILLE_BUILDINGS, geometry, fields="OBJECTID"))
     results = await asyncio.gather(*queries)

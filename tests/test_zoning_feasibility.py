@@ -137,6 +137,27 @@ def test_brookline_matches_municipal_layers_and_withholds_split_district():
     assert asyncio.run(check(True, []))["zoning"] is None
 
 
+def test_medfield_parc_only_map_does_not_clear_other_article_21_subdistricts():
+    from municipal_zoning import MEDFIELD, coverage
+    zone = evidence("B", None)
+    out = first_pass("MEDFIELD", zone, [
+        {"source_url": MEDFIELD + "/61", "status": "mapped intersection", "labels": []},
+        {"source_url": MEDFIELD + "/63", "status": "no mapped intersection", "labels": []},
+    ])
+    assert out["status"] == "zoning_concept_only"
+    assert coverage("MEDFIELD")["base_zoning_connected"]
+    assert "two other Article 21" in out["base_concept"]["summary"]
+    checks = {x["source_url"]: x for x in out["geographic_layer_checks"]}
+    assert checks[MEDFIELD + "/59"]["status"] == "unavailable"
+    assert "approved recharge" in checks[MEDFIELD + "/61"]["mapped_overlays"][0]["effect"]
+    assert checks[MEDFIELD + "/63"]["status"] == "none_in_this_layer"
+    assert "The PARC only" in checks[MEDFIELD + "/63"]["name"]
+    hit = first_pass("MEDFIELD", zone, [{"source_url": MEDFIELD + "/63", "status": "mapped intersection"}])
+    assert "does not check Downtown Core" in hit["geographic_layer_checks"][-1]["mapped_overlays"][0]["effect"]
+    hospital = first_pass("MEDFIELD", evidence("MSH", None), [])
+    assert hospital["base_concept"]["source_url"] == "https://ecode360.com/36301159"
+
+
 def test_watertown_keeps_the_transit_path_separate_from_base_rules():
     from municipal_zoning import WATERTOWN, coverage
 
