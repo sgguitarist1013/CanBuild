@@ -21,10 +21,10 @@ from construction_references import (
     somerville_new_construction_reference,
     somerville_renovation_permit_reference,
 )
-from municipal_zoning import (ARLINGTON, BELMONT, BELMONT_MATCH, CAMBRIDGE_OVERLAY_SOURCE, SOMERVILLE_BUILDINGS,
+from municipal_zoning import (ARLINGTON, BELMONT, BELMONT_MATCH, CAMBRIDGE_OVERLAY_SOURCE, LOWELL, SOMERVILLE_BUILDINGS,
                               SOMERVILLE_PARCEL_SCREENS, SOMERVILLE_PARCEL_ZONING,
                               WATERTOWN_PARCELS, WATERTOWN_PARCEL_VERIFICATION,
-                              WRENTHAM_PARCELS, WRENTHAM_PARCEL_VERIFICATION)
+                              WRENTHAM_PARCELS, WRENTHAM_PARCEL_VERIFICATION, lowell_branch_amendment)
 from somerville_assessor import CARD, comparison_profile, residential_tax_reference
 from zoning_density import (arlington_b5_base_reference, cambridge_c1_base_reference,
                             somerville_ur_apartment_density_reference)
@@ -271,7 +271,11 @@ def public_report(report):
         exact_belmont = (municipality == "BELMONT" and url.geturl() == BELMONT + "/10"
                          and zoning.get("map_feed") == "town_parcel_flag"
                          and zoning.get("match_method") == BELMONT_MATCH)
+        lowell_exact = municipality == "LOWELL" and match == "MassGIS address-verified parcel record; not a legal survey"
+        lowell_map = lowell_exact and url.geturl() == LOWELL + "/7"
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
+                and (municipality != "LOWELL" or lowell_map)
+                and not (lowell_map and lowell_branch_amendment(parcel) and zoning["district"] != "TMU")
                 and (exact_belmont or zoning.get("match_method") == "At least 98% selected-parcel polygon coverage")
                 and url.scheme == "https" and url.hostname and not url.username):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
@@ -408,8 +412,11 @@ def public_report(report):
                     "official_lookup_url": "https://www.somervillema.gov/citizenserve",
                     "coverage_note": "City application and permit indexes do not establish legal occupancy.",
                 }
+        branch_map_code = None
+        if lowell_exact and lowell_branch_amendment(parcel) and not result.get("mapped_zoning"):
+            branch_map_code = report.get("municipal_amendment_map_code") or (zoning.get("district") if lowell_map else None) or ""
         if zoning_screen := zoning_first_pass(municipality, result, report.get("constraints") or [],
-                                              report.get("multifamily_screen")):
+                                              report.get("multifamily_screen"), lowell_branch_map_code=branch_map_code):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:

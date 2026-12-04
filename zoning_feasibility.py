@@ -1,7 +1,7 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
-                              MEDFIELD, NEWTON, REVERE, SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS,
+                              LOWELL, LOWELL_BRANCH_ACT, LOWELL_BRANCH_VOTE, LOWELL_CODE, MEDFIELD, NEWTON, REVERE, SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS,
                               WATERTOWN, WRENTHAM_FLOODPLAIN, WRENTHAM_SPECIAL_USE, WRENTHAM_WATERSHED,
                               WRENTHAM_ZONE_II)
 
@@ -59,7 +59,27 @@ BELMONT_LAYER_RULES = {
     "OAKLEY NEIGHBORHOOD SMART GROWTH": (
         "Check Section 6C for the separate Smart Growth standards and approval process.", BELMONT_CODE),
 }
+LOWELL_DIMENSIONS = LOWELL_CODE + "#5.1"
+LOWELL_BASE_REFERENCES = {
+    "UMU": ("The Urban Mixed-Use district has a separate residential row in §5.1: 3,400 sq ft minimum lot, 1,000 sq ft of lot per dwelling, and 55 ft of frontage before footnotes and overlays. Verify the use and project review; this is not a unit count.", LOWELL_DIMENSIONS),
+    "DMU": ("The Downtown Mixed-Use row in §5.1 lists a maximum FAR of 4 and 25 ft minimum frontage for permitted uses. Check site-specific overlays, allowed uses, and any available FAR relief rather than estimating units from the base row.", LOWELL_DIMENSIONS),
+    "TMU": ("The Traditional Mixed-Use row in §5.1 for other residential dwellings lists a 6,000 sq ft minimum lot, 2,500 sq ft of lot per dwelling, 80 ft minimum frontage before footnotes, and limits of 45 ft and four stories. Verify the use category, overlays, and site fit.", LOWELL_DIMENSIONS),
+}
+LOWELL_MULTIFAMILY = {
+    "MFOH": ("Multifamily Overlay – High-Rise (MFOH)", "9.7", "no minimum lot area per dwelling in the overlay table", "200 ft and 15 stories"),
+    "MFOM": ("Multifamily Overlay – Mid-Rise (MFOM)", "9.8", "200 sq ft of lot area per dwelling", "85 ft and seven stories"),
+    "MFON": ("Multifamily Overlay – Neighborhood (MFON)", "9.9", "800 sq ft of lot area per dwelling", "35 ft and three stories"),
+}
 CITY_LAYER_REFERENCES = {
+    LOWELL + "/1": ("Lowell Artist Overlay",
+        "Artist live/work requires a special permit under §9.2. Qualifying older-building conversions have separate unit-size and parking standards; in DMU, a special permit may allow penthouse FAR relief.",
+        LOWELL_CODE + "#9.2"),
+    LOWELL + "/2": ("Downtown Lowell Smart Growth district",
+        "Section 9.6 provides a separate Chapter 40R plan-approval path. Check the use, affordability and design requirements before relying on it.",
+        LOWELL_CODE + "#9.6"),
+    LOWELL + "/6": ("Lowell Historic Board district",
+        "Check Historic Board review for the proposed exterior work, demolition or new construction. This mapped boundary is not an approval.",
+        "https://www.lowellma.gov/559/Historic-Board"),
     BELMONT + "/1": ("Multifamily Housing Overlay",
         "Section 9 uses different standards by subdistrict. An eligible project may elect this path and requires Design and Site Plan Review; a map hit does not set a unit count.",
         BELMONT_MOZ),
@@ -138,6 +158,10 @@ def city_layer_checks(municipality, constraints):
                 if url == BELMONT + "/5" and re.fullmatch(r"FB[1-4]: .+", hit):
                     named = ("This is a Belmont Center form-based label from the Town parcel layer; confirm the boundary and building type on the adopted §10 regulating plan before applying standards.",
                              BELMONT_BCOD)
+                if url == LOWELL + "/4" and hit.upper() in LOWELL_MULTIFAMILY:
+                    context["name"], section, density, height = LOWELL_MULTIFAMILY[hit.upper()]
+                    named = (f"Section {section} lists by-right housing uses. For qualifying projects with a majority of gross building area residential, the table lists {density} and a ceiling of {height}. Confirm boundary, yards, parking, other overlays, and review first.",
+                             LOWELL_CODE + "#" + section)
                 if url == WATERTOWN + "/16" and hit.upper() == "TODO":
                     context["name"] = "Transit Oriented Development Overlay (TODO)"
                     named = ("Section 5.09 provides a by-right path for qualifying multifamily or mixed-use projects, subject to site plan review. Check flood exclusions and required active frontage separately.",
@@ -241,7 +265,7 @@ def state_3a_geography(atlas, municipality=None):
     return out
 
 
-def first_pass(municipality, public, raw_constraints, atlas=None):
+def first_pass(municipality, public, raw_constraints, atlas=None, *, lowell_branch_map_code=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -255,6 +279,21 @@ def first_pass(municipality, public, raw_constraints, atlas=None):
             "summary": "Confirm the current local overlay class and lot boundary, then check site plan review, applicable dimensions, parking, and affordability. An older project approval or zoning freeze does not establish rights for a new project.",
             "source_url": LEXINGTON_PLAN_REVIEW})
     if not zone.get("district"):
+        if municipality == "LOWELL" and lowell_branch_map_code is not None:
+            mapped = lowell_branch_map_code if re.fullmatch(r"[A-Z0-9-]{1,16}", str(lowell_branch_map_code)) else None
+            # A concordant TMU code without a verified polygon is not a map conflict.
+            if mapped == "TMU":
+                mapped = None
+            checks = city_layer_checks(municipality, raw_constraints)
+            if state_layer:
+                checks.append(state_layer)
+            return {"status": "base_map_conflict" if mapped else "map_amendment_unconfirmed",
+                    "base_district": None, "map_url": None, "base_concept": None,
+                    "base_map_amendment": {"mapped_district": mapped, "map_url": LOWELL + "/7",
+                        "adopted_district": "TMU", "adoption_date": "2025-08-12",
+                        "ordinance_url": LOWELL_BRANCH_ACT, "council_vote_url": LOWELL_BRANCH_VOTE},
+                    "conditional_paths": [], "geographic_overlay_check": checks[0],
+                    "geographic_layer_checks": checks}
         if not state_layer:
             return None
         return {"status": "overlay_geography_only", "base_district": None,
@@ -317,6 +356,9 @@ def first_pass(municipality, public, raw_constraints, atlas=None):
     elif municipality == "WATERTOWN" and district in {"WSQ1", "WSQ2", "WSQ3", "NMU"}:
         concept = {"summary": "Section 5.08 sets district-specific uses, height and site standards for Watertown Square and Neighborhood Mixed Use. Check the transit overlay separately; the base district alone does not establish a by-right path.",
                    "source_url": "https://ecode360.com/37102801"}
+    if municipality == "LOWELL" and district in LOWELL_BASE_REFERENCES:
+        summary, source_url = LOWELL_BASE_REFERENCES[district]
+        concept = {"summary": summary, "source_url": source_url}
     if municipality == "BELMONT":
         concept = {"summary": "The Town flags this exact tax parcel with a district. This is not a survey or a split-zoning check. Start with the Town's use and dimensional tables; check the separate adopted overlays before assuming what can be built.",
                    "source_url": BELMONT_CODE}

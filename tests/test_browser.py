@@ -1334,3 +1334,31 @@ def test_atlas_only_preview_says_base_zoning_unverified(page, app_url):
     expect(panel).not_to_contain_text("455")
     expect(panel).not_to_contain_text("null")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_lowell_amendment_conflict_is_not_rendered_as_operative_base_or_financial_result(page, app_url):
+    from municipal_zoning import LOWELL, LOWELL_BRANCH_ACT, LOWELL_BRANCH_VOTE
+    from research_pipeline import public_report
+
+    loc_id = "F_703165_3057389"
+    payload = public_report({
+        "municipality_match": {"municipality": "Lowell"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": loc_id, "loc_id": loc_id, "assessor_site_address": "121 BRANCH ST"},
+        "municipal_amendment_map_code": "TMF",
+        "constraints": [{"source_url": LOWELL + "/4", "status": "mapped intersection", "labels": ["MFOM"]}],
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("121 Branch St, Lowell, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Withheld")
+    expect(panel).to_contain_text("City GIS: Shows TMF; this is not reported as the current district.")
+    expect(panel).to_contain_text("The City Council adopted a TMU district extension")
+    expect(panel.locator(f'a[href="{LOWELL_BRANCH_ACT}"]')).to_be_visible()
+    expect(panel.locator(f'a[href="{LOWELL_BRANCH_VOTE}"]')).to_be_visible()
+    expect(panel).to_contain_text("200 sq ft of lot area per dwelling")
+    expect(panel).not_to_contain_text("What base zoning allows")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

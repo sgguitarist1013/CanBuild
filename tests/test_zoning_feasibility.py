@@ -406,3 +406,74 @@ def test_somerville_nr_atlas_is_not_the_affordable_housing_overlay():
     assert layers[0]["source_url"] == SOM_OVERLAY and layers[0]["status"] == "unavailable"
     assert "not the separate Affordable Housing Overlay" in layers[-1]["mapped_overlays"][0]["effect"]
     assert any("§8.1" in x["name"] for x in out["conditional_paths"])
+
+
+def test_lowell_holds_conflicting_map_only_on_exact_named_parcels_and_shows_independent_overlays():
+    import asyncio
+    import httpx
+    from shapely.geometry import box
+    from municipal_zoning import LOWELL, LOWELL_BRANCH_ACT, LOWELL_BRANCH_VOTE, lookup, to_ground
+    from research_pipeline import public_report
+
+    parcel_id = "F_703165_3057389"
+    named = {"parcel_number": parcel_id, "loc_id": parcel_id, "assessor_site_address": "121 BRANCH ST"}
+    # Quality code intersects ground feet with Web Mercator meters returned by the source.
+    shape = to_ground(box(-1000, 1000, -990, 1010), 0)
+
+    async def run(parcel, code):
+        def respond(request):
+            layer = int(request.url.path.split("/")[-2])
+            if layer == 7:
+                assert request.url.params["returnGeometry"] == "true"
+                assert request.url.params["outFields"] == "ZONE,DESC_"
+                if code is None:
+                    return httpx.Response(503)
+                geometry = {"rings": [[[-1001, 999], [-1001, 1011], [-989, 1011], [-989, 999], [-1001, 999]]]}
+                return httpx.Response(200, json={"features": [{"attributes": {"ZONE": code}, "geometry": geometry}]})
+            assert request.url.params["returnGeometry"] == "false"
+            hits = {4: [{"attributes": {"Overlay": "MFOM"}}], 6: [{"attributes": {"HISTNAME": "Downtown Lowell Historic District"}}]}
+            if layer == 1:
+                return httpx.Response(503)
+            return httpx.Response(200, json={"features": hits.get(layer, [])})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+            return await lookup(client, "Lowell", shape, 0, parcel)
+
+    def project(parcel, data, match="MassGIS address-verified parcel record; not a legal survey"):
+        return public_report({"municipality_match": {"municipality": "Lowell"}, "parcel": parcel,
+            "verification": {"parcel": match}, "zoning": data["zoning"], "constraints": data["constraints"],
+            "municipal_amendment_map_code": data["amendment_map_code"]})
+
+    for loc, number in [(parcel_id, "121"), ("F_703123_3057394", "125"),
+                        ("F_703055_3057414", "129"), ("F_703009_3057406", "135")]:
+        exact = {"parcel_number": loc, "loc_id": loc, "assessor_site_address": f"{number} BRANCH STREET, Lowell, MA"}
+        raw = asyncio.run(run(exact, "TMF"))
+        assert raw["zoning"] is None and raw["amendment_map_code"] == "TMF"
+        preview = project(exact, raw)
+        assert not preview["ready"] and "mapped_zoning" not in preview
+        screen = preview["zoning_feasibility"]
+        assert screen["status"] == "base_map_conflict" and not screen["base_district"] and not screen["base_concept"]
+        assert screen["base_map_amendment"] == {"mapped_district": "TMF", "map_url": LOWELL + "/7",
+            "adopted_district": "TMU", "adoption_date": "2025-08-12",
+            "ordinance_url": LOWELL_BRANCH_ACT, "council_vote_url": LOWELL_BRANCH_VOTE}
+
+    assert "zoning_feasibility" not in project(named, raw, "Approximate point")
+    raw = asyncio.run(run(named, None))
+    assert project(named, raw)["zoning_feasibility"]["status"] == "map_amendment_unconfirmed"
+    raw = asyncio.run(run(named, "TMU"))
+    assert "2,500 sq ft of lot per dwelling" in project(named, raw)["zoning_feasibility"]["base_concept"]["summary"]
+
+    for different in [dict(named, loc_id="F_703166_3057389"), dict(named, assessor_site_address="123 Branch St"),
+                      dict(named, parcel_number="F_703166_3057389")]:
+        raw = asyncio.run(run(different, "UMU"))
+        assert raw["zoning"]["district"] == "UMU" and raw["amendment_map_code"] is None
+        preview = project(different, raw)
+        assert preview["mapped_zoning"]["source_url"] == LOWELL + "/7"
+        assert "1,000 sq ft of lot per dwelling" in preview["zoning_feasibility"]["base_concept"]["summary"]
+        layers = {v["source_url"]: v for v in preview["zoning_feasibility"]["geographic_layer_checks"]}
+        assert layers[LOWELL + "/1"]["status"] == "unavailable"
+        assert layers[LOWELL + "/2"]["status"] == "none_in_this_layer"
+        mfom = layers[LOWELL + "/4"]["mapped_overlays"][0]
+        assert "200 sq ft of lot area per dwelling" in mfom["effect"] and mfom["intersection"] == "possible_boundary"
+        assert layers[LOWELL + "/6"]["mapped_overlays"][0]["name"] == "Downtown Lowell Historic District"
+        assert not preview["ready"]

@@ -364,7 +364,7 @@ async def test_regional_map_requires_matching_town_and_stays_historical():
 
     def handler(request):
         assert request.url.path.endswith("/131/query")
-        assert request.url.params["where"] == "UPPER(Town_Name) = 'LOWELL'"
+        assert request.url.params["where"] == "UPPER(Town_Name) = 'DRACUT'"
         geometry = {"rings": [list(box(0, 0, 100, 100).exterior.coords)]}
         return httpx.Response(200, json={"features": [
             {"attributes": {"Town_Name": "Dracut", "Zone_CODE": "R1"}, "geometry": geometry},
@@ -372,8 +372,8 @@ async def test_regional_map_requires_matching_town_and_stays_historical():
         ]})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        result = await lookup(client, "Lowell", parcel, 42, {})
-    assert result["zoning"]["district"] == "DMU"
+        result = await lookup(client, "Dracut", parcel, 42, {})
+    assert result["zoning"]["district"] == "R1"
     assert result["zoning"]["historical_reference"]
     assert not result["zoning"]["current_amendments_verified"]
     assert not result["coverage"]["base_zoning_connected"]

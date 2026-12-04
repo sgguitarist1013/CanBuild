@@ -79,6 +79,14 @@ BELMONT_CODE = "https://www.belmont-ma.gov/359/Zoning-By-Laws-Map"
 BELMONT_MATCH = "Exact Belmont parcel zoning flag; not a district boundary"
 BELMONT_BASE_CODES = ("SR A", "SR B", "SR C", "SR D", "GR", "AH", "LB I", "LB II", "LB III", "GB", "PL", "BUD")
 BROOKLINE = "https://gis.brooklinema.gov/server/rest/services/Planning/FeatureServer"
+LOWELL = "https://services1.arcgis.com/ee8aYF9sH8nrhkjZ/arcgis/rest/services/ZoningAxis/FeatureServer"
+LOWELL_CODE = "https://code-next.communityscale.io/lowell-ma/290/adopted/"
+LOWELL_BRANCH_ACT = "https://www.lowellma.gov/AgendaCenter/ViewFile/Item/31749?fileID=73166#page=1"
+LOWELL_BRANCH_VOTE = "https://www.lowellma.gov/AgendaCenter/ViewFile/Minutes/_08122025-3572#page=3"
+_LOWELL_BRANCH_PARCELS = {
+    "F_703165_3057389": "121", "F_703123_3057394": "125",
+    "F_703055_3057414": "129", "F_703009_3057406": "135",
+}
 MEDFIELD = "https://services3.arcgis.com/kW0zQLlh4tHvENK7/ArcGIS/rest/services/AxisGISDataSync/FeatureServer"
 WATERTOWN = "https://services1.arcgis.com/ntZssxmSoeEqeYQc/arcgis/rest/services/OpenGov/FeatureServer"
 WATERTOWN_PARCELS = WATERTOWN + "/18"
@@ -105,6 +113,18 @@ NMCOG_TOWNS = ("BILLERICA", "CHELMSFORD", "DRACUT", "DUNSTABLE", "LOWELL", "PEPP
 
 # New snapshot connectors can be added with verified layer IDs and fields.
 SNAPSHOT_CONNECTORS = {
+    "LOWELL": {
+        "base": LOWELL + "/7", "field": "ZONE", "description_field": "DESC_", "updated": "2026-01-29",
+        "base_fields": "ZONE,DESC_",
+        "screens": [("Lowell Artist Overlay", LOWELL + "/1", "ID"),
+                    ("Lowell Smart Growth Overlay", LOWELL + "/2", "Id"),
+                    ("Lowell multifamily overlay", LOWELL + "/4", "Overlay"),
+                    ("Lowell Historic Board districts", LOWELL + "/6", "HISTNAME")],
+        "screen_label_only": True,
+        "map_url": "https://gis.lowellma.gov/public/", "code_url": LOWELL_CODE,
+        "priority": 2, "reason": "Downtown and transit-area multifamily and mixed-use redevelopment",
+        "status": "City base and selected overlay layers; identified Branch Street map conflict is withheld",
+    },
     "BELMONT": {
         "base": BELMONT + "/10", "field": "zoning", "description_field": None, "updated": "2026-08-19",
         "priority": 2, "reason": "Belmont Center redevelopment and multifamily subdistricts",
@@ -248,13 +268,13 @@ SNAPSHOT_CONNECTORS = {
     },
 }
 for town in NMCOG_TOWNS:
-    SNAPSHOT_CONNECTORS[town] = {
+    SNAPSHOT_CONNECTORS.setdefault(town, {
         "base": NMCOG, "field": "Zone_CODE", "description_field": "Zone_DESC",
         "town_field": "Town_Name", "updated": None, "screens": [],
         "map_url": "https://www.arcgis.com/home/item.html?id=a79a7b6d02c64614b548474db85e4430",
         "status": "Historical regional compilation from January 2023; current local map required",
         "historical_zoning_only": True,
-    }
+    })
 
 LOCAL_CONNECTORS = {"BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
@@ -841,6 +861,16 @@ async def belmont_exact_zoning_rows(client, geometry, parcel):
     return rows, None
 
 
+def lowell_branch_amendment(parcel):
+    """Resolve the four entire lots named in item 4.2; never extrapolate along the street."""
+    loc = parcel.get("loc_id")
+    if not isinstance(loc, str) or loc not in _LOWELL_BRANCH_PARCELS or parcel.get("parcel_number") != loc:
+        return False
+    segment = str(parcel.get("assessor_site_address") or "").split(",", 1)[0].strip().split(maxsplit=1)
+    return (len(segment) == 2 and segment[0] == _LOWELL_BRANCH_PARCELS[loc]
+            and street_tokens(segment[1]) == ["BRANCH", "STREET"])
+
+
 async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
@@ -881,10 +911,10 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     elif city == "BELMONT":
         base_query = belmont_exact_zoning_rows(client, geometry, parcel)
     else:
-        base_query = fetch_layer(client, base, geometry, where=where)
+        base_query = fetch_layer(client, base, geometry, fields=(snapshot or {}).get("base_fields", "*"), where=where)
     queries = [base_query]
     queries.extend(fetch_layer(client, url, geometry,
-                               fields=(label or "OBJECTID") if city == "BELMONT" else (snapshot or {}).get("screen_fields", "*"),
+                               fields=(label or "OBJECTID") if city == "BELMONT" or (snapshot or {}).get("screen_label_only") else (snapshot or {}).get("screen_fields", "*"),
                                include_geometry=False, where=(snapshot or {}).get("screen_where", {}).get(url, "1=1"))
                    for _, url, label in screens)
     if city == "SOMERVILLE":
@@ -941,6 +971,14 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
                 {"code": code, "sources": REVERE_SMART_GROWTH_SOURCES, **REVERE_OVERLAY_REFERENCES[code]}
                 for code in codes if code in REVERE_OVERLAY_REFERENCES
             ]
+    amendment_map_code = None
+    if city == "LOWELL" and lowell_branch_amendment(parcel) and (error or district != "TMU"):
+        # Do not pass the conflicting map district to the generic recommendation engine.
+        if not error and isinstance(district, str) and re.fullmatch(r"[A-Z0-9-]{1,16}", district):
+            amendment_map_code = district
+        district = None
+        error = ("Lowell map conflicts with the Council-adopted Branch Street TMU extension"
+                 if amendment_map_code else "Lowell map could not corroborate the Council-adopted Branch Street TMU extension")
     zoning = None
     if district:
         if attrs is None:
@@ -1008,6 +1046,7 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
                 if isinstance(attrs.get(key),str) and urlparse(attrs[key]).scheme=='https' and urlparse(attrs[key]).hostname=='online.encodeplus.com']
     return {"coverage": coverage(city), "zoning": zoning, "constraints": constraints,
         "mapped_building_footprints": building_footprints,
+        "amendment_map_code": amendment_map_code,
         "status": error or ("Parcel crosses zoning boundaries or GIS coverage is incomplete" if matches and not district else "No zoning polygon matched" if not district else "Municipal parcel zoning flag matched" if city == "BELMONT" else "Municipal GIS snapshot matched"),
         "review": reference_review(district, parcel) if city == "CHICOPEE" else None}
 

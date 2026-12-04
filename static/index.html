@@ -1039,7 +1039,14 @@ function renderPartial(report) {
     }
     if(zoningScreen.base_district)zoningItem(zone?.map_feed==='town_parcel_flag'?'Town parcel zoning flag':'Base district',
       zoningScreen.base_district,zoningScreen.map_url);
-    else zoningItem('Base district','Not verified. The State multifamily map does not identify the base district.');
+    else if(zoningScreen.base_map_amendment){
+      const amendment=zoningScreen.base_map_amendment;
+      zoningItem('Base district','Withheld pending reconciliation with the official amendment.');
+      zoningItem('City GIS',amendment.mapped_district?'Shows '+amendment.mapped_district+'; this is not reported as the current district.':
+        'The City GIS could not corroborate the adopted change for this parcel.',amendment.map_url);
+      zoningItem('Adopted change','The City Council adopted a '+amendment.adopted_district+' district extension for this parcel on '+amendment.adoption_date+'.',amendment.ordinance_url);
+      zoningItem('City Council record','See item 4.2 in the meeting minutes.',amendment.council_vote_url);
+    }else zoningItem('Base district','Not verified. The State multifamily map does not identify the base district.');
     if(zoningScreen.base_concept)zoningItem('What base zoning allows',
       zoningScreen.base_concept.summary,zoningScreen.base_concept.source_url);
     else if(zoningScreen.base_district)zoningItem('Development rules','Not verified for this district yet. The map alone does not authorize a concept.');

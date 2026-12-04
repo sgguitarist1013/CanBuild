@@ -24,8 +24,9 @@ def test_development_zoning_rollout_is_explicit():
     assert sum(data['base_map_counts'].values()) == 351
     assert by_city['ARLINGTON']['base_map_status'] == 'municipal_snapshot'
     assert by_city['NEWTON']['base_zoning_connected'] and by_city['WORCESTER']['base_zoning_connected']
-    assert by_city['LOWELL']['base_map_status'] == 'historical_reference'
-    assert not by_city['LOWELL']['base_zoning_connected']
+    assert by_city['LOWELL']['base_map_status'] == 'municipal_snapshot'
+    assert by_city['LOWELL']['base_zoning_connected']
+    assert by_city['DRACUT']['base_map_status'] == 'historical_reference'
     assert len(by_city['NORTHAMPTON']['smart_growth_inventory']['district_names']) == 2
     assert 'parcel coverage not evaluated' in by_city['NORTHAMPTON']['smart_growth_inventory']['scope']
     assert by_city['CHELSEA']['base_zoning_connected']
