@@ -20,6 +20,7 @@ import marlborough_zoning
 import medford_zoning
 import medway_zoning
 import dartmouth_zoning
+import dedham_zoning
 import fall_river_zoning
 import weston_zoning
 import wellesley_zoning
@@ -319,6 +320,9 @@ REGISTRY = {
                 "status": "Historical April 2024 Town GeoPDF; local active base zoning and overlay applicability not confirmed",
                 "map_url": hingham_zoning.MAP_URL, "code_url": hingham_zoning.CODE_URL,
                 "historical_zoning_only": True},
+    "DEDHAM": {"priority": 2, "reason": "Station-area multifamily and village-center redevelopment",
+               "status": "Exact Town case references and State multifamily map; current Town base map not connected",
+               "parcel_amendment_url": dedham_zoning.JUNE_PLANNING},
     "CONCORD": {"priority": 2, "reason": "Town center and mapped multifamily redevelopment",
                 "status": "Posted Article 33 overlay evidence at Concord Greene; current Town base map not connected",
                 "parcel_amendment_url": concord_zoning.NOTICE_URL},
@@ -711,6 +715,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 _EXACT_CIVIC_BOUNDS = {
     "WESTON": (42.30, 42.43, -71.36, -71.24),
     "FALL RIVER": (41.63, 41.86, -71.23, -71.00),
+    "DEDHAM": (42.20, 42.31, -71.22, -71.13),
     "DARTMOUTH": (41.49, 41.75, -71.11, -70.88),
     "MEDWAY": (42.10, 42.22, -71.51, -71.34),
     "MEDFORD": (42.38, 42.45, -71.18, -71.06),
@@ -798,6 +803,14 @@ def beverly_street(address):
 
 async def beverly_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "BEVERLY")
+
+
+def dedham_street(address):
+    return _massgis_civic_street(address, "DEDHAM")
+
+
+async def dedham_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "DEDHAM")
 
 
 def concord_street(address):
@@ -905,6 +918,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "FALL RIVER":
         if not fall_river_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
+            return None
+    elif city == "DEDHAM":
+        if not dedham_zoning.parcel_ids(lot, loc):
             return None
     elif city == "CONCORD":
         if not concord_zoning.parcel_ids(lot, loc):

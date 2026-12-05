@@ -39,7 +39,7 @@ import permit_research
 configure_monitoring()
 
 ROOT=Path(__file__).parent
-VERSION = "0.16.21"
+VERSION = "0.16.22"
 PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
 PROPERTY_ASSESSOR_SALES_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
@@ -353,6 +353,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Beverly", municipal_zoning.beverly_street, municipal_zoning.beverly_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Dedham", municipal_zoning.dedham_street, municipal_zoning.dedham_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Concord", municipal_zoning.concord_street, municipal_zoning.concord_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Needham", municipal_zoning.needham_street, municipal_zoning.needham_parcel,
@@ -445,9 +447,9 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 result["verification"]["address"] = "Census geocoded (not Google-confirmed)"
             polygon=None
             try:
-                # Dartmouth and Fall River require one exact local FEE address;
+                # Dedham, Dartmouth and Fall River require one exact FEE address;
                 # the general geocoded resolver can choose between duplicate parcels.
-                if not geocoded or parts.get("city","").upper() in {"BOSTON", "DARTMOUTH", "FALL RIVER"}:
+                if not geocoded or parts.get("city","").upper() in {"BOSTON", "DARTMOUTH", "DEDHAM", "FALL RIVER"}:
                     parcel, building, polygon = None, None, None
                 else:
                     parcel, building, polygon = await resolve_parcel(client,lon,lat,parts,result["warnings"],address)

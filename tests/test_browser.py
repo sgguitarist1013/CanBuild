@@ -1874,3 +1874,30 @@ def test_fall_river_shows_arts_ground_floor_limitation_and_separate_hd_status(pa
     expect(panel).to_contain_text("Final State approval and reflection in this map are unverified")
     expect(panel.locator(f'a[href="{fall.STATE_LETTER}"]').first).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_dedham_town_case_does_not_disappear_after_state_atlas_miss(page, app_url):
+    import dedham_zoning as d
+    from municipal_zoning import ATLAS_SOURCE
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "124 QUABISH RD", "municipality_match": {"municipality": "Dedham"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"type": "FEE", "parcel_number": "149-6", "full_number": "149-6",
+                   "loc_id": "F_744311_2910090", "assessor_site_address": "124 QUABISH RD"},
+        "multifamily_screen": {"source_url": ATLAS_SOURCE, "status": "No district matched in the published state atlas",
+                               "districts": []},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("124 Quabish Rd, Dedham, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("Town case: RDO and three local overlays")
+    expect(panel).to_contain_text("The final decision and its conditions are not verified")
+    expect(panel).to_contain_text("No State match does not override the Town record")
+    expect(panel.locator(f'a[href="{d.QUABISH_ZBA}"]').first).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
