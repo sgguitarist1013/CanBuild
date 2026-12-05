@@ -279,12 +279,20 @@ def state_3a_geography(atlas, municipality=None):
 def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None,
                malden_overlay=None, framingham_amendment=None, marlborough_map=None,
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
-               weston_exact=False):
+               weston_exact=False, natick_amendment=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality == "NATICK" and natick_amendment:
+        local = {"name": "Natick local zoning overlays", "status": "unavailable",
+                 "mapped_overlays": [], "source_url": natick_amendment["notice_url"],
+                 "note": "The approved partial map amendment does not establish local overlay applicability."}
+        return {"status": "adopted_parcel_map_reference", "base_district": None, "map_url": None,
+                "base_concept": None, "conditional_paths": [], "geographic_overlay_check": local,
+                "geographic_layer_checks": [local] + ([state_layer] if state_layer else []),
+                "natick_amendment": natick_amendment}
     if municipality == "WESTON" and weston_exact:
         local = {"name": "Weston local zoning overlays", "status": "unavailable",
                  "mapped_overlays": [], "source_url": weston_zoning.CODE_URL,

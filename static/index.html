@@ -1076,6 +1076,12 @@ function renderPartial(report) {
       if(framinghamOrder.review_reference)zoningItem('Review before design',
         framinghamOrder.review_reference.summary,framinghamOrder.review_reference.source_url);
     }
+    const natickOrder=zoningScreen.natick_amendment;
+    if(natickOrder){
+      zoningItem(natickOrder.title,natickOrder.summary,natickOrder.source_url);
+      zoningItem('Signed state approval',natickOrder.approval_summary,natickOrder.approval_url);
+      zoningItem('Town Clerk notice','Article 24 is listed in the Town’s February 17, 2026 public notice.',natickOrder.notice_url);
+    }
     const wellesleyAmendment=zoningScreen.wellesley_rio_amendment;
     if(wellesleyAmendment)zoningItem(wellesleyAmendment.title,wellesleyAmendment.summary,wellesleyAmendment.source_url);
     const hinghamVote=zoningScreen.hingham_town_vote;

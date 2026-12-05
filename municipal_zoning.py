@@ -11,6 +11,7 @@ from parcel_engine import SERVICE, STREET_TYPES, clean, exact_address_match, req
 
 import httpx
 import hingham_zoning
+import natick_zoning
 import malden_zoning
 import marlborough_zoning
 import medford_zoning
@@ -298,6 +299,9 @@ REGISTRY = {
                 "status": "Historical April 2024 Town GeoPDF; local active base zoning and overlay applicability not confirmed",
                 "map_url": hingham_zoning.MAP_URL, "code_url": hingham_zoning.CODE_URL,
                 "historical_zoning_only": True},
+    "NATICK": {"priority": 2, "reason": "West Central Corridor and residential redevelopment",
+               "status": "Five exact parcels have partial Article 24 amendment references; current townwide base map not connected",
+               "parcel_amendment_url": natick_zoning.NOTICE_URL},
     "MARLBOROUGH": {"priority": 2, "reason": "Mixed-use and multifamily overlay development",
                     "status": "City base and selected named overlays published in the combined zoning layer",
                     "map_url": marlborough_zoning.CITY_MAP, "code_url": marlborough_zoning.CITY_CODE},
@@ -682,6 +686,7 @@ _EXACT_CIVIC_BOUNDS = {
     "HINGHAM": (42.15, 42.34, -70.99, -70.78),
     "MALDEN": (42.40, 42.46, -71.10, -71.00),
     "FRAMINGHAM": (42.22, 42.40, -71.55, -71.33),
+    "NATICK": (42.23, 42.36, -71.44, -71.26),
     "MARLBOROUGH": (42.28, 42.42, -71.64, -71.47),
 }
 
@@ -726,6 +731,14 @@ async def hingham_parcel(client, address):
 
 def malden_street(address):
     return _massgis_civic_street(address, "MALDEN")
+
+
+def natick_street(address):
+    return _massgis_civic_street(address, "NATICK")
+
+
+async def natick_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "NATICK")
 
 
 def framingham_street(address):
@@ -787,6 +800,9 @@ async def _massgis_civic_parcel(client, address, city):
     lot, loc = a.get("MAP_PAR_ID"), a.get("LOC_ID")
     if city == "WESTON":
         if not weston_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "NATICK":
+        if not natick_zoning.parcel_ids(lot, loc):
             return None
     elif city == "MEDFORD":
         if not medford_zoning.parcel_ids(lot, loc):

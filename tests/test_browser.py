@@ -1681,3 +1681,28 @@ def test_weston_overlay_approval_and_dimensional_rule_are_not_capacity(page, app
     expect(panel).not_to_contain_text("0.03 floor-area ratio")
     expect(panel.locator(f'a[href="{w.AG_APPROVAL}"]')).to_be_visible()
     expect(page.locator("#partialValue")).to_be_hidden()
+
+
+def test_natick_partial_motion_stays_separate_from_base_and_units(page, app_url):
+    from natick_zoning import APPROVAL_URL, NOTICE_URL
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "254 NORTH MAIN ST", "municipality_match": {"municipality": "Natick"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": "12-00000012", "full_number": "12-00000012", "type": "FEE",
+                   "loc_id": "F_693479_2936736", "assessor_site_address": "254 NORTH MAIN ST"},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("254 North Main Street, Natick, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("only the Lowell Road frontage")
+    expect(panel).to_contain_text("same C-II code")
+    expect(panel).to_contain_text("Natick local zoning overlays")
+    expect(panel.locator(f'a[href="{APPROVAL_URL}"]')).to_be_visible()
+    expect(panel.locator(f'a[href="{NOTICE_URL}"]').first).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

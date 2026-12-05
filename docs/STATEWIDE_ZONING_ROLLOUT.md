@@ -72,3 +72,23 @@ documents related Land Court litigation. A later case disposition or grant
 was not verified. At **140 Main** (70-136 / M_196063_899568), the map shows
 **MV** and no Ames overlay. Map linkage is not verified current entitlement,
 an occupancy finding or completed developer analysis.
+
+### Natick: approved partial map references, not a current town map
+
+The [October 23, 2025 final Town Meeting vote](https://www.natickma.gov/DocumentCenter/View/20933/2025-FATM-October-23-Session-2#page=28)
+adopted Article 24 Motions A–C. The [signed Attorney General decision](https://www.natickma.gov/DocumentCenter/View/21376/2025-FATM-AGO-Determination#page=6),
+case 12109 dated February 17, 2026, approves Article 24 and its map, except
+for the disapproved S1/S4/S5 prohibitions on large and small home child
+care. The packet starts with the Town Clerk’s public notice.
+
+The app cites [Motion C](https://www.natickma.gov/DocumentCenter/View/20621/Corrected-2025-FATM-Article-24-Motions)
+only at five exact FY2027 MassGIS civic FEE parcels: 3 Lowell Road (rear
+and specified frontage), 1/3/7 Lenox Street (rear only), and 254 North
+Main Street (Lowell Road frontage only). The first four changes apply
+Residential Single A only to the named portions. At 254 North Main, the
+motion gives the same C-II code to “Commercial-II” and “Limited
+Commercial-II”; the report flags the conflicting labels without guessing
+the frontage district. No affected square footage, whole-lot district,
+active local overlays, or unit yield is established. Unrelated or
+inexact civic parcels do not inherit the evidence. The Town’s March 17,
+2025 PDF predates the change: no townwide status is promoted based on it.
