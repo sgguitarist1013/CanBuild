@@ -6,6 +6,7 @@ import concord_zoning
 import beverly_zoning
 import marlborough_zoning
 import medford_zoning
+import medway_zoning
 import weston_zoning
 import wellesley_zoning
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
@@ -282,7 +283,7 @@ def state_3a_geography(atlas, municipality=None):
 def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None,
                malden_overlay=None, framingham_amendment=None, marlborough_map=None,
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
-               weston_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False):
+               weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -320,6 +321,8 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         if approved := weston_zoning.overlay_evidence(atlas, state_layer, premise or {}):
             screen["weston_overlay_approval"] = approved
         return screen
+    if municipality == "MEDWAY" and medway_exact:
+        return medway_zoning.first_pass(state_layer)
     if municipality == "MEDFORD" and medford_exact:
         return medford_zoning.first_pass(public.get("historical_zoning_reference"), state_layer)
     if municipality == "WELLESLEY" and isinstance(wellesley_map, dict):

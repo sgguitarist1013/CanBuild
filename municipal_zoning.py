@@ -18,6 +18,7 @@ import concord_zoning
 import malden_zoning
 import marlborough_zoning
 import medford_zoning
+import medway_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -285,7 +286,7 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"BEVERLY", "WESTON", "MEDFORD", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
     "BEVERLY": {"priority": 2, "reason": "Downtown and Beverly Depot multifamily redevelopment",
                 "status": "City GIS base and overlay snapshot; later ordinance changes require review",
@@ -293,6 +294,10 @@ REGISTRY = {
     "WESTON": {"priority": 2, "reason": "High-value residential sites and corridor redevelopment",
                "status": "Town base-map reference through October 15, 2026; later changes and local overlays unverified",
                "map_url": weston_zoning.MAP_URL, "code_url": weston_zoning.CODE_URL,
+               "historical_zoning_only": True},
+    "MEDWAY": {"priority": 2, "reason": "Village and targeted mixed-use redevelopment",
+               "status": "Dated January 8, 2026 Town GeoPDF; active local overlays not confirmed",
+               "map_url": medway_zoning.MAP_URL, "code_url": medway_zoning.CODE_URL,
                "historical_zoning_only": True},
     "MEDFORD": {"priority": 2, "reason": "Square, transit and corridor redevelopment",
                 "status": "Historical May 2026 Engineering GeoPDF predates the Boston Avenue zoning change",
@@ -693,6 +698,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 _EXACT_CIVIC_BOUNDS = {
     "WESTON": (42.30, 42.43, -71.36, -71.24),
+    "MEDWAY": (42.10, 42.22, -71.51, -71.34),
     "MEDFORD": (42.38, 42.45, -71.18, -71.06),
     "WELLESLEY": (42.26, 42.35, -71.35, -71.20),
     "HINGHAM": (42.15, 42.34, -70.99, -70.78),
@@ -726,6 +732,14 @@ def weston_street(address):
 
 async def weston_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WESTON")
+
+
+def medway_street(address):
+    return _massgis_civic_street(address, "MEDWAY")
+
+
+async def medway_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "MEDWAY")
 
 
 def medford_street(address):
@@ -805,10 +819,15 @@ async def _massgis_civic_parcel(client, address, city):
     if city not in _EXACT_CIVIC_BOUNDS:
         return None
     line = _massgis_civic_street(address, city)
-    number = requested_house_number(line)
-    if not number or not re.fullmatch(r"[1-9]\d{0,5}[A-Z]?", number):
-        return None
-    street = line.split(maxsplit=1)[1]
+    if city == "MEDWAY":
+        if not (parts := medway_zoning.civic_parts(line)):
+            return None
+        number, _, street = parts
+    else:
+        number = requested_house_number(line)
+        if not number or not re.fullmatch(r"[1-9]\d{0,5}[A-Z]?", number):
+            return None
+        street = line.split(maxsplit=1)[1]
     tokens = street_tokens(street)
     if not tokens:
         return None
@@ -830,8 +849,13 @@ async def _massgis_civic_parcel(client, address, city):
             or len(features) >= 100 or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}
             or any(not isinstance(f, dict) or not isinstance(f.get("attributes"), dict) for f in features)):
         return None
-    matches = [f for f in features if f["attributes"].get("POLY_TYPE") == "FEE"
-               and exact_address_match(f["attributes"], number, street, city)]
+    fee = [f for f in features if f["attributes"].get("POLY_TYPE") == "FEE"]
+    if city == "MEDWAY":
+        matches = [f for f in fee if f["attributes"].get("CITY") == city
+                   and str(f["attributes"].get("ADDR_NUM")) == number
+                   and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
+    else:
+        matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
     if city == "BEVERLY":
         # The state's separate 28 R Bartlett parcel shares the plain-house
         # ADDR_NUM and FULL_STR fields; don't let it become 28 Bartlett.
@@ -855,6 +879,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "NATICK":
         if not natick_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "MEDWAY":
+        if not medway_zoning.parcel_ids(lot, loc):
             return None
     elif city == "MEDFORD":
         if not medford_zoning.parcel_ids(lot, loc):
@@ -1332,7 +1359,7 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     if city == "MARLBOROUGH":
         return await marlborough_lookup(client, parcel_geometry, latitude, parcel)
     historical_source = {"HINGHAM": hingham_zoning, "MALDEN": malden_zoning, "MEDFORD": medford_zoning,
-                         "WESTON": weston_zoning}.get(city)
+                         "MEDWAY": medway_zoning, "WESTON": weston_zoning}.get(city)
     if historical_source:
         zoning, status, constraints = await asyncio.to_thread(historical_source.lookup_snapshot, parcel_geometry, latitude)
         return {"coverage": coverage(city), "zoning": zoning, "status": status,

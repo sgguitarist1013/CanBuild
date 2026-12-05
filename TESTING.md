@@ -66,3 +66,7 @@ competing district. The October 13 Council override of the Boston Avenue
 veto makes the earlier map a dated reference, not current legal zoning.
 Use §§94-9.7 and 94-9.6 separately. No exact MSO applicability or unit
 count is inferred.
+
+The Medway January 2026 map is a dated base reference. Rebuild its asset with
+`scripts/extract_medway_zoning.py` and the official pinned Town PDF. Do not use
+its decorative overlay hatching to decide active parcel overlay applicability.

@@ -1789,3 +1789,29 @@ def test_needham_signed_map_changes_are_not_active_zoning_or_unit_capacity(page,
     expect(panel.locator(f'a[href="{AG_APPROVAL}"]')).to_be_visible()
     expect(panel.locator(f'a[href="{TOWN_RESULTS}"]')).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_medway_town_map_is_dated_and_never_shows_unverified_overlay_or_capacity(page, app_url):
+    from medway_zoning import MAP_URL, FALL_VOTE_URL
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "1 RICHARD RD", "municipality_match": {"municipality": "Medway"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": "41-006", "full_number": "41-006", "type": "FEE",
+                   "loc_id": "M_207890_878152", "assessor_site_address": "1 RICHARD RD"},
+        "zoning": {"district": "AR3", "source_url": MAP_URL, "historical_reference": True,
+                   "map_feed": "historical_municipal_geopdf"},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("1 Richard Road, Medway, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("Agricultural Residential III (AR-III)")
+    expect(panel).to_contain_text("January 8, 2026")
+    expect(panel).to_contain_text("Medway local zoning overlays")
+    expect(panel.locator(f'a[href="{FALL_VOTE_URL}"]')).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

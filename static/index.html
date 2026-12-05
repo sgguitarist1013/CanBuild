@@ -1070,6 +1070,11 @@ function renderPartial(report) {
       zoningItem('Adopted change','The City Council adopted a '+amendment.adopted_district+' district extension for this parcel on '+amendment.adoption_date+'.',amendment.ordinance_url);
       zoningItem('City Council record','See item '+amendment.council_item+' in the meeting minutes.',amendment.council_vote_url);
     }else zoningItem('Base district','Not verified. Overlay maps do not identify the base district.');
+    const medwayCode=zoningScreen.medway_code_reference;
+    if(medwayCode){
+      zoningItem('Town map and bylaw editions',medwayCode.summary,medwayCode.source_url);
+      zoningItem('November Town Meeting','Text votes are separate from the map.',medwayCode.fall_vote_url);
+    }
     const framinghamOrder=zoningScreen.framingham_amendment;
     if(framinghamOrder){
       zoningItem(framinghamOrder.title,framinghamOrder.summary,framinghamOrder.source_url);
