@@ -7,6 +7,7 @@ import re
 from statistics import median
 
 from parcel_engine import street_tokens
+from la3_evidence import reviewed_transfer
 
 DOCS = Path(__file__).parent / "docs"
 HOME = "https://www.masslandrecords.com/"
@@ -83,17 +84,26 @@ def sale_report(city, report):
     candidates = report.get("candidates", [])
     if not candidates:
         return report
-    verified, pending = [], []
+    verified, pending, excluded = [], [], []
     for sale in candidates:
+        la3 = reviewed_transfer(city, sale.get("parcel_number"), sale.get("address"),
+                                sale.get("sale_date"), sale.get("sale_price"))
+        if la3 and la3["status"] == "private_off_market":
+            excluded.append({"address": sale.get("address"), "state_report": la3})
+            continue
         deed = check(city, sale.get("address"), reference_pair(sale.get("record_reference")), sale.get("sale_price"))
         if deed["status"] == "verified":
-            verified.append({**sale, "deed_verification": deed})
+            verified.append({**sale, "deed_verification": deed,
+                             **({"la3_sale_context": la3} if la3 else {})})
         else:
             pending.append({"address": sale.get("address"), "deed_verification": deed})
     result = {**report, "candidates": verified, "pending_registry_review": pending, "count": len(verified)}
     result["status"] = f"{len(verified)} registry-confirmed sale reference(s)"
     if pending:
         result["status"] += f" · {len(pending)} awaiting registry confirmation"
+    if excluded:
+        result["state_excluded_references"] = excluded
+        result["status"] += f" · {len(excluded)} excluded by state sale classification"
     if report.get("truncated"):
         result["status"] += " · source search was incomplete"
     if "median_sale_price" in result:

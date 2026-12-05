@@ -1498,3 +1498,38 @@ def test_framingham_signed_partial_rezoning_never_displays_whole_lot_base(page, 
     expect(panel).to_contain_text("Business (B) into only part of this lot")
     expect(panel.locator(f'a[href="{EAGLE_ORDER}"]')).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_private_state_report_is_visible_without_publishing_an_acquisition_basis(page, app_url):
+    from research_pipeline import public_report
+
+    def mock_property(route):
+        from urllib.parse import parse_qs, urlsplit
+
+        address = parse_qs(urlsplit(route.request.url).query)["address"][0]
+        if address.startswith("21"):
+            data = public_report({
+                "parcel": {"parcel_number": "36-13", "assessor_site_address": "21-23 Hunting St, Cambridge, MA"},
+                "municipality_match": {"municipality": "Cambridge"},
+                "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+            })
+        else:
+            data = {"ready": False, "parcel_record": {"parcel_number": "36-8", "assessor_site_address": address,
+                                                       "match": "verified_address"}}
+        route.fulfill(json=data)
+
+    page.route("**/api/property?*", mock_property)
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    search = page.get_by_role("combobox")
+    search.fill("21-23 Hunting St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    transfer = page.locator("#partialTransferHistory")
+    expect(transfer).to_contain_text("private sale that was not put on the market")
+    expect(transfer).to_contain_text("not used as an acquisition basis")
+    expect(transfer).not_to_contain_text("2,465,209")
+    expect(transfer.get_by_role("link", name="State sale code U")).to_have_attribute(
+        "href", "https://www.mass.gov/doc/property-type-codes/download#page=13")
+    search.fill("31 Hunting St, Cambridge, MA")
+    page.get_by_role("button", name="Explore property").click()
+    expect(transfer).to_be_hidden()

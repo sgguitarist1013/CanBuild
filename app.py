@@ -663,7 +663,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                               transfer.get("price_reported"), transfer.get("registered_reference"))
         parcel["deed_verification"] = deed
         pending.append({"address": registry_address, "deed_verification": deed})
-    result["current_valuation"] = current_valuation(result["parcel"], result.get("existing_building"), sale_report) if result.get("parcel") else None
+    result["current_valuation"] = current_valuation(result["parcel"], result.get("existing_building"), sale_report,
+                                                    municipality=city) if result.get("parcel") else None
     result['warnings'] += review_building(result.get('existing_building'))
     observed=result.get('existing_building') or {}
     result['dwelling_unit_summary']={'existing_reported_total':observed.get('units'),

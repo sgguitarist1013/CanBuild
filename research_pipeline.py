@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 from developer_comparison import publish_comparison
 import cambridge_condo_leads
+from la3_evidence import subject_history
 import cambridge_parcels
 import malden_zoning
 import framingham_zoning
@@ -212,20 +213,6 @@ def public_report(report):
     Preview data is an allowlist. No third-party content, provisional planning
     figures, or unmatched ownership claims are copied from the research report.
     """
-    if report_is_publishable(report):
-        comparison = _verified_comparison(report)
-        result = {key: value for key, value in report.items() if key != "redevelopment"}
-        return {**result, "developer_comparison": comparison,
-                "research_quality": inspect_report(report), "ready": True}
-    quality = report.get("research_quality") or inspect_report(report)
-    checks = {row["key"]: row["state"] for row in quality.get("checks", [])}
-    result = {
-        "ready": False,
-        "status": "incomplete",
-        "message": "The development report isn't ready. Unverified rules and estimates are not shown.",
-        "remaining_checks": [label for key, label in _PUBLIC_STAGE_LABELS.items()
-                             if checks.get(key) != "supported"],
-    }
     parcel = report.get("parcel") or {}
     match = (report.get("verification") or {}).get("parcel")
     verified = match in {
@@ -234,6 +221,24 @@ def public_report(report):
         WATERTOWN_PARCEL_VERIFICATION, WRENTHAM_PARCEL_VERIFICATION,
         cambridge_parcels.VERIFICATION,
         "Exact Boston municipal street and house-number match",
+    }
+    municipality = str((report.get("municipality_match") or {}).get("municipality")).strip().upper()
+    transfer_history = (subject_history(municipality, parcel.get("parcel_number"), parcel.get("assessor_site_address"))
+                        if verified else [])
+    if report_is_publishable(report):
+        comparison = _verified_comparison(report)
+        result = {key: value for key, value in report.items() if key != "redevelopment"}
+        return {**result, "developer_comparison": comparison,
+                "research_quality": inspect_report(report), "ready": True,
+                **({"state_transfer_history": transfer_history} if transfer_history else {})}
+    quality = report.get("research_quality") or inspect_report(report)
+    checks = {row["key"]: row["state"] for row in quality.get("checks", [])}
+    result = {
+        "ready": False,
+        "status": "incomplete",
+        "message": "The development report isn't ready. Unverified rules and estimates are not shown.",
+        "remaining_checks": [label for key, label in _PUBLIC_STAGE_LABELS.items()
+                             if checks.get(key) != "supported"],
     }
     selected = match == "User-selected Boston assessor record; address alias not verified"
     if parcel.get("parcel_number") and parcel.get("assessor_site_address") and (verified or selected):
@@ -271,7 +276,8 @@ def public_report(report):
             record["approximate_lot_sqft"] = land_area
         zoning = report.get("zoning") or {}
         url = urlparse(zoning.get("source_url") or "")
-        municipality = str((report.get("municipality_match") or {}).get("municipality")).strip().upper()
+        if transfer_history:
+            result["state_transfer_history"] = transfer_history
         exact_belmont = (municipality == "BELMONT" and url.geturl() == BELMONT + "/10"
                          and zoning.get("map_feed") == "town_parcel_flag"
                          and zoning.get("match_method") == BELMONT_MATCH)

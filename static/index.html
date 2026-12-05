@@ -71,6 +71,7 @@
 <p id="partialAssessorBuildingTotals" hidden></p><ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
 <p id="partialHistoricalLayout" class="small" hidden></p>
 <div id="partialValue" hidden></div>
+<div id="partialTransferHistory" class="small" hidden></div>
 <details id="partialCostReference" class="small" hidden><summary>Local construction and holding cost references</summary>
 <div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostParking" hidden></p><p id="partialCostSource"></p><p id="partialCostFees" hidden></p><p id="partialNearbyNewBuild" hidden></p></div>
 <div id="partialCambridgeNewBuildLeads"></div>
@@ -119,7 +120,7 @@
 <p id="assessedValueContext" class="small muted" hidden></p>
 </section>
 <details class="card research-card" id="recordDetails"><summary>Property records</summary>
-<div id="parcelResearch"><h3>Ownership &amp; parcel identity</h3><p id="ownerStatus" class="small muted"></p><p id="lastTransfer" class="small muted"></p><div id="parcelCandidates" class="details"></div></div>
+<div id="parcelResearch"><h3>Ownership &amp; parcel identity</h3><p id="ownerStatus" class="small muted"></p><p id="lastTransfer" class="small muted"></p><div id="stateTransferHistory" class="small" hidden></div><div id="parcelCandidates" class="details"></div></div>
 <p id="sourceStatus" class="small muted"></p>
 <p id="verification" class="small muted"></p><div class="details" id="facts"></div>
 <div id="fullPermitSlot"></div><details id="permitDetails" hidden>
@@ -533,6 +534,24 @@ function renderQuality(quality){
     $('qualityChecks').append(li);
   }
 }
+function renderStateTransferHistory(container, transfers){
+  container.replaceChildren();
+  container.hidden=true;
+  if(!Array.isArray(transfers))return;
+  for(const transfer of transfers){
+    const status=transfer?.status;
+    if(!['private_off_market','no_non_arm_length_flag_reported'].includes(status))continue;
+    const row=document.createElement('p');
+    row.textContent=status==='private_off_market'?
+      'Massachusetts classified the '+transfer.sale_date+' transfer as a private sale that was not put on the market. Excluded from market comps and not used as an acquisition basis. ':
+      'Massachusetts reported no non-arm’s-length flag for the historical '+transfer.sale_date+' transfer. This does not establish current value or lawful use. ';
+    permitLink(row,'Massachusetts DLS transfer search',transfer.source_url);
+    if(status==='private_off_market')permitLink(row,'State sale code U',transfer.code_guide_url);
+    container.append(row);
+  }
+  container.hidden=!container.childElementCount;
+}
+
 function permitLink(container, label, url) {
   if(!url?.startsWith('https://')) return;
   const link=document.createElement('a');
@@ -814,6 +833,7 @@ if(owners.length&&p.ownership_source){
 }
 $('lastTransfer').replaceChildren();
 if(p?.deed_verification) appendDeed($('lastTransfer'),p.deed_verification);
+renderStateTransferHistory($('stateTransferHistory'),d.state_transfer_history);
 $('parcelCandidates').replaceChildren();
 (d.parcel_candidates||[]).forEach(c=>{const el=document.createElement('div');el.className='item';const title=document.createElement('strong');title.textContent=c.address;const note=document.createElement('p');note.className='small muted';note.textContent='Parcel '+c.parcel_number+' · '+(c.use_description||'Use unavailable')+' · Recorded owner: '+(c.recorded_owner||'Unavailable');const b=document.createElement('button');b.className='secondary';b.textContent='Review this assessor record';b.onclick=()=>lookup(c.parcel_number);el.append(title,note,b);$('parcelCandidates').append(el)});
 const sales=d.sales_research||{};
@@ -1590,6 +1610,7 @@ function renderPartial(report) {
       }finally{active=false;}
     });
   }
+  renderStateTransferHistory($('partialTransferHistory'),report.state_transfer_history);
   const market=report.as_is_market_range, value=$('partialValue');
   const cityAreas=report.cambridge_assessor_areas, cityAreaLine=$('partialCambridgeAreas');
   cityAreaLine.replaceChildren();
@@ -1726,6 +1747,12 @@ function renderPartial(report) {
               Number.isInteger(r.full_baths)?r.full_baths+' full / '+(r.half_baths??'unknown')+' half baths':null,
               r.assessor_sale_date+' City-reported date','Book '+r.book+', page '+r.page+' (City reference)'].filter(Boolean).join(' · ')+' ';
             permitLink(row,'City assessor row',r.assessor_record_url);
+            const stateSale=r.la3_sale_context;
+            if(stateSale?.status==='no_non_arm_length_flag_reported'){
+              const evidence=document.createElement('div');
+              evidence.textContent='Massachusetts independently reports this unit and sale date without a non-arm’s-length flag. Deed terms and comparable fit still need review. ';
+              permitLink(evidence,'Massachusetts DLS transfer search',stateSale.source_url);row.append(evidence);
+            }
             const project=r.city_new_construction_context;
             if(project?.status==='city_indexes_linked'){
               const evidence=document.createElement('div');
@@ -1787,6 +1814,14 @@ function renderPartial(report) {
               data.append(row);
             }
           }
+        }
+        for(const lead of (result.independent_state_transfer_leads||[])){
+          if(lead.status!=='municipal_assessor_date_differs')continue;
+          const line=document.createElement('p');
+          line.textContent=lead.reported_address+' · Unit '+lead.unit+
+            ': Massachusetts separately reports a transfer on '+lead.sale_date+
+            '. The City assessor shows a different transfer. The exact deed and unit area still need review; not used for pricing. ';
+          permitLink(line,'Massachusetts DLS transfer search',lead.source_url);data.append(line);
         }
         permitLink(data,'City FY2027 assessor snapshot',result.source_url);
       }catch(error){

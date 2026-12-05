@@ -10,6 +10,7 @@ import httpx
 from cambridge_parcels import ASSESSOR, ASSESSOR_SOURCE, split_address
 from permit_research import CAMBRIDGE_CO_API, CAMBRIDGE_HOUSING_API
 from registry import reference_pair
+from la3_evidence import reviewed_transfer, hunting_finished_lead_history
 
 PAST_ASSESSORS = "https://data.cambridgema.gov/resource/eey2-rv59.json"
 MAX_ROWS = 500
@@ -165,7 +166,10 @@ def _public_row(row):
     key = row["unit_parcel"]
     fields = ("parent_parcel", "unit_parcel", "address", "unit", "assessor_sale_date",
               "assessor_living_sqft", "beds", "full_baths", "half_baths", "assessor_year_built")
+    state_sale = reviewed_transfer("Cambridge", key, row["address"], row["assessor_sale_date"],
+                                   row["assessor_sale_price"], unit=row["unit"])
     return {**{field: row[field] for field in fields},
+                   **({"la3_sale_context": state_sale} if state_sale else {}),
                    "distance_miles": round(row["distance_miles"], 3), "book": book, "page": page,
                    "assessor_record_url": ASSESSOR + "?" + urlencode({
                        "$where": f"map_lot='{key}' AND yearofassessment=2027",
@@ -464,4 +468,5 @@ async def hunting_public_research(client, parcel, civic_address, lat, lon):
             group["reviewed_renovation_references"] = renovation_references
     return {"status": "research_only" if any(g["status"] == "assessor_leads_only" for g in groups) else "unavailable",
             "parcel_number": parcel, "source_url": ASSESSOR_SOURCE,
-            "groups": public_groups, "assessor_snapshot_vintage": vintage}
+            "groups": public_groups, "assessor_snapshot_vintage": vintage,
+            "independent_state_transfer_leads": hunting_finished_lead_history()}

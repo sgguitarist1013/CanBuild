@@ -3,6 +3,7 @@ from datetime import date
 from math import ceil, floor, isfinite
 
 from sale_property_type import specific_group
+from la3_evidence import reviewed_transfer
 
 
 MAX_SALE_AGE_DAYS = 1096
@@ -12,8 +13,9 @@ def positive_number(value):
     return type(value) in (int, float) and isfinite(value) and value > 0
 
 
-def current_valuation(parcel, building, sales):
+def current_valuation(parcel, building, sales, *, municipality=None):
     building = building or {}
+    municipality = municipality or parcel.get("municipality")
     assessment = building.get("assessed_value")
     result = {
         "market_range": None,
@@ -26,7 +28,7 @@ def current_valuation(parcel, building, sales):
     baths = building.get("bathrooms_reported")
     subject_lot = parcel.get("gis_area_sqft_approx")
     subject_type = specific_group(building.get("use_description"), building.get("use_code"),
-                                  municipality=parcel.get("municipality"))
+                                  municipality=municipality)
     if (not subject_type or subject_type == "multiple houses" or sales.get("truncated")):
         return result
     if not all(positive_number(n) for n in (area, beds, baths)):
@@ -40,6 +42,10 @@ def current_valuation(parcel, building, sales):
         except (TypeError, ValueError):
             continue
         if not 0 <= age <= MAX_SALE_AGE_DAYS:
+            continue
+        state = reviewed_transfer(municipality, sale.get("parcel_number"),
+                                  sale.get("address"), sale.get("sale_date"), sale.get("sale_price"))
+        if state and state["status"] == "private_off_market":
             continue
         deed = sale.get("deed_verification") or {}
         size = sale.get("comparison_area_sqft")

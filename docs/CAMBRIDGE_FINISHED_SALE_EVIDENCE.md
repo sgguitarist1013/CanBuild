@@ -239,3 +239,30 @@ Unit 2's $1.1M Jan. 31, 2025 marketed close with the assessor's
 nominal April 11 transfer. The Unit 1 City/market price agreement and
 26-sq-ft City area-basis difference remain research evidence only;
 the recorded instrument was not opened on this pass.
+
+### December 4 evening: state sales classifications are separate from deeds
+
+The [current MA DLS public LA3 Parcel Search](https://dlsgateway.dor.state.ma.us/gateway/DLSPublic/ParcelSearch)
+is distinct from the frozen 2021–22 ArcGIS map. The FY2027 state result for
+Cambridge parcel `36__13_`, civic range 21–23 Hunting, matches the City
+assessor's October 24, 2025 transfer date and consideration. DLS reports
+[code U](https://www.mass.gov/doc/property-type-codes/download#page=13),
+a private sale not put on the market. The app excludes it from market
+comparables and does not use the amount as an acquisition basis. The state
+classification is not a deed review, foreclosure determination, proof of a
+different legal use, or an estimate of the subject's value.
+
+The state also reports matching unit identities and transfer dates for
+747 Cambridge Unit 3 (36-116-3, Dec. 2, 2025) and 145 Willow Unit 2
+(36-14-2, Jan. 31, 2025), both without a non-arm's-length flag. The Willow
+state date differs from a nominal transfer in the City history. This
+requires the exact January deed, not substitution of the nominal April
+record. Do not count the units as two verified projects or publish a
+sellout range from them. Transaction conditions, recorded measurements
+and exact product fit remain open. The preview uses reviewed records
+only, not a live LA3 connection, and does not show state-reported prices
+on these incomplete reports. A blank state code does not make a comp.
+
+Somerville 9 Gorham's July 29, 2022 state record was reported in two fiscal
+years with the same exact parcel, date and amount and no non-arm's-length
+flag. It is one historic transfer, outside the current comp window.
