@@ -2173,3 +2173,27 @@ def test_waltham_dated_base_riverfront_and_state_diverge_without_unit_estimate(p
     expect(z).to_contain_text("per-building cap, not a lot-wide maximum")
     expect(z).to_contain_text("Separate elective special-permit route")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_winchester_vote_conflict_and_distinct_local_routes_do_not_show_finance(page, app_url):
+    import winchester_zoning as town
+    from municipal_zoning import ATLAS_SOURCE
+    from zoning_feasibility import state_3a_geography
+
+    p={"type":"FEE","parcel_number":"11-75","full_number":"11-75","loc_id":"F_755870_2993122",
+       "assessor_site_address":"18 RAYMOND PL"}
+    atlas={"source_url":ATLAS_SOURCE,"status":"No district matched in the published state atlas","districts":[]}
+    r={"ready":False,"parcel_record":{"match":"verified_address","source":"MassGIS","parcel_number":"11-75"},
+       "zoning_feasibility":town.first_pass(p,state_3a_geography(atlas,"WINCHESTER"))}
+    page.route("**/api/property?*", lambda route:route.fulfill(json=r))
+    page.route("**/api/suggest?*", lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("18 Raymond Pl, Winchester, MA")
+    page.get_by_role("button",name="Explore property").click()
+    z=page.locator("#partialZoningFeasibility")
+    expect(z).to_contain_text("Base district: Not verified")
+    expect(z).to_contain_text("RG-6.5")
+    expect(z).to_contain_text("RB-6.5")
+    expect(z).to_contain_text("Separate Town §8.12")
+    expect(z).not_to_contain_text("Town §8.11 MBTA Overlay District")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

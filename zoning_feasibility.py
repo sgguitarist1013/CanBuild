@@ -23,6 +23,7 @@ import mvpc_zoning
 import salem_zoning
 import danvers_zoning
 import waltham_zoning
+import winchester_zoning
 import weston_zoning
 import wellesley_zoning
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
@@ -268,13 +269,16 @@ def state_3a_geography(atlas, municipality=None):
         if not isinstance(row, dict):
             return out
         code, name, share = row.get("code"), row.get("name"), row.get("parcel_overlap_pct")
+        winchester_name = (winchester_zoning.state_name(code, name)
+                           if municipality == "WINCHESTER" and isinstance(code, str) else None)
         if (not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9._:/() -]{1,80}", code)
                 or code in seen or not isinstance(name, str)
-                or not re.fullmatch(r"[\w .()'’&,:/–-]{1,120}", name)
+                or (not winchester_name if municipality == "WINCHESTER"
+                    else not re.fullmatch(r"[\w .()'’&,:/–-]{1,120}", name))
                 or type(share) not in (int, float) or not 0 < share <= 100):
             return out
         seen.add(code)
-        label = ("Multifamily subdistrict " + name) if re.fullmatch(r"\d{1,3}[A-Z]?", name) else name
+        label = winchester_name or (("Multifamily subdistrict " + name) if re.fullmatch(r"\d{1,3}[A-Z]?", name) else name)
         intersection = "most_or_all" if share >= 98 else "part"
         effect = ("The State map records a compliant district. Check the local bylaw and map for permitted uses, "
                   "project standards, and review. This does not establish base zoning or a unit count.")
@@ -284,6 +288,14 @@ def state_3a_geography(atlas, municipality=None):
                       + ("This partial State map overlap does not establish that the entire lot qualifies."
                          if intersection == "part" else "The State map does not establish the local boundary or subdistrict class."))
             rule_url = LEXINGTON_BYLAW
+        elif municipality == "WINCHESTER":
+            if share < 2:
+                intersection = "boundary_or_sliver"
+            effect = ("State §3A geography only. "
+                      + ("The overlap covers only part of the parcel. " if intersection != "most_or_all"
+                         else "The State map substantially covers the parcel. ")
+                      + "Check the written Town §8.11 boundary and standards; this does not establish local eligibility or a unit count.")
+            rule_url = winchester_zoning.MOD
         elif municipality == "WALTHAM" and share < 2:
             intersection = "boundary_or_sliver"
             effect = ("Small State map overlap. Waltham §8.811 gives the written City boundary priority; do not apply the overlay across the site.")
@@ -320,6 +332,10 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality == "WINCHESTER":
+        if not winchester_zoning.exact_fee(premise or {}):
+            return None
+        return winchester_zoning.first_pass(premise, state_layer)
     if municipality == "WALTHAM" and waltham_zoning.exact_fee(premise or {}):
         mapped = (waltham_map if isinstance(waltham_map, dict)
                   and waltham_map.get("source_url") == waltham_zoning.MAP else None)

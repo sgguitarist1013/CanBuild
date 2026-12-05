@@ -35,6 +35,7 @@ import mvpc_zoning
 import salem_zoning
 import danvers_zoning
 import waltham_zoning
+import winchester_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -304,6 +305,9 @@ for town in NMCOG_TOWNS:
 
 LOCAL_CONNECTORS = {"WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "WINCHESTER": {"priority": 2, "reason": "Commuter rail and mixed-use corridor redevelopment",
+                   "status": "Current Town base map not connected; dated reference link, exact Town votes and State overlays",
+                   "map_url": winchester_zoning.MAP, "code_url": winchester_zoning.CODE},
     "WALTHAM": {"priority": 2, "reason": "Roberts and Waverley multifamily and corridor redevelopment",
                 "status": "Dated August 2026 City base and Riverfront map reference, with separate State multifamily geography",
                 "map_url": waltham_zoning.MAP, "code_url": waltham_zoning.CODE, "historical_zoning_only": True},
@@ -767,6 +771,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "WINCHESTER": (42.435, 42.485, -71.19, -71.10),
     "WALTHAM": (42.333, 42.443, -71.31, -71.15),
     "DANVERS": (42.53, 42.62, -71.01, -70.87),
     "SALEM": (42.47, 42.56, -70.98, -70.82),
@@ -808,6 +813,14 @@ def _massgis_civic_street(address, city):
 
 def wellesley_street(address):
     return _massgis_civic_street(address, "WELLESLEY")
+
+
+def winchester_street(address):
+    return _massgis_civic_street(address, "WINCHESTER")
+
+
+async def winchester_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "WINCHESTER")
 
 
 def waltham_street(address):
@@ -1089,7 +1102,7 @@ async def _massgis_civic_parcel(client, address, city):
                    and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     else:
         matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
-    if city in ({"CANTON", "DANVERS", "GRAFTON", "NORWOOD", "WALTHAM", "WEYMOUTH", "SALEM"} | mvpc_zoning.TOWNS.keys()):
+    if city in ({"CANTON", "DANVERS", "GRAFTON", "NORWOOD", "WALTHAM", "WEYMOUTH", "SALEM", "WINCHESTER"} | mvpc_zoning.TOWNS.keys()):
         matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     if city == "PLYMOUTH":
         matches = [f for f in matches if plymouth_zoning.civic(line)
@@ -1185,6 +1198,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "MARLBOROUGH":
         if not marlborough_zoning.parcel_ids({"parcel_number": lot, "loc_id": loc}):
+            return None
+    elif city == "WINCHESTER":
+        if not winchester_zoning.parcel_ids(lot, loc):
             return None
     elif city == "WALTHAM":
         if not waltham_zoning.parcel_ids(lot, loc):
@@ -2519,7 +2535,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
