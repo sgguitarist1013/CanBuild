@@ -432,8 +432,12 @@ def public_report(report):
             local_amendment = {**local_amendment, "mapped_district": mapped}
         else:
             local_amendment = None
+        malden_overlay = (malden_zoning.local_overlay_evidence(parcel)
+                          if municipality == "MALDEN" and match == "MassGIS address-verified parcel record; not a legal survey"
+                          else None)
         if zoning_screen := zoning_first_pass(municipality, result, report.get("constraints") or [],
-                                              report.get("multifamily_screen"), local_amendment=local_amendment):
+                                              report.get("multifamily_screen"), local_amendment=local_amendment,
+                                              malden_overlay=malden_overlay):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:

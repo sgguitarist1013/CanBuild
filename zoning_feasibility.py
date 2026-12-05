@@ -257,6 +257,10 @@ def state_3a_geography(atlas, municipality=None):
                       + ("This partial State map overlap does not establish that the entire lot qualifies."
                          if intersection == "part" else "The State map does not establish the local boundary or subdistrict class."))
             rule_url = LEXINGTON_BYLAW
+        elif municipality == "MALDEN" and share < 2:
+            intersection = "boundary_or_sliver"
+            effect = ("A small State map overlap does not establish the governing local district or site eligibility. "
+                      "Check the signed City parcel schedule and any later map amendments.")
         elif municipality == "SOMERVILLE" and code == "274NR":
             effect = ("The State atlas shows the Neighborhood Residence district used for Section 3A compliance. "
                       "It is not the separate Affordable Housing Overlay or a parcel-wide dwelling limit.")
@@ -265,12 +269,14 @@ def state_3a_geography(atlas, municipality=None):
     return out
 
 
-def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None):
+def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None, malden_overlay=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality != "MALDEN":
+        malden_overlay = None
     if municipality == "WRENTHAM" and state_layer:
         state_layer = wrentham_3a_check(atlas)
     state_paths = []
@@ -287,11 +293,15 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
             checks = []
         if state_layer:
             checks.append(state_layer)
+        if not checks and malden_overlay:
+            checks.append({"status": "not_checked", "mapped_overlays": []})
         if not checks:
             return None
         screen = {"status": "overlay_geography_only", "base_district": None,
                   "map_url": None, "base_concept": None, "conditional_paths": state_paths,
                   "geographic_overlay_check": checks[0], "geographic_layer_checks": checks}
+        if malden_overlay:
+            screen.update(status="adopted_local_overlay_reference", malden_overlay_evidence=malden_overlay)
         if municipality == "LOWELL" and local_amendment:
             mapped = local_amendment["mapped_district"]
             # A concordant code without a verified polygon is not a map conflict.

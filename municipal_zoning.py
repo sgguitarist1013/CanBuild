@@ -7,7 +7,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from urllib.parse import urlencode, urlparse
 
-from parcel_engine import requested_house_number, same_street, street_tokens
+from parcel_engine import SERVICE, STREET_TYPES, clean, exact_address_match, requested_house_number, same_street, street_tokens
 
 import httpx
 import malden_zoning
@@ -650,6 +650,78 @@ def somerville_street(address):
     if not match:
         return None
     return re.split(r"\s+(?:#|unit\s+|apt\.?\s+)|,", match[1], maxsplit=1, flags=re.I)[0].strip()
+
+
+MALDEN_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property-tax-parcels"
+
+
+def malden_street(address):
+    match = re.fullmatch(r"(.+?)(?:,\s*|\s+)Malden(?:,\s*|\s+)(?:MA|Massachusetts)(?:(?:,\s*|\s+)\d{5}(?:-\d{4})?)?",
+                         address.strip(), re.I)
+    return match[1] if match else None
+
+
+async def malden_parcel(client, address):
+    """Return an exact FEE civic parcel if the Census street match did not resolve it."""
+    line = malden_street(address)
+    number = requested_house_number(line)
+    if not number or not re.fullmatch(r"[1-9]\d{0,5}[A-Z]?", number):
+        return None
+    street = line.split(maxsplit=1)[1]
+    tokens = street_tokens(street)
+    if not tokens:
+        return None
+    variants = {" ".join(tokens), clean(street)}
+    variants.update(" ".join([*tokens[:-1], short]) for short, long in STREET_TYPES.items() if tokens[-1] == long)
+    street_filter = ",".join(f"'{value}'" for value in sorted(variants) if re.fullmatch(r"[A-Z0-9 ]{1,120}", value))
+    if not street_filter:
+        return None
+    response = await client.get(SERVICE, params={
+        "f": "json", "where": (f"ADDR_NUM = '{number}' AND CITY = 'MALDEN' AND POLY_TYPE = 'FEE' "
+                               f"AND FULL_STR IN ({street_filter})"),
+        "outFields": "MAP_PAR_ID,LOC_ID,POLY_TYPE,ADDR_NUM,FULL_STR,SITE_ADDR,CITY,FY,LOT_SIZE,LOT_UNITS",
+        "outSR": 3857, "returnGeometry": "true", "resultRecordCount": 100,
+    }, timeout=httpx.Timeout(8, connect=3))
+    response.raise_for_status()
+    data = response.json()
+    features, sr = data.get("features"), data.get("spatialReference") or {}
+    if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(features, list)
+            or len(features) >= 100 or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}
+            or any(not isinstance(f, dict) or not isinstance(f.get("attributes"), dict) for f in features)):
+        return None
+    matches = [f for f in features if f["attributes"].get("POLY_TYPE") == "FEE"
+               and exact_address_match(f["attributes"], number, street, "MALDEN")]
+    if len(matches) != 1:
+        return None
+    feature = matches[0]
+    a = feature["attributes"]
+    lot, loc = a.get("MAP_PAR_ID"), a.get("LOC_ID")
+    if (not re.fullmatch(r"\d{1,3}-\d{1,3}-\d{1,5}[A-Z]?", str(lot or ""))
+            or not re.fullmatch(r"F_\d{6}_\d{7}", str(loc or ""))):
+        return None
+    try:
+        geometry = esri_polygon(feature.get("geometry"))
+    except (GEOSException, ValueError, TypeError):
+        return None
+    if geometry.is_empty or not geometry.is_valid or geometry.geom_type not in {"Polygon", "MultiPolygon"}:
+        return None
+    min_x, min_y, max_x, max_y = geometry.bounds
+    if not all(math.isfinite(v) for v in geometry.bounds) or not all(
+            42.40 < math.degrees(math.atan(math.sinh(y / 6378137))) < 42.46
+            and -71.10 < math.degrees(x / 6378137) < -71.00
+            for x,y in ((min_x,min_y), (max_x,max_y))):
+        return None
+    point = geometry.representative_point()
+    lat, lon = math.degrees(math.atan(math.sinh(point.y / 6378137))), math.degrees(point.x / 6378137)
+    polygon = to_ground(geometry, lat)
+    if not 100 < polygon.area <= 1_000_000_000:
+        return None
+    civic = str(a["SITE_ADDR"]).strip()
+    parcel = {"parcel_number": lot, "full_number": lot, "loc_id": loc, "type": "FEE",
+              "assessor_site_address": civic, "fiscal_year": a.get("FY"), "recorded_owners": [],
+              "polygon_area_sqft_unrounded": polygon.area, "polygon_area_sqft_approx": round(polygon.area),
+              "gis_area_sqft_approx": round(polygon.area), "area_source": "MassGIS polygon, approximate"}
+    return parcel, polygon, f"{' '.join(civic.title().split())}, Malden, MA", lon, lat
 
 
 def watertown_street(address):

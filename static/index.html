@@ -1050,6 +1050,14 @@ function renderPartial(report) {
       zoningItem('City Council record','See item '+amendment.council_item+' in the meeting minutes.',amendment.council_vote_url);
     }else zoningItem('Base district','Not verified. Overlay maps do not identify the base district.');
     if(historical)zoningItem('Historical map',historicalLabel,historical.source_url);
+    const maldenOverlay=zoningScreen.malden_overlay_evidence;
+    if(maldenOverlay){
+      zoningItem(maldenOverlay.title,maldenOverlay.summary,maldenOverlay.source_url);
+      if(maldenOverlay.development_reference)zoningItem('Overlay rules to verify',
+        maldenOverlay.development_reference.summary,maldenOverlay.development_reference.source_url);
+      if(maldenOverlay.inclusionary_update)zoningItem('Inclusionary update',
+        maldenOverlay.inclusionary_update.summary,maldenOverlay.inclusionary_update.source_url);
+    }
     if(zoningScreen.base_concept)zoningItem('What base zoning allows',
       zoningScreen.base_concept.summary,zoningScreen.base_concept.source_url);
     else if(zoningScreen.base_district)zoningItem('Development rules','Not verified for this district yet. The map alone does not authorize a concept.');

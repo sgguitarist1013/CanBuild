@@ -337,6 +337,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                  municipal_zoning.WATERTOWN_PARCEL_VERIFICATION, municipal_zoning.WATERTOWN_PARCELS),
                 ("Wrentham", municipal_zoning.wrentham_street, municipal_zoning.wrentham_parcel,
                  municipal_zoning.WRENTHAM_PARCEL_VERIFICATION, municipal_zoning.WRENTHAM_PARCELS),
+                ("Malden", municipal_zoning.malden_street, municipal_zoning.malden_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MALDEN_EXACT_ADDRESS),
             ) if street(address)), None)
         fallback_town = municipal_fallback[0] if municipal_fallback else None
         cambridge_match = None
@@ -446,11 +448,12 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                     result["coordinates"] = {"lat": lat, "lon": lon}
                     parts = {"city": town, "state": "MA", "postal_city": town}
                     postal_city = town
-                    jurisdiction_source = f"{town} municipal parcel address match"
-                    result["verification"]["address"] = f"Exact {town} municipal GIS address"
+                    massgis_fallback = town == "Malden"
+                    jurisdiction_source = "Exact MassGIS Malden civic address" if massgis_fallback else f"{town} municipal parcel address match"
+                    result["verification"]["address"] = "Exact MassGIS Malden civic address" if massgis_fallback else f"Exact {town} municipal GIS address"
                     result["verification"]["parcel"] = verification
-                    result["verification"]["assessor"] = "Assessor record unconfirmed"
-                    result["sources"].append({"name": f"{town} municipal parcel GIS", "url": source})
+                    result["verification"]["assessor"] = "Assessor building details unconfirmed" if massgis_fallback else "Assessor record unconfirmed"
+                    result["sources"].append({"name": "MassGIS Malden civic parcel" if massgis_fallback else f"{town} municipal parcel GIS", "url": source})
                 elif not geocoded:
                     raise HTTPException(503 if geocoding_failed else 404,
                         "Address sources are temporarily unavailable." if geocoding_failed else

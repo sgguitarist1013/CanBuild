@@ -1445,3 +1445,34 @@ def test_somerville_appeal_denial_does_not_label_cottage_denied_or_occupied(page
     expect(panel).to_contain_text("not an occupancy certificate")
     expect(panel.get_by_role("link", name="Stamped City decision: findings and vote")).to_be_visible()
     expect(page.locator("#partialHistoricalLayout")).to_be_hidden()
+
+
+def test_malden_adopted_overlay_stays_separate_from_historical_base_and_atlas_slivers(page, app_url):
+    from malden_zoning import MAP_URL, SIGNED_418
+    from municipal_zoning import ATLAS_SOURCE
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "190 PLEASANT ST", "municipality_match": {"municipality": "Malden"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": "51-275-510", "full_number": "51-275-510", "type": "FEE",
+                   "loc_id": "F_771529_2980965", "assessor_site_address": "190 PLEASANT ST"},
+        "zoning": {"district": "CB", "historical_reference": True, "source_url": MAP_URL,
+                   "map_feed": "historical_municipal_geopdf"},
+        "multifamily_screen": {"status": "Mapped Section 3A district intersection", "source_url": ATLAS_SOURCE,
+                              "districts": [{"code": "165MCMOD_MC", "name": "Malden Center",
+                                             "parcel_overlap_pct": 0.7}]},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("190 Pleasant St, Malden, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("Historical map: Central Business")
+    expect(panel).to_contain_text("Mandatory Mixed-Use Overlay (MMUD)")
+    expect(panel).to_contain_text("400 sq ft of lot area per dwelling")
+    expect(panel).to_contain_text("Malden Center: Boundary touch or small overlap only.")
+    expect(panel.locator(f'a[href="{SIGNED_418}#page=15"]')).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

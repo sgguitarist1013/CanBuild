@@ -83,3 +83,76 @@ def lookup_snapshot(parcel_geometry, latitude):
         "source_url": COUNCIL_OVERLAYS,
         "note": "The base snapshot does not evaluate local mixed-use, redevelopment, or other overlays.",
     }]
+
+
+SIGNED_418 = "https://www.cityofmalden.org/DocumentCenter/View/7847/CCP-418-23-MBTA-Zoning-Ordinance-FINAL"
+SIGNED_171 = "https://www.cityofmalden.org/DocumentCenter/View/11093/CCP-171-25-MBTA-CZ-Ord-Amendments-ORD"
+INCLUSIONARY_VOTE = "https://cityofmalden.legistar.com/MeetingDetail.aspx?GUID=46E70697-C031-4208-87C3-0A9AF359F486&ID=1460173&Options=info%7C&Search="
+_MD1_CHANGES = {
+    "151-627-770": ("F_781652_2985202", "474 488 BROADWAY", "removed"),
+    "185-575-508": ("F_783935_2986426", "22 GRANITE LN", "added"),
+    "185-575-510": ("F_783878_2986103", "0 STATE HIGHWAY", "added"),
+    "185-575-513": ("F_784108_2985447", "18 ROCK LN", "added"),
+    "185-575-506": ("F_783692_2985668", "0 STATE HIGHWAY", "added in part"),
+}
+
+
+def local_overlay_evidence(parcel):
+    """Finite facts from signed exact parcel exhibits, independent of Atlas availability.
+
+    A dated map designation or amendment is not a surveyed current boundary, the
+    extent of an approved development site, or authorization to stack overlays.
+    """
+    lot, loc = parcel.get("parcel_number"), parcel.get("loc_id")
+    if parcel.get("type") != "FEE" or not isinstance(lot, str) or parcel.get("full_number") != lot:
+        return None
+    civic = " ".join(str(parcel.get("assessor_site_address") or "").upper().split())
+    if lot == "51-275-510" and loc == "F_771529_2980965" and civic in {
+        "190 PLEASANT ST", "205 PLEASANT ST", "215 PLEASANT ST",
+    }:
+        return {
+            "status": "adopted_parcel_schedule", "overlay": "MMUD", "change": "listed",
+            "title": "Mandatory Mixed-Use Overlay (MMUD)",
+            "summary": ("The signed City parcel schedule lists this parent lot for 190, 205 and 215 Pleasant Street. "
+                        "This does not establish the boundaries or development rights of an individual condo or tax account."),
+            "source_url": SIGNED_418 + "#page=15",
+            "development_reference": {
+                "min_lot_sqft": 5000, "min_lot_sqft_per_dwelling": 400,
+                "max_height_stories": 7, "max_lot_coverage_pct": 50,
+                "min_usable_open_space_sqft_per_dwelling": 250,
+                "summary": ("The City’s §12.12.400.2 table lists a 5,000 sq ft minimum lot, 400 sq ft of lot area per dwelling, "
+                            "seven stories, 50% maximum lot coverage and 250 sq ft of usable open space per dwelling. "
+                            "The overlay path pairs housing above with eligible nonresidential ground-floor use and requires site plan review. "
+                            "No unit count: confirm the qualifying development lot, boundary, parking, current affordability rules and site fit."),
+                "source_url": SIGNED_418 + "#page=4",
+            },
+            "inclusionary_update": {
+                "summary": "The Council ordained 335-26 and 335A-26 on November 10, 2026. Confirm the effective text and applicable requirements before modeling restricted units or incentives.",
+                "source_url": INCLUSIONARY_VOTE,
+            },
+        }
+    row = _MD1_CHANGES.get(lot)
+    if row is None or (loc, civic) != row[:2]:
+        return None
+    action = row[2]
+    out = {
+        "status": "adopted_map_amendment", "overlay": "MCMOD-MD1", "change": action,
+        "title": "Medium Density 1 (MCMOD-MD1) map amendment",
+        "summary": (f"Signed Council Paper 171-25 {action.replace('added in part', 'added part of')} "
+                    f"{'city parcel' if action == 'added in part' else 'the exact parcel'} {lot} "
+                    f"{'from' if action == 'removed' else 'to'} the MD1 overlay in June 2025. "
+                    "Use the adopted map to resolve any difference with the State GIS layer."),
+        "source_url": SIGNED_171 + "#page=1",
+    }
+    if action != "removed":
+        out["development_reference"] = {
+            "min_lot_sqft": 18750, "min_lot_sqft_per_dwelling": 1200,
+            "max_height_stories": 4, "max_lot_coverage_pct": 40,
+            "min_usable_open_space_sqft_per_dwelling": 250,
+            "summary": ("The signed MD1 dimensional row lists an 18,750 sq ft minimum lot, 1,200 sq ft of lot area per dwelling, "
+                        "four stories, 40% maximum lot coverage and 250 sq ft of usable open space per dwelling. "
+                        "Paper 171-25 removed an old districtwide cap, not the per-dwelling lot-area rule. "
+                        "No site yield: verify the applicable overlay boundary, current rules and site plan."),
+            "source_url": SIGNED_418 + "#page=3",
+        }
+    return out
