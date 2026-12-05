@@ -1736,3 +1736,31 @@ def test_concord_overlay_is_on_condominium_parent_and_not_a_unit_entitlement(pag
     expect(panel).to_contain_text("15 homes per acre")
     expect(panel.locator(f'a[href="{NOTICE_URL}"]')).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_beverly_rmd_overlay_reports_ordinance_cap_not_yield(page, app_url):
+    from beverly_zoning import ARTICLE_XX, SOURCE
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address":"28 Bartlett St", "municipality_match":{"municipality":"Beverly"},
+        "parcel":{"type":"FEE","parcel_number":"5-371","full_number":"5-371","loc_id":"F_823093_3023431",
+                  "assessor_site_address":"28 BARTLETT ST"},
+        "verification":{"parcel":"MassGIS address-verified parcel record; not a legal survey"},
+        "zoning":{"district":"RMD","source_url":SOURCE,"match_method":"At least 98% selected-parcel polygon coverage"},
+        "beverly_map":{"state":"matched","district":"RMD","source_url":SOURCE,"fee_matched":True,"overlay_checked":True,
+                       "overlays":[{"code":"MBTA","name":"MBTA Communities Overlay District","share":1},
+                                   {"code":"NHL","name":"Fish Flake Hill","share":.996}]},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("28 Bartlett St, Beverly, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: RMD")
+    expect(panel).to_contain_text("ordinance cap of 8 dwellings")
+    expect(panel).to_contain_text("not this parcel’s yield")
+    expect(panel).to_contain_text("Fish Flake Hill (National Register)")
+    expect(panel.locator(f'a[href="{ARTICLE_XX}"]').first).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

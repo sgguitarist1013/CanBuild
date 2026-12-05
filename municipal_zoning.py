@@ -10,6 +10,7 @@ from urllib.parse import urlencode, urlparse
 from parcel_engine import SERVICE, STREET_TYPES, clean, exact_address_match, requested_house_number, same_street, street_tokens
 
 import httpx
+import beverly_zoning
 import hingham_zoning
 import natick_zoning
 import concord_zoning
@@ -283,8 +284,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"WESTON", "MEDFORD", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"BEVERLY", "WESTON", "MEDFORD", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
+    "BEVERLY": {"priority": 2, "reason": "Downtown and Beverly Depot multifamily redevelopment",
+                "status": "City GIS base and overlay snapshot; later ordinance changes require review",
+                "map_url": beverly_zoning.MAP, "code_url": beverly_zoning.CODE},
     "WESTON": {"priority": 2, "reason": "High-value residential sites and corridor redevelopment",
                "status": "Town base-map reference through October 15, 2026; later changes and local overlays unverified",
                "map_url": weston_zoning.MAP_URL, "code_url": weston_zoning.CODE_URL,
@@ -692,6 +696,7 @@ _EXACT_CIVIC_BOUNDS = {
     "FRAMINGHAM": (42.22, 42.40, -71.55, -71.33),
     "NATICK": (42.23, 42.36, -71.44, -71.26),
     "CONCORD": (42.39, 42.52, -71.47, -71.27),
+    "BEVERLY": (42.53, 42.62, -70.95, -70.78),
     "MARLBOROUGH": (42.28, 42.42, -71.64, -71.47),
 }
 
@@ -736,6 +741,14 @@ async def hingham_parcel(client, address):
 
 def malden_street(address):
     return _massgis_civic_street(address, "MALDEN")
+
+
+def beverly_street(address):
+    return _massgis_civic_street(address, "BEVERLY")
+
+
+async def beverly_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "BEVERLY")
 
 
 def concord_street(address):
@@ -806,6 +819,10 @@ async def _massgis_civic_parcel(client, address, city):
         return None
     matches = [f for f in features if f["attributes"].get("POLY_TYPE") == "FEE"
                and exact_address_match(f["attributes"], number, street, city)]
+    if city == "BEVERLY":
+        # The state's separate 28 R Bartlett parcel shares the plain-house
+        # ADDR_NUM and FULL_STR fields; don't let it become 28 Bartlett.
+        matches = [f for f in matches if beverly_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     if len(matches) != 1:
         return None
     feature = matches[0]
@@ -813,6 +830,9 @@ async def _massgis_civic_parcel(client, address, city):
     lot, loc = a.get("MAP_PAR_ID"), a.get("LOC_ID")
     if city == "WESTON":
         if not weston_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "BEVERLY":
+        if not beverly_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
             return None
     elif city == "CONCORD":
         if not concord_zoning.parcel_ids(lot, loc):
@@ -1095,6 +1115,66 @@ def lowell_adopted_map_change(parcel):
             "ordinance_url": ordinance, "council_vote_url": vote, "map_url": LOWELL + "/7"}
 
 
+async def beverly_lookup(client, selected, latitude, parcel):
+    """Reconcile City fee geometry and read independent base/overlay layers."""
+    b = beverly_zoning
+    report = {"coverage": coverage("BEVERLY"), "zoning": None, "constraints": [], "review": None,
+              "beverly_map": b.empty_review(), "status": "Exact Beverly City parcel or zoning layer unavailable"}
+    identity = b.parcel_ids(parcel)
+    if not identity:
+        return report
+    lot, loc = identity
+    try:
+        params = {"f": "json", "where": f"TOWN_ID = 30 AND LOC_ID = '{loc}' AND MAP_PAR_ID = '{lot}' AND POLY_TYPE = 'FEE'",
+                  "outFields": "LOC_ID,MAP_PAR_ID,POLY_TYPE,TOWN_ID,ASSESSOR_ADD", "returnGeometry": "true",
+                  "outSR": 3857, "resultRecordCount": 3}
+        response = await client.get(b.PARCEL + "/query", params=params, timeout=httpx.Timeout(7, connect=3))
+        response.raise_for_status()
+        data = response.json()
+        rows, sr = data.get("features"), data.get("spatialReference") or {}
+        if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(rows, list)
+                or len(rows) != 1 or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}):
+            return report
+        a = rows[0]["attributes"]
+        if (a.get("LOC_ID"), a.get("MAP_PAR_ID"), a.get("POLY_TYPE"), str(a.get("TOWN_ID"))) != (loc, lot, "FEE", "30"):
+            return report
+        if not b.same_civic(a.get("ASSESSOR_ADD"), parcel.get("assessor_site_address")):
+            report["status"] = "City and MassGIS parcel address labels differ; City zoning withheld"
+            return report
+        local = to_ground(esri_polygon(rows[0]["geometry"]), latitude)
+        if not (selected.is_valid and selected.area > 0 and local.is_valid and local.area > 0
+                and local.intersection(selected).area >= .98 * max(local.area, selected.area)):
+            report["status"] = "City and MassGIS fee parcel boundaries do not reconcile"
+            return report
+        scale = 3.280839895 * math.cos(math.radians(latitude))
+        envelope = ",".join(f"{x / scale:.3f}" for x in local.buffer(2).bounds)
+        async def query(url, fields, repair=False):
+            features, error = await fetch_layer(client, url, envelope, fields, timeout=8, envelope=True, require_3857=True)
+            if error or any(not f.get("geometry", {}).get("rings") for f in features):
+                return None
+            try:
+                return await asyncio.to_thread(overlap_features, features, local, latitude,
+                                               local_rings_only=True, repair_ring=repair)
+            except (GEOSException, ValueError, TypeError, AttributeError):
+                return None
+        base, overlays = await asyncio.gather(query(b.SOURCE, "ZONE_,TYPE,OBJECTID", True),
+                                             query(b.OVERLAY, "CATEGORY,NAME_SITE,CLASSIFICATION,OBJECTID"))
+        mapped = b.map_review(base, overlays, local)
+    except (httpx.HTTPError, GEOSException, ValueError, TypeError, KeyError, AttributeError):
+        return report
+    report["beverly_map"] = mapped
+    if district := mapped["district"]:
+        report["status"] = "Beverly City base zoning polygon matches the selected parcel"
+        report["zoning"] = {"district": district, "source_url": b.SOURCE, "source_updated_at": b.UPDATED,
+            "source_checked_at": datetime.now(timezone.utc).isoformat(),
+            "match_method": "At least 98% selected-parcel polygon coverage", "map_feed": "city_base_and_separate_overlays",
+            "current_amendments_verified": False, "regulatory_links": [{"name": "Beverly zoning ordinance", "url": b.CODE}],
+            "snapshot_note": "Beverly City map data last edited August 2025; verify later amendments and project rules."}
+    elif mapped["state"] == "split_or_unmatched":
+        report["status"] = "A unique base district could not be established from Beverly City polygons"
+    return report
+
+
 async def marlborough_lookup(client, selected, latitude, parcel):
     """Confirm local map/lot geometry before intersecting the combined layer."""
     identity = marlborough_zoning.parcel_ids(parcel)
@@ -1229,6 +1309,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "BEVERLY":
+        return await beverly_lookup(client, parcel_geometry, latitude, parcel)
     if city == "WELLESLEY":
         return await wellesley_lookup(client, parcel_geometry, latitude, parcel)
     if city == "MARLBOROUGH":

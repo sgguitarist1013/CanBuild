@@ -112,3 +112,22 @@ The State query selects candidates with a short bounding envelope and
 tests the complete polygons against the actual selected parcel, not
 against the envelope. No result promotes an unverified Concord base
 district or clears other overlays.
+
+### Beverly: City base map and separately checked named overlays
+
+The [City's mapped zones](https://www.beverlyma.gov/182/City-Maps) link
+to a public ArcGIS service: layer 31 base, 21 overlay and 5 City parcels.
+The base and overlay data edits are dated August 13, 2025 (not the later
+service-wide edit). The report reconciles parcel ID, location ID,
+civic label and both mapped boundaries before presenting City zoning.
+City parcel zoning flags do not override the base polygon layer.
+An Essex Street alias disagreement with the municipal address is withheld.
+
+The exact controls distinguish 28 Bartlett (RMD with the local MBTA
+overlay and a separate National Register district), 43 Wallis (RHD
+with local MBTA), 131 Rantoul (CC with Mandatory Mixed Use and partial
+Depot Parking; no positive local MBTA area), and 191 Cabot (CC2 with
+a National Register district). The two residential standards in
+[§300-140](https://ecode360.com/46249000) are conditional code
+references, not project yield. Unmapped or unverified overlays and
+the separate State Atlas never supply missing local clearance.

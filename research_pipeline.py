@@ -12,6 +12,7 @@ import cambridge_condo_leads
 from la3_evidence import subject_history
 import cambridge_parcels
 import hingham_zoning
+import beverly_zoning
 import natick_zoning
 import malden_zoning
 import framingham_zoning
@@ -297,6 +298,14 @@ def public_report(report):
                                 and marlborough_map.get("state") == "matched"
                                 and marlborough_map.get("district") == zoning.get("district")
                                 and url.geturl() == marlborough_zoning.SOURCE)
+        beverly_map = (report.get("beverly_map") if municipality == "BEVERLY"
+                        and match == "MassGIS address-verified parcel record; not a legal survey"
+                        and beverly_zoning.parcel_ids(parcel) else None)
+        beverly_verified = (isinstance(beverly_map, dict) and beverly_map.get("fee_matched") is True
+                            and beverly_map.get("source_url") == url.geturl() == beverly_zoning.SOURCE
+                            and beverly_map.get("state") == "matched"
+                            and beverly_map.get("district") in beverly_zoning.BASE_CODES
+                            and beverly_map.get("district") == zoning.get("district"))
         wellesley_map = (report.get("wellesley_map") if verified and municipality == "WELLESLEY"
                          and parcel.get("type") == "FEE" and match == "MassGIS address-verified parcel record; not a legal survey"
                          else None)
@@ -307,6 +316,7 @@ def public_report(report):
                               and url.geturl() == wellesley_zoning.SOURCE)
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
                 and (municipality != "WELLESLEY" or wellesley_verified)
+                and (municipality != "BEVERLY" or beverly_verified)
                 and municipality not in {"CONCORD", "HINGHAM", "MEDFORD", "NATICK", "WESTON"}
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
@@ -494,7 +504,7 @@ def public_report(report):
                                               marlborough_map=marlborough_map, premise=parcel,
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
                                               medford_exact=medford_exact, weston_exact=weston_exact,
-                                              natick_amendment=natick_amendment,
+                                              natick_amendment=natick_amendment, beverly_map=beverly_map,
                                               concord_exact=(match == "MassGIS address-verified parcel record; not a legal survey")):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")

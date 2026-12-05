@@ -1076,6 +1076,8 @@ function renderPartial(report) {
       if(framinghamOrder.review_reference)zoningItem('Review before design',
         framinghamOrder.review_reference.summary,framinghamOrder.review_reference.source_url);
     }
+    const beverlyRules=zoningScreen.beverly_overlay_dimensions;
+    if(beverlyRules)zoningItem('Beverly MBTA overlay dimensions',beverlyRules.summary,beverlyRules.source_url);
     const concordOrder=zoningScreen.concord_overlay_approval;
     if(concordOrder){
       zoningItem(concordOrder.title,concordOrder.summary,concordOrder.source_url);
