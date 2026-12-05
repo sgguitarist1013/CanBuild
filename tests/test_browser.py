@@ -2432,3 +2432,27 @@ def test_middleton_zoning_reference_never_looks_like_verified_base(page, app_url
     expect(panel).to_contain_text("Separate §8.7 groundwater review")
     expect(panel).to_contain_text("Separate §8.1 floodplain permit review")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_nahant_partial_atlas_keeps_district_standards_separate(page, app_url):
+    import nahant_zoning as town
+    import zoning_feasibility as feasibility
+    p={"type":"FEE","parcel_number":"19-0-59","full_number":"19-0-59",
+       "loc_id":"M_246537_907722","assessor_site_address":"65  BASS POINT RD"}
+    layer=feasibility.state_3a_geography(
+        {"source_url":feasibility.ATLAS_SOURCE,"status":"Mapped Section 3A district intersection",
+         "districts":[{"code":"196MOD","name":"Multi-family Overlay District","parcel_overlap_pct":2.9005}]},"NAHANT")
+    coastal=town.flood_result(None,[],True,None)
+    result={"ready":False,"parcel_record":{**p,"match":"verified_address","source":"MassGIS"},
+            "zoning_feasibility":town.first_pass(p,layer,coastal)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=result))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("65 Bass Point Rd, Nahant, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Current base zoning and other local overlays are not verified")
+    expect(panel).to_contain_text("does not show site eligibility")
+    expect(panel).to_contain_text("84-unit district-wide total")
+    expect(panel).to_contain_text("FEMA special flood hazard areas")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

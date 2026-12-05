@@ -45,6 +45,7 @@ import lynnfield_zoning
 import peabody_zoning
 import marblehead_zoning
 import middleton_zoning
+import nahant_zoning
 import swampscott_zoning
 import burlington_zoning
 import weston_zoning
@@ -301,11 +302,14 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"MIDDLETON", "SWAMPSCOTT", "LYNNFIELD", "LYNN", "SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
+LOCAL_CONNECTORS = {"NAHANT", "MIDDLETON", "SWAMPSCOTT", "LYNNFIELD", "LYNN", "SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
     "MIDDLETON": {"priority": 2, "reason": "Historical base and distinct watershed, wellhead and flood layers",
                   "historical_zoning_only": True, "status": "Dated Town base map reference; independent live State and FEMA layers",
                   "map_url": middleton_zoning.MAP, "code_url": middleton_zoning.CODE},
+    "NAHANT": {"priority": 2, "reason": "Adopted Bass Point multifamily overlay and separate coastal checks",
+               "status": "Overlay references available; current base zoning not connected", "overlay_only": True,
+               "map_url": nahant_zoning.BASE, "code_url": nahant_zoning.CODE},
     "MARBLEHEAD": {"priority": 2, "reason": "Adopted Tedesco and Broughton Road multifamily overlay",
                    "status": "State geography and separate adopted Town overlay standards; conventional base map reference only",
                    "map_url": marblehead_zoning.BASE, "code_url": marblehead_zoning.TEXT},
@@ -449,7 +453,7 @@ def coverage(city):
     key = str(city).upper()
     entry = REGISTRY.get(key, {"status": "Municipal base zoning source not connected"})
     historical = entry.get("historical_zoning_only", False)
-    connected = (key in LOCAL_CONNECTORS or key == "CAMBRIDGE") and not historical
+    connected = (key in LOCAL_CONNECTORS or key == "CAMBRIDGE") and not historical and not entry.get("overlay_only", False)
     result = {
         "municipality": city, "priority": None, **entry,
         "base_zoning_connected": connected,
@@ -811,6 +815,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "NAHANT": (42.401, 42.452, -70.968, -70.889),
     "MIDDLETON": (42.565, 42.67, -71.073, -70.957),
     "MARBLEHEAD": (42.46, 42.53, -70.91, -70.78),
     "SWAMPSCOTT": (42.448, 42.503, -70.950, -70.872),
@@ -904,6 +909,14 @@ def middleton_street(address):
 
 async def middleton_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "MIDDLETON")
+
+
+def nahant_street(address):
+    return _massgis_civic_street(address, "NAHANT")
+
+
+async def nahant_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "NAHANT")
 
 
 def marblehead_street(address):
@@ -1192,6 +1205,10 @@ async def _massgis_civic_parcel(client, address, city):
         if not (parts := medway_zoning.civic_parts(line)):
             return None
         number, _, street = parts
+    elif city == "NAHANT":
+        if not (parts := nahant_zoning.civic_parts(line)):
+            return None
+        number, _, street = parts
     elif city == "MARBLEHEAD":
         if not (parts := marblehead_zoning.civic_parts(line)):
             return None
@@ -1255,6 +1272,8 @@ async def _massgis_civic_parcel(client, address, city):
         matches = [f for f in fee if key and f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and quincy_zoning.civic(f["attributes"].get("SITE_ADDR")) == key]
+    elif city == "NAHANT":
+        matches = [f for f in fee if nahant_zoning.state_match(f["attributes"], parts)]
     elif city == "MARBLEHEAD":
         matches = [f for f in fee if marblehead_zoning.state_match(f["attributes"], parts)]
     elif city in {"LYNN", "LYNNFIELD", "PEABODY", "SAUGUS", "SWAMPSCOTT", "MIDDLETON"}:
@@ -1369,6 +1388,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "SWAMPSCOTT":
         if not swampscott_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "NAHANT":
+        if not nahant_zoning.parcel_ids(lot, loc):
             return None
     elif city == "MIDDLETON":
         if not middleton_zoning.parcel_ids(lot,loc):
@@ -2427,6 +2449,16 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "NAHANT":
+        r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
+             "status": "Current Nahant base zoning unverified"}
+        if nahant_zoning.exact_fee(parcel):
+            try:
+                r["nahant_coastal"] = await nahant_zoning.coastal_screen(
+                    client, parcel_geometry, latitude, fetch_layer, esri_polygon)
+            except (httpx.HTTPError, GEOSException, ValueError, TypeError, KeyError):
+                r["nahant_coastal"] = nahant_zoning.flood_result(None, [], True, esri_polygon)
+        return r
     if city == "MIDDLETON":
         r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
              "status": "Current Middleton base zoning unverified"}
@@ -2885,7 +2917,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD", "MIDDLETON"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD", "MIDDLETON", "NAHANT"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
@@ -2912,7 +2944,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
         date = attrs.get("DATE_")
         result["districts"].append({
             "code": code, "name": " ".join((attrs.get("ZONENAM") or code).split()),
-            "parcel_overlap_pct": round(min(100, 100 * share), 4) if city in {"SAUGUS", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD"} else round(100 * share, 1),
+            "parcel_overlap_pct": round(min(100, 100 * share), 4) if city in {"SAUGUS", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD", "NAHANT"} else round(100 * share, 1),
             "municipal_submission_date": datetime.fromtimestamp(date / 1000, timezone.utc).date().isoformat() if date else None,
         })
         if include_model:

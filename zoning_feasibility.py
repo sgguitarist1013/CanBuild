@@ -33,6 +33,7 @@ import lynnfield_zoning
 import peabody_zoning
 import marblehead_zoning
 import middleton_zoning
+import nahant_zoning
 import swampscott_zoning
 import burlington_zoning
 import weston_zoning
@@ -309,6 +310,14 @@ def state_3a_geography(atlas, municipality=None):
                 intersection = "boundary_or_sliver"
             effect = "State-compliance geography only. Confirm the Town boundary and do not infer a unit count or add rights from another district."
             rule_url = swampscott_zoning.MCMOD
+        elif municipality == "NAHANT":
+            if (code, name) != nahant_zoning.ATLAS_DISTRICT:
+                return out
+            district_key = code
+            if share < 2:
+                intersection = "boundary_or_sliver"
+            effect = "State compliance geography includes abutting rights-of-way. Check the adopted Town map; no parcel eligibility or unit count is established."
+            rule_url = nahant_zoning.CODE + "#page=109"
         elif municipality == "MARBLEHEAD":
             if (entry := marblehead_zoning.DISTRICTS.get(code)) is None or entry[0] != name:
                 return out
@@ -408,7 +417,7 @@ def state_3a_geography(atlas, municipality=None):
             effect = ("The State atlas shows the Neighborhood Residence district used for Section 3A compliance. "
                       "It is not the separate Affordable Housing Overlay or a parcel-wide dwelling limit.")
         hits.append({"name": label, "intersection": intersection, "effect": effect, "rule_url": rule_url})
-        if municipality in {"SAUGUS", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD"}:
+        if municipality in {"SAUGUS", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD", "NAHANT"}:
             hits[-1]["district_key"] = district_key
     out.update(status="mapped_intersections", mapped_overlays=hits)
     return out
@@ -419,7 +428,7 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
                dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None,
-               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None, wakefield_map=None, melrose_map=None, saugus_map=None, lynn_map=None, lynnfield_map=None, swampscott_map=None, middleton_map=None):
+               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None, wakefield_map=None, melrose_map=None, saugus_map=None, lynn_map=None, lynnfield_map=None, swampscott_map=None, middleton_map=None, nahant_coastal=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -447,6 +456,8 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         local=(swampscott_map if isinstance(swampscott_map,dict)
                and swampscott_map.get("source_url")==swampscott_zoning.SOURCE else None)
         return swampscott_zoning.first_pass(zone,local,state_layer,premise)
+    if municipality == "NAHANT":
+        return nahant_zoning.first_pass(premise or {}, state_layer, nahant_coastal)
     if municipality == "MIDDLETON":
         return middleton_zoning.first_pass(premise or {},middleton_map,state_layer)
     if municipality == "MARBLEHEAD":
