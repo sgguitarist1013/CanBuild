@@ -205,6 +205,11 @@ def _project_context(lead, housing, occupancy):
     address = _civic(lead["address"])
     if not all(address):
         return None
+    # At this reviewed mixed-scope parent, the City's 35/37 occupancy index
+    # cites the other structure's permit. A nominal civic match or a matching
+    # year and dwelling count cannot establish the specific finished product.
+    if lot == "40-14":
+        return None
     projects = [r for r in housing if r.get("map_lot") == lot and _civic(r.get("address")) == address]
     starts = [r for r in projects if r.get("permit_type") == "New Construction"
               and _integer(r.get("prior_residential_units")) == 0]

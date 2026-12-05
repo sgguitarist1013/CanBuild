@@ -22,5 +22,23 @@
     "civic": "145 Willow St", "verified_aliases": [], "unit": "2",
     "sale_date": "2025-01-31", "sale_price": 1100000,
     "use_code": "102", "nal_code": "", "fiscal_years": [2027], "checked_on": "2026-12-05"
+  },
+  {
+    "municipality": "Cambridge", "parcel": "40-44-3", "la3_parcel": "40__44_3",
+    "civic": "52 Plymouth St", "verified_aliases": [], "unit": "3",
+    "sale_date": "2025-04-23", "sale_price": 990000,
+    "use_code": "102", "nal_code": "", "fiscal_years": [2027], "checked_on": "2026-12-05"
+  },
+  {
+    "municipality": "Cambridge", "parcel": "36-14-1", "la3_parcel": "36__14_1",
+    "civic": "145 Willow St", "verified_aliases": [], "unit": "1",
+    "sale_date": "2024-04-05", "sale_price": 1050000,
+    "use_code": "102", "nal_code": "", "fiscal_years": [2026], "checked_on": "2026-12-05"
+  },
+  {
+    "municipality": "Cambridge", "parcel": "36-22-1", "la3_parcel": "36__22_1",
+    "civic": "119 Willow St", "verified_aliases": [], "unit": "1",
+    "sale_date": "2024-04-01", "sale_price": 750000,
+    "use_code": "102", "nal_code": "", "fiscal_years": [2026], "checked_on": "2026-12-05"
   }
 ]

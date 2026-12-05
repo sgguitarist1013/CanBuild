@@ -74,6 +74,7 @@
 <div id="partialTransferHistory" class="small" hidden></div>
 <details id="partialCostReference" class="small" hidden><summary>Local construction and holding cost references</summary>
 <div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostParking" hidden></p><p id="partialCostSource"></p><p id="partialCostFees" hidden></p><p id="partialNearbyNewBuild" hidden></p></div>
+<div id="partialMixedScopeReference" hidden></div>
 <div id="partialCambridgeNewBuildLeads"></div>
 <p id="partialExistingTaxReference" hidden></p>
 <div id="partialRenovationReference" hidden><h3>Historical renovation permit examples</h3>
@@ -1590,6 +1591,29 @@ function renderPartial(report) {
     }
     permitLink(renovationSource,renovation.source_name,renovation.source_url);
   }
+  const mixedScope=cost?.mixed_scope_permit_reference, mixedScopeSlot=$('partialMixedScopeReference');
+  mixedScopeSlot.replaceChildren();
+  mixedScopeSlot.hidden=mixedScope?.basis!=='related_historical_permit_scopes_not_subject_estimate';
+  if(!mixedScopeSlot.hidden){
+    const title=document.createElement('h3'),intro=document.createElement('p'), list=document.createElement('ul'),
+      indexNotice=document.createElement('p');
+    title.textContent='One nearby project: renovation and new construction';
+    intro.textContent=mixedScope.address+' · about '+mixedScope.distance_miles_approx+' mi away. '+mixedScope.cost_notice+' ';
+    permitLink(intro,'City-filed design scope',mixedScope.plan_source_url);
+    for(const row of mixedScope.scopes){
+      const item=document.createElement('li'),occupancy=document.createElement('div');
+      const filed=row.permit.filed_address===row.address?'':' (permit filed under '+row.permit.filed_address+')';
+      item.textContent=row.address+' · '+row.scope+filed+'. June 2022 declaration: '+money(row.permit.declared_usd)+'. ';
+      permitLink(item,'Building permit '+row.permit.id,row.permit.source_url);
+      const occ=row.occupancy_index;
+      occupancy.textContent='Separate City occupancy index '+occ.issued_on+' cites '+occ.recorded_permit_reference+
+        (occ.link_status==='conflicting_scope_reference'?'; permit scope does not match this address. ':'. ');
+      permitLink(occupancy,'Occupancy index '+occ.id,occ.source_url);
+      item.append(occupancy);list.append(item);
+    }
+    indexNotice.textContent=mixedScope.index_notice;
+    mixedScopeSlot.append(title,intro,list,indexNotice);
+  }
   const permitLeadSlot=$('partialCambridgeNewBuildLeads');
   permitLeadSlot.replaceChildren();
   if(cost&&record?.match==='verified_address'&&record.source==='Cambridge municipal address and parcel GIS'){
@@ -1764,7 +1788,7 @@ function renderPartial(report) {
             const stateSale=r.la3_sale_context;
             if(stateSale?.status==='no_non_arm_length_flag_reported'){
               const evidence=document.createElement('div');
-              evidence.textContent='Massachusetts independently reports this unit and sale date without a non-arm’s-length flag. Deed terms and comparable fit still need review. ';
+              evidence.textContent='The Massachusetts transfer record agrees on the unit and sale date, with no non-arm’s-length flag reported. Deed terms and comparable fit still need review. ';
               permitLink(evidence,'Massachusetts DLS transfer search',stateSale.source_url);row.append(evidence);
             }
             const project=r.city_new_construction_context;

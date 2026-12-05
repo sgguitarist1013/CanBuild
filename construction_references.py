@@ -127,6 +127,47 @@ _CAMBRIDGE_NEW = {
 }
 
 
+def _city_index_row(dataset, ident):
+    return f"https://data.cambridgema.gov/resource/{dataset}.json?" + urlencode({"$where": f"id='{ident}'"})
+
+
+def _webster_mixed_scope_reference():
+    """One historical project; permit and occupancy-index roles are not interchangeable."""
+    scopes = []
+    for number, permit_id, file_number, scope_kind, scope, declared, dataset, occ_id, occ_date, occ_permit, occ_permit_date in (
+        (33, "170886", 33, "renovation", "Full renovation of an existing house, including systems and attic expansion",
+         500000, "qu2z-8suj", "1186480", "2025-11-20", "BLDC-170886-2022", "2022-06-24"),
+        (35, "170895", 35, "renovation", "Full renovation of an existing house, with no floor-area change reported",
+         300000, "qu2z-8suj", "1190133", "2025-12-08", "171360", "2022-04-19"),
+        (37, "171360", 35, "new_detached_dwelling",
+         "New detached house with a basement and garage; not a flat in a multifamily building",
+         650000, "9qm7-wbdc", "1204129", "2026-04-30", "BLDC-170895-2022", "2022-06-24"),
+    ):
+        scopes.append({
+            "address": f"{number} Webster Ave", "scope_kind": scope_kind, "scope": scope,
+            "permit": {"id": permit_id, "filed_address": f"{file_number} Webster Ave",
+                       "issued_on": "2022-06-24", "declared_usd": declared,
+                       "source_url": _city_index_row(dataset, permit_id)},
+            "occupancy_index": {"id": occ_id, "indexed_address": f"{number} Webster Ave",
+                                "issued_on": occ_date, "recorded_permit_reference": occ_permit,
+                                "recorded_permit_issue_date": occ_permit_date,
+                                "link_status": "matches_scope_index" if number == 33 else "conflicting_scope_reference",
+                                "source_url": _city_index_row("qwvv-deed", occ_id)},
+        })
+    return {
+        "basis": "related_historical_permit_scopes_not_subject_estimate",
+        "parent_parcel": "40-14", "address": "33–37 Webster Ave",
+        "distance_miles_approx": 0.4, "scopes": scopes,
+        "plan_source_url": ("https://www.cambridgema.gov/-/media/files/inspectionalservicesdepartment/"
+                            "bzadocuments/33websteravebza155114documents1.pdf#page=6"),
+        "cost_notice": ("These are separate June 2022 permit declarations on one project. Do not add them or "
+                        "use them as a current budget, bid, completed cost, or comparable sale."),
+        "index_notice": ("The City occupancy index at 35 and 37 cites different permit numbers than the scope "
+                         "shown by the building permits. Keep the occupancy rows separate; check the original "
+                         "certificates before relying on either entry as proof of which work was approved."),
+    }
+
+
 def cambridge_new_construction_reference(parcel_number=None, civic_address=None):
     """Keep a manually reconciled local permit separate from model inputs."""
     from cambridge_parcels import split_address
@@ -134,6 +175,7 @@ def cambridge_new_construction_reference(parcel_number=None, civic_address=None)
     result = deepcopy(_CAMBRIDGE_NEW)
     n, name = split_address(str(civic_address or "").split(",", 1)[0])
     if parcel_number == "36-13" and n in {"21-23", "21", "23"} and name == ["HUNTING", "STREET"]:
+        result["mixed_scope_permit_reference"] = _webster_mixed_scope_reference()
         result["nearby_permit_reference"] = {
             "basis": "nearby_permit_declared_cost_not_subject_estimate",
             "address": "307 Columbia St",

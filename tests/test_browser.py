@@ -1047,6 +1047,16 @@ def test_cambridge_public_cost_rates_are_not_a_parcel_budget(page, app_url):
     expect(costs).to_contain_text("separate demolition permit declares $45,000")
     expect(costs).to_contain_text("Do not add these figures")
     expect(costs.get_by_role("link", name="City new-build permit 1202812")).to_be_visible()
+    mixed = costs.locator("#partialMixedScopeReference")
+    expect(mixed).to_contain_text("One nearby project: renovation and new construction")
+    expect(mixed).to_contain_text("37 Webster Ave")
+    expect(mixed).to_contain_text("permit filed under 35 Webster Ave")
+    expect(mixed).to_contain_text("June 2022 declaration: $650,000")
+    expect(mixed).to_contain_text("permit scope does not match this address")
+    expect(mixed).to_contain_text("check the original certificates")
+    expect(mixed.get_by_role("link", name="Building permit 171360")).to_be_visible()
+    expect(mixed.get_by_role("link", name="Occupancy index 1204129")).to_be_visible()
+    expect(mixed).not_to_contain_text("$1,450,000")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
 
 

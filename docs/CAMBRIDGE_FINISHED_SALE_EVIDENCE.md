@@ -266,3 +266,38 @@ on these incomplete reports. A blank state code does not make a comp.
 Somerville 9 Gorham's July 29, 2022 state record was reported in two fiscal
 years with the same exact parcel, date and amount and no non-arm's-length
 flag. It is one historic transfer, outside the current comp window.
+
+### December 5: Webster renovation versus detached construction, and exact transfer checks
+
+The City building permit records identify **one project on 40-14** about
+0.4 miles from 23 Hunting. They distinguish the [33 Webster renovation][w33],
+the [35 Webster renovation][w35] and the [37 Webster detached house][w37].
+The third permit was filed under 35 but its approved description explicitly
+names 37. June 2022 declarations are $500,000, $300,000 and $650,000
+respectively; do not add them or convert them to present project costs,
+finished-sale prices, or a price per square foot. These are not invoices,
+a current bid, or a physical comparison to an apartment in a nine-unit building.
+
+The occupancy index at [33 Webster][c33] references the corresponding
+alteration permit. The entries at [35 Webster][c35] and [37 Webster][c37]
+cross-reference permit numbers belonging to the other work scopes. The
+35 entry also shows a different building-permit date from the public
+new-construction row. Do not resolve the conflict by swapping the addresses
+or interpreting the CO dates as clearance; check the original certificates.
+
+[52 Plymouth Unit 3][p3] (40-44-3) is about 0.317 mi from 23 Hunting, 977
+assessor living sq ft, two bedrooms, one full and one half bath.
+The FY2027 City record and DLS both report the exact April 23, 2025 transfer;
+the City points to 83996/479, while DLS contains no book/page. The record
+is outside the first quarter-mile and does not establish its condition,
+deeded rights, which area was sold, or sale terms. Unit 1 is a different
+transaction and the August 2026 reported closing remains unverified.
+No construction or sale evidence was promoted to a value estimate.
+
+[w33]: https://data.cambridgema.gov/resource/qu2z-8suj.json?%24where=id%3D%27170886%27
+[w35]: https://data.cambridgema.gov/resource/qu2z-8suj.json?%24where=id%3D%27170895%27
+[w37]: https://data.cambridgema.gov/resource/9qm7-wbdc.json?%24where=id%3D%27171360%27
+[c33]: https://data.cambridgema.gov/resource/qwvv-deed.json?%24where=id%3D%271186480%27
+[c35]: https://data.cambridgema.gov/resource/qwvv-deed.json?%24where=id%3D%271190133%27
+[c37]: https://data.cambridgema.gov/resource/qwvv-deed.json?%24where=id%3D%271204129%27
+[p3]: https://data.cambridgema.gov/resource/4xjz-zvc9.json?map_lot=40-44-3

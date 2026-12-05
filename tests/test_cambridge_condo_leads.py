@@ -126,6 +126,24 @@ def test_crosswalk_requires_matching_civic_lot_chronology_and_final_unit_count()
     assert _project_context(lead, [amended], [co]) is None
 
 
+def test_known_webster_cross_references_do_not_promote_a_renovation_to_new_build():
+    from cambridge_condo_leads import _project_context
+
+    lead = {"parent_parcel": "40-14", "address": "35 Webster Ave", "assessor_sale_date": "2026-05-26"}
+    housing = {"map_lot": "40-14", "address": "35 Webster Ave", "project_id": "1", "permit_order": "1",
+               "year_permitted": "2022", "permit_type": "New Construction", "prior_residential_units": "0",
+               "permitted_residential_units": "1"}
+    co = {"mbl": "40-14", "full_address": "35 Webster Ave, Cambridge, MA",
+          "permit_type": "Certificate of Occupancy", "status": "Complete", "is_related_to_bldg_permit": True,
+          "type_cert_occ": "Entire Building", "id": "1190133", "bldg_permit_number": "171360",
+          "num_residential_units": "1", "issue_date": "2025-12-08T00:00:00.000",
+          "bldg_permit_issue_date": "2022-04-19T00:00:00.000"}
+    assert _project_context(lead, [housing], [co]) is None
+    # Otherwise identical City rows would pass the generic date/year and unit rules.
+    assert _project_context({**lead, "parent_parcel": "40-15"}, [{**housing, "map_lot": "40-15"}],
+                            [{**co, "mbl": "40-15"}])["status"] == "city_indexes_linked"
+
+
 def test_city_crosswalk_failure_leaves_assessor_research_intact():
     from cambridge_condo_leads import _add_project_context
 
