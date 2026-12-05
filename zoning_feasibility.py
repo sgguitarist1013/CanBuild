@@ -26,6 +26,7 @@ import waltham_zoning
 import winchester_zoning
 import wakefield_zoning
 import melrose_zoning
+import stoneham_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -291,6 +292,17 @@ def state_3a_geography(atlas, municipality=None):
                       + ("This partial State map overlap does not establish that the entire lot qualifies."
                          if intersection == "part" else "The State map does not establish the local boundary or subdistrict class."))
             rule_url = LEXINGTON_BYLAW
+        elif municipality == "STONEHAM":
+            path = stoneham_zoning.PATHS.get(code)
+            if not path or path[0] != name:
+                return out
+            label, rule_url, rule = path
+            if share < 2:
+                intersection = "boundary_or_sliver"
+            effect = ("State Section 3A geography only. " + rule +
+                      " This does not establish local boundary, frontage, eligibility or unit count.")
+            if intersection != "most_or_all":
+                effect += " Do not extend the mapped intersection or standards to the whole parcel."
         elif municipality == "MELROSE":
             path = melrose_zoning.atlas_path(code, name)
             if not path:
@@ -375,6 +387,11 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         mapped=(wakefield_map if isinstance(wakefield_map,dict) and
                 wakefield_map.get("source_url")==wakefield_zoning.MAP else None)
         return wakefield_zoning.first_pass(mapped,state_layer)
+    if municipality == "STONEHAM":
+        p = premise or {}
+        if not stoneham_zoning.exact_fee(p):
+            return None
+        return stoneham_zoning.first_pass(p, state_layer)
     if municipality == "WINCHESTER":
         if not winchester_zoning.exact_fee(premise or {}):
             return None

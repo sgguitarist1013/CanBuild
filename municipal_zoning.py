@@ -38,6 +38,7 @@ import waltham_zoning
 import winchester_zoning
 import wakefield_zoning
 import melrose_zoning
+import stoneham_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -308,6 +309,9 @@ for town in NMCOG_TOWNS:
 
 LOCAL_CONNECTORS = {"MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "STONEHAM": {"priority": 2, "reason": "Fallon Road and North Main multifamily routes",
+                 "status": "Exact civic parcels and two State geographies; dated Town PDF link only",
+                 "map_url": stoneham_zoning.MAP, "code_url": stoneham_zoning.CODE},
     "MELROSE": {"priority": 2, "reason": "Commuter rail and downtown development",
                 "status": "Older City zoning reference; Rail Corridor and Smart Growth layers with separate State geography",
                 "historical_zoning_only": True, "map_url": melrose_zoning.MAP, "code_url": melrose_zoning.CODE},
@@ -783,6 +787,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "STONEHAM": (42.445, 42.512, -71.125, -71.055),
     "MELROSE": (42.425, 42.480, -71.095, -71.02),
     "WAKEFIELD": (42.450, 42.555, -71.115, -71.015),
     "BURLINGTON": (42.457, 42.546, -71.26, -71.16),
@@ -852,6 +857,14 @@ def wakefield_street(address):
 
 async def wakefield_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WAKEFIELD")
+
+
+def stoneham_street(address):
+    return _massgis_civic_street(address, "STONEHAM")
+
+
+async def stoneham_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "STONEHAM")
 
 
 def winchester_street(address):
@@ -1152,7 +1165,7 @@ async def _massgis_civic_parcel(client, address, city):
                    and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     else:
         matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
-    if city in ({"CANTON", "DANVERS", "GRAFTON", "NORWOOD", "WALTHAM", "WEYMOUTH", "SALEM", "WINCHESTER", "WAKEFIELD", "MELROSE"} | mvpc_zoning.TOWNS.keys()):
+    if city in ({"CANTON", "DANVERS", "GRAFTON", "NORWOOD", "WALTHAM", "WEYMOUTH", "SALEM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM"} | mvpc_zoning.TOWNS.keys()):
         matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     if city == "PLYMOUTH":
         matches = [f for f in matches if plymouth_zoning.civic(line)
@@ -1257,6 +1270,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "WAKEFIELD":
         if not wakefield_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "STONEHAM":
+        if not stoneham_zoning.parcel_ids(lot, loc):
             return None
     elif city == "WINCHESTER":
         if not winchester_zoning.parcel_ids(lot, loc):
@@ -2670,7 +2686,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)

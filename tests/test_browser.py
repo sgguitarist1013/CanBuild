@@ -2262,3 +2262,25 @@ def test_melrose_historical_base_and_written_smart_growth_route_are_separate(pag
     expect(panel).to_contain_text("Smart Growth Overlay District written parcel schedule")
     expect(panel).to_contain_text("half-acre minimum site")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_stoneham_state_route_does_not_publish_proposed_base_or_finance(page, app_url):
+    import stoneham_zoning as town
+
+    state = {"name": "State Section 3A multifamily map", "source_url": town.LETTER,
+             "status": "mapped_intersections", "mapped_overlays": [
+                 {"name": town.NORTH_MAIN, "intersection": "most_or_all", "effect": "State geography only."}]}
+    r = {"ready": False, "parcel_record": {"match": "verified_address", "source": "MassGIS",
+                                          "parcel_number": "284_17_156"},
+         "zoning_feasibility": town.first_pass({}, state)}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=r))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("224 Main St, Stoneham, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("indefinitely postponed Article 17")
+    expect(panel).to_contain_text("North Main checks before underwriting")
+    expect(panel).to_contain_text("eight or more dwellings")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
