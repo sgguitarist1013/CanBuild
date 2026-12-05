@@ -28,3 +28,16 @@ The files alone do not change Render's existing commit-triggered auto-deploy set
 ## Current limits
 
 Sentry integration captures backend errors; browser-side Sentry and alert routing are not configured. Live public-data dependencies may legitimately fail the release smoke test; investigate rather than bypass parcel identity checks. No workflow can prevent a manual Render deploy or a direct push unless account permissions and branch rules also enforce the policy.
+
+### Hingham historical source controls
+
+The Town's Part A base sheets are for reference only. Recreate the committed
+April 2024 snapshot with the command in `scripts/extract_hingham_zoning.py` and
+the exact official PDF; other revisions require separate review. The extraction
+uses only the audited `Zoning_2024` PDF optional content group, not overlay fills,
+and reprojects from Massachusetts Mainland metres. The projected MassGIS
+fixtures verify two clear historical parcel matches, 230 North Street's
+historical boundary sliver, and a wholly contained parcel too close to another
+district for the approximation. Article 37 is published only for 230 North
+Street's exact fee identity. Its Town Meeting vote is not operative-zoning
+verification. Town Parts B and C are not checked by this connector.

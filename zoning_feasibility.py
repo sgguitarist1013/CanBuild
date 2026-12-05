@@ -1,5 +1,6 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
+import hingham_zoning
 import marlborough_zoning
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
                               LOWELL, LOWELL_CODE, MEDFIELD, NEWTON, REVERE, SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS,
@@ -37,6 +38,8 @@ CAM_OVERLAY_REFERENCES = {
         "Additional dimensional and review standards can apply along Prospect Street. Check the project and frontage before relying on the base envelope.", CAM_OVERLAY_DISTRICTS),
 }
 CITY_OVERLAY_LAYERS = {
+    "HINGHAM": ((hingham_zoning.FLOOD_URL, "Town Part B floodplain district"),
+                (hingham_zoning.OVERLAY_URL, "Town Part C multifamily overlay")),
     "BOSTON": ((BOSTON + "/41", "Planned development areas"), (BOSTON + "/35", "Groundwater conservation overlay"),
                (BOSTON + "/38", "Interim planning overlays")),
     "CHELSEA": ((CHELSEA + "/7", "Airport overlay"), (CHELSEA + "/8", "Floodplain overlay"),
@@ -271,7 +274,8 @@ def state_3a_geography(atlas, municipality=None):
 
 
 def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None,
-               malden_overlay=None, framingham_amendment=None, marlborough_map=None, premise=None):
+               malden_overlay=None, framingham_amendment=None, marlborough_map=None,
+               premise=None, hingham_exact=False):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -283,6 +287,18 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         framingham_amendment = None
     if municipality != "MALDEN":
         malden_overlay = None
+    if municipality == "HINGHAM" and hingham_exact:
+        # This connector has not audited the operative local overlay maps.
+        # Do not accept intersections or clearances from the historical base PDF.
+        checks = city_layer_checks(municipality, ())
+        if state_layer:
+            checks.append(state_layer)
+        screen = {"status": "local_zoning_unverified", "base_district": None, "map_url": None,
+                  "base_concept": None, "conditional_paths": [],
+                  "geographic_overlay_check": checks[0], "geographic_layer_checks": checks}
+        if vote := hingham_zoning.town_vote(premise or {}):
+            screen["hingham_town_vote"] = vote
+        return screen
     if municipality == "WRENTHAM" and state_layer:
         state_layer = wrentham_3a_check(atlas)
     state_paths = []

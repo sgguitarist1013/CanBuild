@@ -337,6 +337,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                  municipal_zoning.WATERTOWN_PARCEL_VERIFICATION, municipal_zoning.WATERTOWN_PARCELS),
                 ("Wrentham", municipal_zoning.wrentham_street, municipal_zoning.wrentham_parcel,
                  municipal_zoning.WRENTHAM_PARCEL_VERIFICATION, municipal_zoning.WRENTHAM_PARCELS),
+                ("Hingham", municipal_zoning.hingham_street, municipal_zoning.hingham_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Malden", municipal_zoning.malden_street, municipal_zoning.malden_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Marlborough", municipal_zoning.marlborough_street, municipal_zoning.marlborough_parcel,

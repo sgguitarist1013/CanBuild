@@ -1051,7 +1051,7 @@ function renderPartial(report) {
   zoningList.replaceChildren();
   $('partialZoningFeasibility').hidden=!zoningScreen;
   zoningLine.hidden=!(zone||historical)||!!zoningScreen;
-  const historicalLabel=historical ? historical.district_name+' on the '+historical.map_date+' city map. Current zoning and local overlays are not verified.' : '';
+  const historicalLabel=historical ? historical.district_name+' on the '+historical.map_date+' municipal map. Current zoning and local overlays are not verified.' : '';
   if(zoningScreen){
     function zoningItem(label, message, url){
       const item=document.createElement('li'), strong=document.createElement('strong');
@@ -1074,6 +1074,11 @@ function renderPartial(report) {
       zoningItem(framinghamOrder.title,framinghamOrder.summary,framinghamOrder.source_url);
       if(framinghamOrder.review_reference)zoningItem('Review before design',
         framinghamOrder.review_reference.summary,framinghamOrder.review_reference.source_url);
+    }
+    const hinghamVote=zoningScreen.hingham_town_vote;
+    if(hinghamVote){
+      zoningItem(hinghamVote.title,hinghamVote.summary,hinghamVote.source_url);
+      zoningItem('Amendment status','Current effectiveness not verified.',hinghamVote.status_source_url);
     }
     const amesDecision=zoningScreen.marlborough_ames_decision;
     if(amesDecision){

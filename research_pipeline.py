@@ -11,6 +11,7 @@ from developer_comparison import publish_comparison
 import cambridge_condo_leads
 from la3_evidence import subject_history
 import cambridge_parcels
+import hingham_zoning
 import malden_zoning
 import framingham_zoning
 import marlborough_zoning
@@ -293,6 +294,7 @@ def public_report(report):
                                 and marlborough_map.get("district") == zoning.get("district")
                                 and url.geturl() == marlborough_zoning.SOURCE)
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
+                and municipality != "HINGHAM"
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
                 and not (local_amendment and zoning["district"] != local_amendment["adopted_district"])
@@ -301,12 +303,19 @@ def public_report(report):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
             if exact_belmont:
                 result["mapped_zoning"]["map_feed"] = "town_parcel_flag"
-        if (municipality == "MALDEN" and match == "MassGIS address-verified parcel record; not a legal survey"
-                and url.geturl() == malden_zoning.MAP_URL and zoning.get("map_feed") == "historical_municipal_geopdf"
-                and zoning.get("historical_reference") is True and zoning.get("district") in malden_zoning.DISTRICTS):
+        hingham_exact = (verified and municipality == "HINGHAM" and parcel.get("type") == "FEE"
+                         and match == "MassGIS address-verified parcel record; not a legal survey"
+                         and hingham_zoning.parcel_ids(parcel.get("parcel_number"), parcel.get("loc_id")))
+        historical_source, historical_date = (
+            (hingham_zoning, "April 2024") if hingham_exact else
+            (malden_zoning, "August 2025") if municipality == "MALDEN"
+            and match == "MassGIS address-verified parcel record; not a legal survey" else (None, None))
+        if (historical_source and url.geturl() == historical_source.MAP_URL
+                and zoning.get("map_feed") == "historical_municipal_geopdf"
+                and zoning.get("historical_reference") is True and zoning.get("district") in historical_source.DISTRICTS):
             result["historical_zoning_reference"] = {
-                "district_name": malden_zoning.DISTRICTS[zoning["district"]],
-                "map_date": "August 2025", "source_url": malden_zoning.MAP_URL,
+                "district_name": historical_source.DISTRICTS[zoning["district"]],
+                "map_date": historical_date, "source_url": historical_source.MAP_URL,
             }
         district = str((result.get("mapped_zoning") or {}).get("district", "")).strip().upper()
         if municipality == "CAMBRIDGE" and district and zoning.get("map_feed") in {"city_arcgis", "city_socrata"}:
@@ -457,7 +466,8 @@ def public_report(report):
         if zoning_screen := zoning_first_pass(municipality, result, report.get("constraints") or [],
                                               report.get("multifamily_screen"), local_amendment=local_amendment,
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
-                                              marlborough_map=marlborough_map, premise=parcel):
+                                              marlborough_map=marlborough_map, premise=parcel,
+                                              hingham_exact=hingham_exact):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:

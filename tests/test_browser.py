@@ -1559,3 +1559,28 @@ def test_marlborough_display_keeps_adopted_overlay_separate_from_denial(page, ap
     expect(zoning).to_contain_text("90-unit limit applies across the overlay, not to this lot")
     expect(zoning.locator("a[href='" + m.AMES_DECISION + "']")).to_be_visible()
     expect(page.locator("#partialValue")).to_be_hidden()
+
+
+def test_hingham_vote_does_not_become_current_zoning_or_clear_local_overlays(page, app_url):
+    import hingham_zoning as h
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "230 NORTH STREET", "municipality_match": {"municipality": "Hingham"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": "1310600000001190", "full_number": "1310600000001190",
+                   "loc_id": "F_819634_2913707", "type": "FEE", "assessor_site_address": "230 NORTH STREET"},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("230 North Street, Hingham, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("Business A is not reported as operative")
+    expect(panel).to_contain_text("Town Part B floodplain district: This map layer could not be checked.")
+    expect(panel).to_contain_text("Town Part C multifamily overlay: This map layer could not be checked.")
+    expect(panel.locator(f'a[href="{h.VOTE_URL}"]')).to_be_visible()
+    expect(panel.locator(f'a[href="{h.CODE_URL}"]')).to_be_visible()
+    expect(page.locator("#partialValue")).to_be_hidden()

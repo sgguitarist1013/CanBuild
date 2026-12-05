@@ -10,6 +10,7 @@ from urllib.parse import urlencode, urlparse
 from parcel_engine import SERVICE, STREET_TYPES, clean, exact_address_match, requested_house_number, same_street, street_tokens
 
 import httpx
+import hingham_zoning
 import malden_zoning
 import marlborough_zoning
 from shapely import make_valid
@@ -285,8 +286,12 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
+    "HINGHAM": {"priority": 2, "reason": "Coastal village and transit-area redevelopment",
+                "status": "Historical April 2024 Town GeoPDF; local active base zoning and overlay applicability not confirmed",
+                "map_url": hingham_zoning.MAP_URL, "code_url": hingham_zoning.CODE_URL,
+                "historical_zoning_only": True},
     "MARLBOROUGH": {"priority": 2, "reason": "Mixed-use and multifamily overlay development",
                     "status": "City base and selected named overlays published in the combined zoning layer",
                     "map_url": marlborough_zoning.CITY_MAP, "code_url": marlborough_zoning.CITY_CODE},
@@ -660,6 +665,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "HINGHAM": (42.15, 42.34, -70.99, -70.78),
     "MALDEN": (42.40, 42.46, -71.10, -71.00),
     "FRAMINGHAM": (42.22, 42.40, -71.55, -71.33),
     "MARLBOROUGH": (42.28, 42.42, -71.64, -71.47),
@@ -670,6 +676,14 @@ def _massgis_civic_street(address, city):
     match = re.fullmatch(rf"(.+?)(?:,\s*|\s+){re.escape(city)}(?:,\s*|\s+)(?:MA|Massachusetts)(?:(?:,\s*|\s+)\d{{5}}(?:-\d{{4}})?)?",
                          address.strip(), re.I)
     return match[1] if match else None
+
+
+def hingham_street(address):
+    return _massgis_civic_street(address, "HINGHAM")
+
+
+async def hingham_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "HINGHAM")
 
 
 def malden_street(address):
@@ -733,7 +747,10 @@ async def _massgis_civic_parcel(client, address, city):
     feature = matches[0]
     a = feature["attributes"]
     lot, loc = a.get("MAP_PAR_ID"), a.get("LOC_ID")
-    if city == "MARLBOROUGH":
+    if city == "HINGHAM":
+        if not hingham_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "MARLBOROUGH":
         if not marlborough_zoning.parcel_ids({"parcel_number": lot, "loc_id": loc}):
             return None
     elif (not re.fullmatch(r"\d{1,3}-\d{1,3}-\d{1,5}[A-Z]?", str(lot or ""))
@@ -1063,8 +1080,9 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
     if city == "MARLBOROUGH":
         return await marlborough_lookup(client, parcel_geometry, latitude, parcel)
-    if city == "MALDEN":
-        zoning, status, constraints = await asyncio.to_thread(malden_zoning.lookup_snapshot, parcel_geometry, latitude)
+    if city in {"HINGHAM", "MALDEN"}:
+        source = hingham_zoning if city == "HINGHAM" else malden_zoning
+        zoning, status, constraints = await asyncio.to_thread(source.lookup_snapshot, parcel_geometry, latitude)
         return {"coverage": coverage(city), "zoning": zoning, "status": status,
                 "constraints": constraints, "review": None}
     snapshot = SNAPSHOT_CONNECTORS.get(city)
