@@ -1091,6 +1091,13 @@ function renderPartial(report) {
     if(zoningScreen.base_dimensions)zoningItem('Base district dimensions',
       zoningScreen.base_dimensions.summary,zoningScreen.base_dimensions.source_url);
     if(historical)zoningItem('Historical map',historicalLabel,historical.source_url);
+    for(const [label,reference] of [
+      ['Later City vote',zoningScreen.medford_later_vote],
+      ['Adopted district rules to check',zoningScreen.medford_square_reference],
+      ['Separate City Hall overlay rules',zoningScreen.medford_overlay_reference]
+    ]){
+      if(reference)zoningItem(label,reference.summary,reference.source_url);
+    }
     const maldenOverlay=zoningScreen.malden_overlay_evidence;
     if(maldenOverlay){
       zoningItem(maldenOverlay.title,maldenOverlay.summary,maldenOverlay.source_url);

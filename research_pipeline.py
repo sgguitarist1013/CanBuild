@@ -15,6 +15,7 @@ import hingham_zoning
 import malden_zoning
 import framingham_zoning
 import marlborough_zoning
+import medford_zoning
 import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
 from permit_research import coverage as permit_coverage
@@ -304,7 +305,7 @@ def public_report(report):
                               and url.geturl() == wellesley_zoning.SOURCE)
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
                 and (municipality != "WELLESLEY" or wellesley_verified)
-                and municipality != "HINGHAM"
+                and municipality not in {"HINGHAM", "MEDFORD"}
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
                 and not (local_amendment and zoning["district"] != local_amendment["adopted_district"])
@@ -316,7 +317,11 @@ def public_report(report):
         hingham_exact = (verified and municipality == "HINGHAM" and parcel.get("type") == "FEE"
                          and match == "MassGIS address-verified parcel record; not a legal survey"
                          and hingham_zoning.parcel_ids(parcel.get("parcel_number"), parcel.get("loc_id")))
+        medford_exact = (verified and municipality == "MEDFORD" and parcel.get("type") == "FEE"
+                         and match == "MassGIS address-verified parcel record; not a legal survey"
+                         and medford_zoning.parcel_ids(parcel.get("parcel_number"), parcel.get("loc_id")))
         historical_source, historical_date = (
+            (medford_zoning, "May 2026") if medford_exact else
             (hingham_zoning, "April 2024") if hingham_exact else
             (malden_zoning, "August 2025") if municipality == "MALDEN"
             and match == "MassGIS address-verified parcel record; not a legal survey" else (None, None))
@@ -477,7 +482,8 @@ def public_report(report):
                                               report.get("multifamily_screen"), local_amendment=local_amendment,
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
-                                              hingham_exact=hingham_exact, wellesley_map=wellesley_map):
+                                              hingham_exact=hingham_exact, wellesley_map=wellesley_map,
+                                              medford_exact=medford_exact):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:

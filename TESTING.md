@@ -52,3 +52,17 @@ intersections), 194 Worcester (a water overlay boundary touch only),
 150 Cedar (split base, full RIO), and 26 Washington (LFVCD, no named
 Town overlay). A published RIO amendment is not a special permit. No
 screen assigns present legal occupancy, unit yield or market value.
+
+### Medford dated base-map controls
+
+Run `python scripts/extract_medford_zoning.py INPUT.pdf OUTPUT.json.gz`
+with the exact City May 2026 GeoPDF linked in `medford_zoning.py`.
+The reviewed export includes 24 colors from the `Zoning_2025` base fill
+group only; do not polygonize overlay hatch lines or assume absence of an
+overlay. The eight official exact parcel fixtures include City Hall (MS-3),
+1 High (MS-2), 6 High (MS-1), and several different residence codes. A
+published label requires at least 98% parcel overlap and no material
+competing district. The October 13 Council override of the Boston Avenue
+veto makes the earlier map a dated reference, not current legal zoning.
+Use §§94-9.7 and 94-9.6 separately. No exact MSO applicability or unit
+count is inferred.

@@ -13,6 +13,7 @@ import httpx
 import hingham_zoning
 import malden_zoning
 import marlborough_zoning
+import medford_zoning
 import wellesley_zoning
 from shapely import make_valid
 from shapely.errors import GEOSException
@@ -279,8 +280,12 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"MEDFORD", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
+    "MEDFORD": {"priority": 2, "reason": "Square, transit and corridor redevelopment",
+                "status": "Historical May 2026 Engineering GeoPDF predates the Boston Avenue zoning change",
+                "map_url": medford_zoning.MAP_URL, "code_url": medford_zoning.CODE_URL,
+                "historical_zoning_only": True},
     "WELLESLEY": {"priority": 2, "reason": "Residential incentive and village redevelopment",
                   "status": "Town Planning base zoning and separately checked named overlay polygons",
                   "map_url": wellesley_zoning.SOURCE, "code_url": wellesley_zoning.CODE},
@@ -666,6 +671,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "MEDFORD": (42.38, 42.45, -71.18, -71.06),
     "WELLESLEY": (42.26, 42.35, -71.35, -71.20),
     "HINGHAM": (42.15, 42.34, -70.99, -70.78),
     "MALDEN": (42.40, 42.46, -71.10, -71.00),
@@ -686,6 +692,14 @@ def wellesley_street(address):
 
 async def wellesley_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WELLESLEY")
+
+
+def medford_street(address):
+    return _massgis_civic_street(address, "MEDFORD")
+
+
+async def medford_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "MEDFORD")
 
 
 def hingham_street(address):
@@ -757,7 +771,10 @@ async def _massgis_civic_parcel(client, address, city):
     feature = matches[0]
     a = feature["attributes"]
     lot, loc = a.get("MAP_PAR_ID"), a.get("LOC_ID")
-    if city == "WELLESLEY":
+    if city == "MEDFORD":
+        if not medford_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "WELLESLEY":
         if not wellesley_zoning.parcel_ids(lot, loc):
             return None
     elif city == "HINGHAM":
@@ -1167,9 +1184,9 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
         return await wellesley_lookup(client, parcel_geometry, latitude, parcel)
     if city == "MARLBOROUGH":
         return await marlborough_lookup(client, parcel_geometry, latitude, parcel)
-    if city in {"HINGHAM", "MALDEN"}:
-        source = hingham_zoning if city == "HINGHAM" else malden_zoning
-        zoning, status, constraints = await asyncio.to_thread(source.lookup_snapshot, parcel_geometry, latitude)
+    historical_source = {"HINGHAM": hingham_zoning, "MALDEN": malden_zoning, "MEDFORD": medford_zoning}.get(city)
+    if historical_source:
+        zoning, status, constraints = await asyncio.to_thread(historical_source.lookup_snapshot, parcel_geometry, latitude)
         return {"coverage": coverage(city), "zoning": zoning, "status": status,
                 "constraints": constraints, "review": None}
     snapshot = SNAPSHOT_CONNECTORS.get(city)

@@ -1622,3 +1622,30 @@ def test_wellesley_split_base_does_not_hide_rio_or_convert_boundary_touch_to_rig
     expect(panel).to_contain_text("does not grant a special permit")
     expect(panel.locator(f'a[href="{w.RIO_NOTICE}"]')).to_be_visible()
     expect(page.locator("#partialValue")).to_be_hidden()
+
+
+def test_medford_base_snapshot_does_not_grant_underlying_or_overlay_rights(page, app_url):
+    import medford_zoning as m
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "85 GEORGE P HASSETT DR", "municipality_match": {"municipality": "Medford"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": "M-09-13", "full_number": "M-09-13", "type": "FEE",
+                   "loc_id": "F_762605_2977645", "assessor_site_address": "85 GEORGE P HASSETT DR"},
+        "zoning": {"district": "MS-3", "map_feed": "historical_municipal_geopdf",
+                   "source_url": m.MAP_URL, "historical_reference": True},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("85 George P Hassett Drive, Medford, MA")
+    page.get_by_role("button", name="Explore property").click()
+    z = page.locator("#partialZoningFeasibility")
+    expect(z).to_contain_text("Base district: Not verified")
+    expect(z).to_contain_text("Medford Square 3 (MS-3) on the May 2026 municipal map")
+    expect(z).to_contain_text("existing principal building gross floor area divided by 600 sq ft")
+    expect(z).to_contain_text("Medford City Hall overlay (MSO): This map layer could not be checked")
+    expect(z).to_contain_text("divides existing principal building gross floor area by 900 sq ft")
+    expect(z.locator(f'a[href="{m.LATER_VOTE}"]')).to_be_visible()
+    expect(page.locator("#partialValue")).to_be_hidden()
