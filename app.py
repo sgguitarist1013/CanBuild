@@ -39,7 +39,7 @@ import permit_research
 configure_monitoring()
 
 ROOT=Path(__file__).parent
-VERSION = "0.16.20"
+VERSION = "0.16.21"
 PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
 PROPERTY_ASSESSOR_SALES_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
@@ -341,6 +341,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Weston", municipal_zoning.weston_street, municipal_zoning.weston_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Fall River", municipal_zoning.fall_river_street, municipal_zoning.fall_river_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Dartmouth", municipal_zoning.dartmouth_street, municipal_zoning.dartmouth_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Medway", municipal_zoning.medway_street, municipal_zoning.medway_parcel,
@@ -443,9 +445,9 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 result["verification"]["address"] = "Census geocoded (not Google-confirmed)"
             polygon=None
             try:
-                # Dartmouth accepts only a unique exact fee row. The general
-                # geocoded resolver can pick one of two exact civic parcels.
-                if not geocoded or parts.get("city","").upper() in {"BOSTON", "DARTMOUTH"}:
+                # Dartmouth and Fall River require one exact local FEE address;
+                # the general geocoded resolver can choose between duplicate parcels.
+                if not geocoded or parts.get("city","").upper() in {"BOSTON", "DARTMOUTH", "FALL RIVER"}:
                     parcel, building, polygon = None, None, None
                 else:
                     parcel, building, polygon = await resolve_parcel(client,lon,lat,parts,result["warnings"],address)
@@ -620,6 +622,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             result['zoning']=local['zoning'];result['constraints']=local['constraints'];result['zoning_review']=local['review']
             if local.get('dartmouth_layers'):
                 result['dartmouth_layers'] = local['dartmouth_layers']
+            if local.get('fall_river_map'):
+                result['fall_river_map'] = local['fall_river_map']
             if local.get('beverly_map'):
                 result['beverly_map'] = local['beverly_map']
             if local.get('wellesley_map'):

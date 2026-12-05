@@ -20,6 +20,7 @@ import marlborough_zoning
 import medford_zoning
 import medway_zoning
 import dartmouth_zoning
+import fall_river_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -287,8 +288,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
+    "FALL RIVER": {"priority": 2, "reason": "Waterfront redevelopment and transit-oriented reuse",
+                   "status": "City GIS base districts, named zoning overlays and a separate housing incentive reference",
+                   "map_url": fall_river_zoning.SOURCE, "code_url": fall_river_zoning.CODE},
     "BEVERLY": {"priority": 2, "reason": "Downtown and Beverly Depot multifamily redevelopment",
                 "status": "City GIS base and overlay snapshot; later ordinance changes require review",
                 "map_url": beverly_zoning.MAP, "code_url": beverly_zoning.CODE},
@@ -428,11 +432,14 @@ def esri_query_geometry(parcel, latitude):
     return json.dumps({"rings": rings, "spatialReference": {"wkid": 3857}})
 
 
-async def fetch_layer(client, url, geometry, fields='*', include_geometry=True, *, where='1=1', timeout=18, require_3857=False, envelope=False):
+async def fetch_layer(client, url, geometry, fields='*', include_geometry=True, *, where='1=1', timeout=18, require_3857=False, envelope=False, server_limit=True):
     try:
         params = {"f": "json", "where": where, "geometry": geometry, "geometryType": "esriGeometryEnvelope" if envelope else "esriGeometryPolygon",
                   "inSR": 3857, "outSR": 3857, "spatialRel": "esriSpatialRelIntersects", "outFields": fields,
                   "returnGeometry": str(include_geometry).lower(), "resultRecordCount": 250}
+        if not server_limit:
+            # Some City MapServer layers reject explicit resultRecordCount; the local response cap still applies.
+            params.pop("resultRecordCount")
         endpoint = url + "/query"
         request_timeout = httpx.Timeout(timeout, connect=4)
         # ArcGIS Online's public layer Query supports form POST. Keep ordinary
@@ -703,6 +710,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 _EXACT_CIVIC_BOUNDS = {
     "WESTON": (42.30, 42.43, -71.36, -71.24),
+    "FALL RIVER": (41.63, 41.86, -71.23, -71.00),
     "DARTMOUTH": (41.49, 41.75, -71.11, -70.88),
     "MEDWAY": (42.10, 42.22, -71.51, -71.34),
     "MEDFORD": (42.38, 42.45, -71.18, -71.06),
@@ -738,6 +746,14 @@ def weston_street(address):
 
 async def weston_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WESTON")
+
+
+def fall_river_street(address):
+    return _massgis_civic_street(address, "FALL RIVER")
+
+
+async def fall_river_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "FALL RIVER")
 
 
 def dartmouth_street(address):
@@ -847,6 +863,8 @@ async def _massgis_civic_parcel(client, address, city):
         return None
     variants = {" ".join(tokens), clean(street)}
     variants.update(" ".join([*tokens[:-1], short]) for short, long in STREET_TYPES.items() if tokens[-1] == long)
+    if city == "FALL RIVER" and tokens == ["NORTH", "EASTERN", "AVENUE"]:
+        variants.add("NO EASTERN AVE")
     street_filter = ",".join(f"'{value}'" for value in sorted(variants) if re.fullmatch(r"[A-Z0-9 ]{1,120}", value))
     if not street_filter:
         return None
@@ -884,6 +902,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BEVERLY":
         if not beverly_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
+            return None
+    elif city == "FALL RIVER":
+        if not fall_river_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
             return None
     elif city == "CONCORD":
         if not concord_zoning.parcel_ids(lot, loc):
@@ -1175,6 +1196,69 @@ def lowell_adopted_map_change(parcel):
             "ordinance_url": ordinance, "council_vote_url": vote, "map_url": LOWELL + "/7"}
 
 
+async def fall_river_lookup(client, selected, latitude, parcel):
+    """City FEE geometry must independently corroborate the selected MassGIS parcel."""
+    f = fall_river_zoning
+    report = {"coverage": coverage("FALL RIVER"), "zoning": None, "constraints": [], "review": None,
+              "fall_river_map": f.empty_review(), "status": "Exact Fall River City parcel or map unavailable"}
+    identity = f.parcel_ids(parcel)
+    if not identity:
+        return report
+    lot, loc = identity
+    civic = requested_house_number(parcel.get("assessor_site_address") or "")
+    try:
+        response = await client.get(f.PARCEL + "/query", params={
+            "f": "json", "where": f"LOC_ID = '{loc}' AND MAP_PAR_ID = '{lot}' AND POLY_TYPE = 'FEE'",
+            "outFields": "LOC_ID,MAP_PAR_ID,POLY_TYPE,ADDR_NUM", "returnGeometry": "true", "outSR": 3857,
+        }, timeout=httpx.Timeout(7, connect=3))
+        response.raise_for_status()
+        data = response.json()
+        rows, sr = data.get("features"), data.get("spatialReference") or {}
+        if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(rows, list)
+                or len(rows) != 1 or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}):
+            return report
+        a = rows[0]["attributes"]
+        if not civic or (a.get("LOC_ID"), a.get("MAP_PAR_ID"), a.get("POLY_TYPE"), str(a.get("ADDR_NUM"))) != (loc, lot, "FEE", civic):
+            return report
+        local = to_ground(esri_polygon(rows[0]["geometry"]), latitude)
+        if not (selected.is_valid and selected.area > 0 and local.is_valid and local.area > 0
+                and local.intersection(selected).area >= .98 * max(local.area, selected.area)):
+            report["status"] = "City and MassGIS fee parcel boundaries do not reconcile"
+            return report
+        scale = 3.280839895 * math.cos(math.radians(latitude))
+        envelope = ",".join(f"{value / scale:.3f}" for value in selected.buffer(2).bounds)
+
+        async def query(url, fields):
+            features, error = await fetch_layer(client, url, envelope, fields, timeout=8,
+                                                envelope=True, require_3857=True, server_limit=False)
+            if error or any(not r.get("geometry", {}).get("rings") for r in features):
+                return None
+            try:
+                return await asyncio.to_thread(overlap_features, features, selected, latitude,
+                                               local_rings_only=True, repair_ring=url == f.SOURCE)
+            except (GEOSException, ValueError, TypeError, AttributeError):
+                return None
+
+        base, overlays, incentives = await asyncio.gather(
+            query(f.SOURCE, "Text_,OBJECTID"), query(f.OVERLAY, "RefName,OBJECTID"), query(f.INCENTIVE, "HD_ZONE,OBJECTID"),
+        )
+        mapped = f.map_review(base, overlays, incentives, selected)
+    except (httpx.HTTPError, GEOSException, ValueError, TypeError, KeyError, AttributeError):
+        return report
+    report["fall_river_map"] = mapped
+    if district := mapped["district"]:
+        report["status"] = "Fall River City base zoning polygon matches the selected parcel"
+        report["zoning"] = {"district": district, "source_url": f.SOURCE,
+            "source_checked_at": datetime.now(timezone.utc).isoformat(),
+            "match_method": "At least 98% selected-parcel polygon coverage",
+            "map_feed": "city_base_and_separate_overlays", "current_amendments_verified": False,
+            "regulatory_links": [{"name": "Fall River zoning ordinance", "url": f.CODE}],
+            "snapshot_note": "Fall River City GIS match. Later amendments and project-specific rules remain separate."}
+    elif mapped["state"] == "split_or_unmatched":
+        report["status"] = "A unique base district could not be established from Fall River City polygons"
+    return report
+
+
 async def beverly_lookup(client, selected, latitude, parcel):
     """Reconcile City fee geometry and read independent base/overlay layers."""
     b = beverly_zoning
@@ -1372,6 +1456,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     if city == "DARTMOUTH":
         zone, status, layers = await asyncio.to_thread(dartmouth_zoning.lookup_reference, parcel_geometry, latitude, parcel)
         return {"zoning": zone, "status": status, "constraints": [], "review": None, "dartmouth_layers": layers}
+    if city == "FALL RIVER":
+        return await fall_river_lookup(client, parcel_geometry, latitude, parcel)
     if city == "BEVERLY":
         return await beverly_lookup(client, parcel_geometry, latitude, parcel)
     if city == "WELLESLEY":

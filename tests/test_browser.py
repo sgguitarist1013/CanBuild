@@ -1842,3 +1842,35 @@ def test_dartmouth_dated_map_and_separate_case_record(page, app_url):
     expect(panel).to_contain_text("sewer tie-in")
     expect(panel).to_contain_text("State-published geometry")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_fall_river_shows_arts_ground_floor_limitation_and_separate_hd_status(page, app_url):
+    import fall_river_zoning as fall
+    from municipal_zoning import ATLAS_SOURCE
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "5 WATER ST", "municipality_match": {"municipality": "Fall River"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"type": "FEE", "parcel_number": "N-13-21", "full_number": "N-13-21",
+                   "loc_id": "F_748377_2717640", "assessor_site_address": "5 WATER ST"},
+        "zoning": {"district": "WTOD", "source_url": fall.SOURCE,
+                   "match_method": "At least 98% selected-parcel polygon coverage"},
+        "fall_river_map": {"source_url": fall.SOURCE, "state": "matched", "district": "WTOD",
+                           "fee_matched": True, "overlays": {"AOD": .9967}, "incentives": {"HD 1": 1}},
+        "multifamily_screen": {"source_url": ATLAS_SOURCE, "status": "Mapped Section 3A district intersection",
+                               "districts": [{"code": "95WTOD", "name": "WTOD", "parcel_overlap_pct": 98.86}]},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("5 Water St, Fall River, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: WTOD")
+    expect(panel).to_contain_text("Arts Overlay District")
+    expect(panel).to_contain_text("excludes WTOD land")
+    expect(panel).to_contain_text("HD 1 housing incentive map reference")
+    expect(panel).to_contain_text("Final State approval and reflection in this map are unverified")
+    expect(panel.locator(f'a[href="{fall.STATE_LETTER}"]').first).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

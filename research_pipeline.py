@@ -21,6 +21,7 @@ import marlborough_zoning
 import medford_zoning
 import medway_zoning
 import dartmouth_zoning
+import fall_river_zoning
 import weston_zoning
 import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
@@ -301,6 +302,14 @@ def public_report(report):
                                 and marlborough_map.get("state") == "matched"
                                 and marlborough_map.get("district") == zoning.get("district")
                                 and url.geturl() == marlborough_zoning.SOURCE)
+        fall_river_map = (report.get("fall_river_map") if verified and municipality == "FALL RIVER"
+                          and match == "MassGIS address-verified parcel record; not a legal survey"
+                          and fall_river_zoning.parcel_ids(parcel) else None)
+        fall_river_verified = (isinstance(fall_river_map, dict) and fall_river_map.get("fee_matched") is True
+                               and fall_river_map.get("source_url") == url.geturl() == fall_river_zoning.SOURCE
+                               and fall_river_map.get("state") == "matched"
+                               and fall_river_map.get("district") in fall_river_zoning.BASE_CODES
+                               and fall_river_map.get("district") == zoning.get("district"))
         beverly_map = (report.get("beverly_map") if municipality == "BEVERLY"
                         and match == "MassGIS address-verified parcel record; not a legal survey"
                         and beverly_zoning.parcel_ids(parcel) else None)
@@ -320,6 +329,7 @@ def public_report(report):
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
                 and (municipality != "WELLESLEY" or wellesley_verified)
                 and (municipality != "BEVERLY" or beverly_verified)
+                and (municipality != "FALL RIVER" or fall_river_verified)
                 and municipality not in {"CONCORD", "DARTMOUTH", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON"}
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
@@ -522,7 +532,7 @@ def public_report(report):
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
                                               dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,
-                                              natick_amendment=natick_amendment, beverly_map=beverly_map,
+                                              natick_amendment=natick_amendment, beverly_map=beverly_map, fall_river_map=fall_river_map,
                                               needham_exact=needham_exact, concord_exact=(match == "MassGIS address-verified parcel record; not a legal survey")):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")

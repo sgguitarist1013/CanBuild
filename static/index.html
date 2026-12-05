@@ -1086,6 +1086,8 @@ function renderPartial(report) {
       if(framinghamOrder.review_reference)zoningItem('Review before design',
         framinghamOrder.review_reference.summary,framinghamOrder.review_reference.source_url);
     }
+    const fallRiverVote=zoningScreen.fall_river_hd_amendment;
+    if(fallRiverVote)zoningItem('Housing incentive boundary update',fallRiverVote.summary,fallRiverVote.source_url);
     const beverlyRules=zoningScreen.beverly_overlay_dimensions;
     if(beverlyRules)zoningItem('Beverly MBTA overlay dimensions',beverlyRules.summary,beverlyRules.source_url);
     const concordOrder=zoningScreen.concord_overlay_approval;
