@@ -15,6 +15,10 @@ from malden_zoning import _screen_exact_parcel
 
 MAP_URL = "https://www.hingham-ma.gov/DocumentCenter/View/2123/Hingham-Zoning-Map-Part-A-PDF"
 CODE_URL = "https://www.hingham-ma.gov/679/Proposed-By-Law-Amendments"
+AG_APPROVAL = (
+    "https://massago.hylandcloud.com/231publicaccess/api/Document/"
+    "AeeTM%C3%89hvrWjBf%C3%89ROa1Gt6TPbW2JdCOA15%C3%89jbdUNztPFJgedo%C3%89QFRk3KHEintVWH0P04GNiZPJLh3RsdI3uuGhPE%3D/"
+)
 VOTE_URL = "https://www.hingham-ma.gov/1138/2026-Town-Meeting-Results"
 FLOOD_URL = "https://www.hingham-ma.gov/DocumentCenter/View/2124/Hingham-Zoning-Map-Part-B-PDF"
 OVERLAY_URL = "https://www.hingham-ma.gov/DocumentCenter/View/22653/Hingham-Zoning-Map-Part-C-PDF"
@@ -78,7 +82,7 @@ def lookup_snapshot(parcel_geometry, latitude):
 
 
 def town_vote(parcel):
-    """The April 2026 vote is verified; operative zoning and any permits are not."""
+    """The vote and signed approval are verified; statutory posting and permits are not."""
     lot = "1310600000001190"
     if not (parcel.get("type") == "FEE" and parcel.get("parcel_number") == parcel.get("full_number") == lot
             and parcel.get("loc_id") == "F_819634_2913707"
@@ -86,11 +90,18 @@ def town_vote(parcel):
             in {"230 NORTH STREET", "230 NORTH ST"}):
         return None
     return {
-        "status": "town_vote_effectiveness_unverified",
-        "title": "2026 Town Meeting vote (Article 37)",
-        "summary": ("Town Meeting voted to change the exact parcel from Official and Open Space to Business A. "
-                    "On December 5, 2026, the Town’s amendment page still listed the 2026 bylaws as pending Attorney General approval. "
-                    "Business A is not reported as operative here. This vote is not a development approval."),
+        "status": "ag_approved_publication_unverified",
+        "title": "Article 37: Business A rezoning approved",
+        "summary": ("Town Meeting voted to move this parcel from Official and Open Space to Business A. "
+                    "The Attorney General approved the map amendment on August 14, 2026, case 12303. "
+                    "Statutory posting or publication has not been independently verified. This is not a project approval."),
         "source_url": VOTE_URL,
-        "status_source_url": CODE_URL,
+        "status_source_url": AG_APPROVAL,
+        "approval_date": "2026-08-14",
+        "approval_case": "12303",
+        "site_review": {"name": "Historic district and disposition",
+            "summary": ("Town Meeting records identify the Lincoln Extension (Phase 1) Local Historic District. "
+                        "Check Historic Districts Commission review before exterior work and confirm any sale or recorded conditions. "
+                        "Article 21 authorized a sale, not a completed conveyance."),
+            "source_url": VOTE_URL},
     }

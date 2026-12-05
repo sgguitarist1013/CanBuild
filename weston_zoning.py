@@ -93,3 +93,78 @@ def lookup_snapshot(parcel_geometry, latitude):
     return result, status, [{"name": "Weston local zoning overlays", "status": "unavailable", "labels": [],
                              "source_url": CODE_URL,
                              "note": "The dated main-map fill is not a check of active local overlays."}]
+
+
+AG_APPROVAL = (
+    "https://massago.hylandcloud.com/231publicaccess/api/Document/"
+    "ASEdSJ2jKwLEzhM6NaY%C3%890My7Ceh%C3%89TB6X7WATExVbDWOAKt6vD%C3%817yvx%C3%81"
+    "Bg58fArnKJQ7y%C3%81%C3%89C1%C3%89iPtcVrELduifqo%3D/"
+)
+OVERLAY_RULES = (
+    "https://www.westonma.gov/DocumentCenter/View/44156/"
+    "Zoning-By-Law-October-25-2025with-Amendments-PDF#page=87"
+)
+OVERLAY_MAP = "https://www.westonma.gov/1884/3A-MBTA-Multifamily-Zoning"
+EOHLC = "https://www.mass.gov/doc/mbta-communities-district-compliance-letters/download#page=441"
+
+# MassGIS compliance layer names and codes are not exact local phase boundaries.
+_STATE_TO_LOCAL = {
+    "333BP": ("I - Boston Properties", "A"),
+    "333MV": ("II - Merriam Village", "B"),
+    "333BPR751": ("III - 751 Boston Post Rd", "C"),
+    "333MCRR": ("IV - Maplewood and CRR", "D"),
+}
+# The Town expressly identifies these properties. No suffix/neighbor inheritance.
+_EXACT_OVERLAY_SITES = {
+    ("024_001_000", "F_716694_2960632", "133 BOSTON POST RD"): ("A",
+        "Town districts A-1, A-2, and A-3 have floor-area ratios of 0.30, 0.35, and 0.30. "
+        "The state polygon does not distinguish those phases. Do not choose a site-wide ratio or infer a unit count."),
+    ("041_042_001", "F_720826_2952530", "99 NORUMBEGA RD"): ("D",
+        "Section XIII.F.8 lists a 0.53 floor-area ratio for 99 Norumbega Road. It is a site-specific rule, not a buildable area or unit count."),
+    ("041_039_000", "F_720508_2952403", "75 NORUMBEGA RD"): ("D",
+        "Section XIII.F.8 lists a 0.03 floor-area ratio for 75 Norumbega Road. The 0.53 rule for 99 Norumbega does not apply."),
+}
+_DISTRICT_REFERENCES = {
+    "A": "Confirm the official A-1, A-2, or A-3 phase before applying dimensions.",
+    "B": "Section XIII.F.6 lists a 0.18 floor-area ratio and a 500,000 sq ft minimum lot size for Town overlay B.",
+    "C": "Section XIII.F.7 lists a 0.09 floor-area ratio, 130 ft exterior setbacks, and 100 ft minimum frontage for Town overlay C.",
+    "D": "The Town bylaw sets different floor-area ratios at 75 and 99 Norumbega Road. This parcel was not matched to either exact site.",
+}
+
+
+def overlay_evidence(atlas, state_layer, parcel):
+    """Match the approved local rule reference to positive State geography, never a parcel entitlement."""
+    if not state_layer or state_layer.get("status") != "mapped_intersections":
+        return None
+    rows = (atlas or {}).get("districts") or []
+    if len(rows) != 1:
+        return None
+    row = rows[0]  # state_3a_geography validated the row and source
+    label, district = _STATE_TO_LOCAL.get(row.get("code"), (None, None))
+    if not district or row.get("name") != label or row.get("municipal_submission_date") != "2025-10-30":
+        return None
+    # Small or partial state intersections are not enough to bring forward these local rules.
+    if row["parcel_overlap_pct"] < 98:
+        return None
+    key = (parcel.get("parcel_number"), parcel.get("loc_id"),
+           " ".join(str(parcel.get("assessor_site_address") or "").upper().split()))
+    if key[2].endswith(" ROAD"):
+        key = (key[0], key[1], key[2][:-5] + " RD")
+    specific = _EXACT_OVERLAY_SITES.get(key)
+    detail = specific[1] if specific and specific[0] == district else _DISTRICT_REFERENCES[district]
+    return {
+        "status": "approved_overlay_rules_state_geometry",
+        "title": "Weston MBTA multifamily overlay: " + district,
+        "approved_on": "2025-11-21",
+        "approval_case": "12039",
+        "summary": ("The Attorney General approved Article 5 and its map on November 21, 2025. "
+                    "Section XIII allows qualifying multifamily by right, subject to site plan review; "
+                    "the state mapped overlap is not a survey or independent verification of the current Town boundary."),
+        "source_url": AG_APPROVAL,
+        "development_reference": {"summary": detail, "source_url": OVERLAY_RULES},
+        "affordability_reference": {
+            "summary": ("For projects with 10 or more units, Section XIII has a conditional 15% provision. "
+                        "EOHLC approval is required above 10%; the latest feasibility approval was not verified here. Do not assume 15% or use this text to underwrite."),
+            "source_url": EOHLC,
+        },
+    }

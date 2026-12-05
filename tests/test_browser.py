@@ -1588,11 +1588,13 @@ def test_hingham_vote_does_not_become_current_zoning_or_clear_local_overlays(pag
     page.get_by_role("button", name="Explore property").click()
     panel = page.locator("#partialZoningFeasibility")
     expect(panel).to_contain_text("Base district: Not verified")
-    expect(panel).to_contain_text("Business A is not reported as operative")
+    expect(panel).to_contain_text("The Attorney General approved the map amendment on August 14, 2026")
+    expect(panel).to_contain_text("Statutory posting or publication has not been independently verified")
+    expect(panel).to_contain_text("Lincoln Extension (Phase 1) Local Historic District")
     expect(panel).to_contain_text("Town Part B floodplain district: This map layer could not be checked.")
     expect(panel).to_contain_text("Town Part C multifamily overlay: This map layer could not be checked.")
-    expect(panel.locator(f'a[href="{h.VOTE_URL}"]')).to_be_visible()
-    expect(panel.locator(f'a[href="{h.CODE_URL}"]')).to_be_visible()
+    expect(panel.locator(f'a[href="{h.VOTE_URL}"]').first).to_be_visible()
+    expect(panel.locator(f'a[href="{h.AG_APPROVAL}"]')).to_be_visible()
     expect(page.locator("#partialValue")).to_be_hidden()
 
 
@@ -1648,4 +1650,34 @@ def test_medford_base_snapshot_does_not_grant_underlying_or_overlay_rights(page,
     expect(z).to_contain_text("Medford City Hall overlay (MSO): This map layer could not be checked")
     expect(z).to_contain_text("divides existing principal building gross floor area by 900 sq ft")
     expect(z.locator(f'a[href="{m.LATER_VOTE}"]')).to_be_visible()
+    expect(page.locator("#partialValue")).to_be_hidden()
+
+
+def test_weston_overlay_approval_and_dimensional_rule_are_not_capacity(page, app_url):
+    import municipal_zoning
+    import weston_zoning as w
+    from research_pipeline import public_report
+
+    address = "99 Norumbega Road, Weston, MA"
+    payload = public_report({
+        "address": address, "municipality_match": {"municipality": "Weston"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": "041_042_001", "full_number": "041_042_001",
+                   "loc_id": "F_720826_2952530", "type": "FEE", "assessor_site_address": "99 NORUMBEGA RD"},
+        "multifamily_screen": {"source_url": municipal_zoning.ATLAS_SOURCE, "status": "Mapped Section 3A district intersection",
+            "districts": [{"code": "333MCRR", "name": "IV - Maplewood and CRR", "parcel_overlap_pct": 100,
+                           "municipal_submission_date": "2025-10-30"}]},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill(address)
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("Weston MBTA multifamily overlay: D")
+    expect(panel).to_contain_text("0.53 floor-area ratio for 99 Norumbega Road")
+    expect(panel).to_contain_text("Do not assume 15%")
+    expect(panel).not_to_contain_text("0.03 floor-area ratio")
+    expect(panel.locator(f'a[href="{w.AG_APPROVAL}"]')).to_be_visible()
     expect(page.locator("#partialValue")).to_be_hidden()

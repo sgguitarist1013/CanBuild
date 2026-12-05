@@ -289,9 +289,12 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         local = {"name": "Weston local zoning overlays", "status": "unavailable",
                  "mapped_overlays": [], "source_url": weston_zoning.CODE_URL,
                  "note": "Dated Town base-map shading does not establish active overlay applicability."}
-        return {"status": "local_zoning_unverified", "base_district": None, "map_url": None,
-                "base_concept": None, "conditional_paths": [], "geographic_overlay_check": local,
-                "geographic_layer_checks": [local] + ([state_layer] if state_layer else [])}
+        screen = {"status": "local_zoning_unverified", "base_district": None, "map_url": None,
+                  "base_concept": None, "conditional_paths": [], "geographic_overlay_check": local,
+                  "geographic_layer_checks": [local] + ([state_layer] if state_layer else [])}
+        if approved := weston_zoning.overlay_evidence(atlas, state_layer, premise or {}):
+            screen["weston_overlay_approval"] = approved
+        return screen
     if municipality == "MEDFORD" and medford_exact:
         return medford_zoning.first_pass(public.get("historical_zoning_reference"), state_layer)
     if municipality == "WELLESLEY" and isinstance(wellesley_map, dict):

@@ -1081,7 +1081,16 @@ function renderPartial(report) {
     const hinghamVote=zoningScreen.hingham_town_vote;
     if(hinghamVote){
       zoningItem(hinghamVote.title,hinghamVote.summary,hinghamVote.source_url);
-      zoningItem('Amendment status','Current effectiveness not verified.',hinghamVote.status_source_url);
+      zoningItem('Signed state approval','The approval letter requires statutory posting or publication.',hinghamVote.status_source_url);
+      if(hinghamVote.site_review)zoningItem(hinghamVote.site_review.name,hinghamVote.site_review.summary,hinghamVote.site_review.source_url);
+    }
+    const westonApproval=zoningScreen.weston_overlay_approval;
+    if(westonApproval){
+      zoningItem(westonApproval.title,westonApproval.summary,westonApproval.source_url);
+      if(westonApproval.development_reference)zoningItem('Overlay dimensions to check',
+        westonApproval.development_reference.summary,westonApproval.development_reference.source_url);
+      if(westonApproval.affordability_reference)zoningItem('Affordability to verify',
+        westonApproval.affordability_reference.summary,westonApproval.affordability_reference.source_url);
     }
     const amesDecision=zoningScreen.marlborough_ames_decision;
     if(amesDecision){

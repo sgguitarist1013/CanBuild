@@ -54,3 +54,60 @@ def test_weston_coverage_and_exact_civic_parser():
     assert municipal_zoning.weston_street("3 Georgian Road, Weston, MA 02493") == "3 Georgian Road"
     assert municipal_zoning.weston_street("3 Georgian Road, Newton, MA") is None
     assert asyncio.run(municipal_zoning.weston_parcel(None, "Georgian Road, Weston, MA")) is None
+
+
+ATLAS_URL = municipal_zoning.ATLAS_SOURCE
+STATE_NAME = "IV - Maplewood and CRR"
+SITE = {"type": "FEE", "parcel_number": "041_042_001", "full_number": "041_042_001",
+        "loc_id": "F_720826_2952530", "assessor_site_address": "99 NORUMBEGA RD", "fiscal_year": 2026}
+
+
+def overlay_report(site=SITE, *, city="Weston", name=STATE_NAME, code="333MCRR",
+                   share=99.9, date="2025-10-30", source=ATLAS_URL, multiple=False):
+    rows = [{"name": name, "code": code, "parcel_overlap_pct": share, "municipal_submission_date": date}]
+    if multiple:
+        rows.append({"name": "I - Boston Properties", "code": "333BP", "parcel_overlap_pct": 10})
+    atlas = {"source_url": source, "status": "Mapped Section 3A district intersection",
+             "districts": rows, "modeled_units": 999}
+    return public_report({"address": site["assessor_site_address"], "parcel": site,
+                          "municipality_match": {"municipality": city}, "verification": {"parcel": MATCH},
+                          "multifamily_screen": atlas})
+
+
+def test_approved_weston_overlay_shows_site_specific_ratio_without_capacity():
+    public = overlay_report()
+    screen = public["zoning_feasibility"]
+    fact = screen["weston_overlay_approval"]
+    assert fact["approval_case"] == "12039" and fact["approved_on"] == "2025-11-21"
+    assert fact["source_url"] == weston.AG_APPROVAL and fact["status"] == "approved_overlay_rules_state_geometry"
+    assert "0.53" in fact["development_reference"]["summary"]
+    assert "0.03" not in fact["development_reference"]["summary"]
+    assert "Do not assume 15%" in fact["affordability_reference"]["summary"]
+    assert not public["ready"] and "mapped_zoning" not in public and not screen["base_district"]
+    assert "modeled_units" not in json.dumps(public) and "999" not in json.dumps(fact)
+    assert screen["geographic_layer_checks"][0]["status"] == "unavailable"
+    assert screen["geographic_layer_checks"][1]["status"] == "mapped_intersections"
+
+
+def test_other_weston_sites_do_not_inherit_dimensions():
+    other = {**SITE, "assessor_site_address": "97 NORUMBEGA RD"}
+    general = overlay_report(other)["zoning_feasibility"]["weston_overlay_approval"]["development_reference"]["summary"]
+    assert "0.53" not in general and "0.03" not in general
+    site75 = {"type": "FEE", "parcel_number": "041_039_000", "full_number": "041_039_000",
+              "loc_id": "F_720508_2952403", "assessor_site_address": "75 NORUMBEGA RD", "fiscal_year": 2026}
+    rule75 = overlay_report(site75)["zoning_feasibility"]["weston_overlay_approval"]["development_reference"]["summary"]
+    assert "0.03 floor-area ratio for 75" in rule75 and "does not apply" in rule75
+    site133 = {"type": "FEE", "parcel_number": "024_001_000", "full_number": "024_001_000",
+               "loc_id": "F_716694_2960632", "assessor_site_address": "133 BOSTON POST RD", "fiscal_year": 2026}
+    rulea = overlay_report(site133, code="333BP", name="I - Boston Properties")["zoning_feasibility"]["weston_overlay_approval"]
+    assert "does not distinguish those phases" in rulea["development_reference"]["summary"]
+    assert "480" not in json.dumps(rulea)
+
+
+@pytest.mark.parametrize("filters", [
+    {"share": 97.9}, {"name": "another row"}, {"date": "2024-01-01"}, {"source": "https://example.com"},
+    {"multiple": True}, {"city": "Boston"}, {"code": "unrecognized"},
+    {"site": {**SITE, "type": "ROW"}}, {"site": {**SITE, "full_number": "041_042_000"}},
+])
+def test_no_approved_local_overlay_reference_without_verified_state_geography(filters):
+    assert "weston_overlay_approval" not in overlay_report(**filters).get("zoning_feasibility", {})

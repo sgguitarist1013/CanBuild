@@ -43,9 +43,11 @@ def test_exact_parcel_map_reference_rejects_slivers_and_never_publishes_operativ
         assert "historical_zoning_reference" not in public
     if parcel["assessor_site_address"] == "230 NORTH STREET":
         vote = screen["hingham_town_vote"]
-        assert vote["status"] == "town_vote_effectiveness_unverified"
-        assert "Business A is not reported as operative" in vote["summary"]
-        assert vote["source_url"] == local.VOTE_URL and vote["status_source_url"] == local.CODE_URL
+        assert vote["status"] == "ag_approved_publication_unverified"
+        assert "Statutory posting or publication has not been independently verified" in vote["summary"]
+        assert vote["approval_case"] == "12303" and vote["approval_date"] == "2026-08-14"
+        assert "Historic Districts Commission" in vote["site_review"]["summary"]
+        assert vote["source_url"] == local.VOTE_URL and vote["status_source_url"] == local.AG_APPROVAL
         # A point match would have given the old district despite an actual near-line conflict.
         assert local._districts()["OOS"].covers(shape(fixture["geometry"]).centroid)
         assert local._districts()["BA"].intersection(shape(fixture["geometry"])).area > 0
