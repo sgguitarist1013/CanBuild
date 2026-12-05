@@ -16,6 +16,10 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from parcel_engine import resolve_parcel, conceptual_massing, normalize_address, same_street
 import boston
+import cambridge_condo_leads
+import cambridge_flood
+import cambridge_new_build_leads
+import cambridge_parcels
 import ma_sales
 import municipal_zoning
 from data_quality import review_building
@@ -25,6 +29,8 @@ from redevelopment import analyze_redevelopment
 from research_pipeline import guard_report, public_report
 import zoning_research
 import somerville
+import somerville_assessor
+import somerville_amendments
 import registry
 import registry_research
 from valuation import current_valuation
@@ -33,7 +39,9 @@ import permit_research
 configure_monitoring()
 
 ROOT=Path(__file__).parent
-VERSION = "0.16.12"
+VERSION = "0.16.50"
+PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
+PROPERTY_ASSESSOR_SALES_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
 app.mount("/static",StaticFiles(directory=ROOT/"static"),name="static")
 CENSUS="https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress"
@@ -121,7 +129,13 @@ def decide_zoning_review(revision: int, decision: ZoningReviewDecision, authoriz
 
 async def search_zoning_sources(city, district, registered_url, section_urls=()):
     try:
-        return await zoning_research.cache().search(city, district, registered_url, section_urls)
+        # This is source discovery, not the parcel's verified zoning decision.
+        # Keep warming the shared cache, but never queue the address report
+        # behind an optional ordinance crawl for its full timeout.
+        return await zoning_research.cache().search(
+            city, district, registered_url, section_urls,
+            wait_seconds=PROPERTY_ZONING_RESEARCH_WAIT_SECONDS,
+        )
     except (OSError, sqlite3.Error):
         return None
 
@@ -199,6 +213,91 @@ async def permit_history(municipality: str = Query(min_length=2, max_length=80, 
         return {**(permit_research.coverage(municipality) or {}), "status": "unavailable", "records": []}
 
 
+@app.get("/api/cambridge/flood-elevations")
+async def cambridge_flood_elevations(address: str = Query(min_length=3, max_length=180),
+                                     parcel: str = Query(pattern="^" + cambridge_flood.LOT + "$")):
+    empty = {"status": "unavailable", "source_url": cambridge_flood.SOURCE}
+    if "," in address:
+        return empty
+    try:
+        async with asyncio.timeout(17), httpx.AsyncClient() as client:
+            request = address + ", Cambridge, MA"
+            match = await cambridge_parcels.lookup(client, request)
+            if not match or match[0].get("parcel_number") != parcel:
+                return empty
+            return await cambridge_flood.lookup(client, parcel, address)
+    except (httpx.HTTPError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
+        return empty
+
+
+@app.get("/api/cambridge/nearby-condo-research")
+async def cambridge_nearby_condo_research(address: str = Query(min_length=3, max_length=180),
+                                         parcel: str = Query(pattern="^" + cambridge_flood.LOT + "$")):
+    empty = {"status": "unavailable", "source_url": cambridge_parcels.ASSESSOR_SOURCE, "groups": []}
+    if "," in address or not cambridge_condo_leads.hunting_research_targets(parcel, address):
+        return {**empty, "status": "not_configured"}
+    try:
+        async with asyncio.timeout(24), httpx.AsyncClient() as client:
+            match = await cambridge_parcels.lookup(client, address + ", Cambridge, MA")
+            if not match or match[0].get("parcel_number") != parcel:
+                return empty
+            _, _, label, lon, lat = match
+            if not cambridge_condo_leads.hunting_research_targets(parcel, label):
+                return empty
+            return await cambridge_condo_leads.hunting_public_research(client, parcel, label, lat, lon)
+    except (httpx.HTTPError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
+        return empty
+
+
+@app.get("/api/cambridge/nearby-new-builds")
+async def cambridge_nearby_new_builds(address: str = Query(min_length=3, max_length=180),
+                                    parcel: str = Query(pattern="^" + cambridge_new_build_leads.LOT + "$")):
+    empty = {"status": "unavailable", "source_url": cambridge_new_build_leads.SOURCE, "entries": []}
+    if "," in address:
+        return empty
+    try:
+        async with asyncio.timeout(20), httpx.AsyncClient() as client:
+            match = await cambridge_parcels.lookup(client, address + ", Cambridge, MA")
+            if not match or match[0].get("parcel_number") != parcel:
+                return empty
+            _, _, _, lon, lat = match
+            return await cambridge_new_build_leads.nearby(client, parcel, lat, lon)
+    except (httpx.HTTPError, TimeoutError, ValueError, TypeError, AttributeError, KeyError):
+        return empty
+
+
+@app.get("/api/somerville/nearby-multifamily")
+async def nearby_multifamily(address: str = Query(min_length=3, max_length=180),
+                             parcel: str = Query(pattern=r"^[0-9]{1,4}-[A-Z]-[0-9]{1,5}[A-Z]?$")):
+    empty = {"status": "unavailable", "entries": []}
+    if "," in address:
+        return empty
+    request = address + ", Somerville, MA"
+    try:
+        async with asyncio.timeout(17), httpx.AsyncClient() as client:
+            match = await municipal_zoning.somerville_parcel(client, request)
+            if not match or match[0].get("parcel_number") != parcel:
+                return empty
+            record, polygon, civic, _lon, lat, _source = match
+            building = await somerville.subject_building(client, parcel)
+            if not building or somerville.assessor_class(building) != "1090":
+                return empty
+            card = await somerville_assessor.retrieve_card(client, parcel, civic, building.get("card_pid"))
+            if not card:
+                return empty
+            async def subject_card():
+                return card
+            return await somerville.nearby_multifamily_context(client, record, polygon, lat, subject_card())
+    except (httpx.HTTPError, TimeoutError, ValueError, TypeError, KeyError):
+        return empty
+
+
+@app.get("/api/somerville/nr-amendments")
+async def nr_amendments():
+    async with httpx.AsyncClient() as client:
+        return await somerville_amendments.lookup(client)
+
+
 CENSUS_GEOGRAPHIES = "https://www.census.gov/data/what-is-data-census-gov/guidance-for-data-users/frequently-asked-questions/how-do-i-search-by-address-using-the-census-geocoder.html"
 
 
@@ -225,74 +324,246 @@ def municipality_for_match(match):
 
 
 @app.get("/api/property")
-async def property_lookup(address:str=Query(min_length=5,max_length=240), boston_pid:str|None=Query(default=None,pattern=r"^\d{10}$")):
+async def property_lookup(address:str=Query(min_length=5,max_length=240), boston_pid:str|None=Query(default=None,pattern=r"^\d{10}$"),
+                          wait_for_sales:bool=False):
     address=normalize_address(re.sub(r",\s*(?:USA|United States(?: of America)?)\s*$", "", address, flags=re.I))
     if not re.search(r"\b(MA|Massachusetts)\b",address,re.I): address=address.rstrip(", ") + ", MA"
     result={"query":address,"checked_at":now(),"parcel_candidates":[],"sales_research":{"status":"Sales connector not configured for this municipality","candidates":[]},"address":None,"coordinates":None,"parcel":None,"zoning":None,"existing_building":None,"zoning_potential":None,"recommendations":[],"constraints":[],"zoning_review":None,"verification":{"address":"unverified","parcel":"unverified","assessor":"not matched","zoning":"unverified","amendments":"not checked"},"warnings":[],"sources":[SOURCES[0].copy()]}
     async with httpx.AsyncClient(timeout=13,follow_redirects=True) as client:
         somerville_street = municipal_zoning.somerville_street(address)
-        geocoding_failed = False
-        try:
-            resp=await client.get(CENSUS,params={"address":address,"benchmark":"Public_AR_Current","vintage":"Current_Current","format":"json","layers":"County Subdivisions"})
-            resp.raise_for_status()
-            matches=resp.json().get("result",{}).get("addressMatches",[])
-        except (httpx.HTTPError, ValueError):
-            geocoding_failed = True
-            matches = []
-        if not matches and not somerville_street:
-            raise HTTPException(503 if geocoding_failed else 404,
-                "Census geocoding is temporarily unavailable." if geocoding_failed else
-                "Address not matched. Check the street number and name.")
-        m = matches[0] if matches else {}
-        city, jurisdiction_source = municipality_for_match(m)
-        other_cities = {municipality_for_match(match)[0] for match in matches[1:]}
-        if city and other_cities - {"", city}:
-            raise HTTPException(409, "The address matches multiple municipalities. Include the city or town and ZIP code.")
-        parts = dict(m.get("addressComponents") or {})
-        postal_city = parts.get("city")
-        parts["city"] = city
-        parts["postal_city"] = postal_city
-        if m and parts.get("state", "").upper() != "MA":
-            raise HTTPException(422, "PlotDocket currently supports Massachusetts addresses.")
-        c = m.get("coordinates") or {}
-        lon, lat = c.get("x"), c.get("y")
-        geocoded = isinstance(lat, (int, float)) and isinstance(lon, (int, float))
-        if somerville_street:
-            matched_street = (m.get("matchedAddress") or "").split(",")[0].split(maxsplit=1)
-            requested_street = somerville_street.split(maxsplit=1)
-            geocoded = (geocoded and parts.get("city", "").upper() == "SOMERVILLE"
-                        and len(matched_street) == len(requested_street) == 2
-                        and same_street(matched_street[1], requested_street[1]))
-            if not geocoded:
-                parts = {"city": "Somerville", "state": "MA"}
-                jurisdiction_source = "Somerville address request"
-        elif not geocoded:
-            raise HTTPException(502, "Geocoder returned no coordinates.")
-        result["address"] = m.get("matchedAddress") if geocoded else address
-        if jurisdiction_source == "Census municipal boundary":
-            result["sources"].append({"name": "Census municipality boundary lookup", "url": CENSUS_GEOGRAPHIES})
-        if not parts["city"]:
-            result["warnings"].append("Could not identify a Massachusetts city or town from the geocoder. Check the address and ZIP code.")
-        if geocoded:
+        municipal_fallback = next(((name, lookup, verification, source)
+            for name, street, lookup, verification, source in (
+                *municipal_zoning.mvpc_fallbacks(),
+                ("Burlington", municipal_zoning.burlington_street, municipal_zoning.burlington_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Melrose", municipal_zoning.melrose_street, municipal_zoning.melrose_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Wakefield", municipal_zoning.wakefield_street, municipal_zoning.wakefield_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Swampscott", municipal_zoning.swampscott_street, municipal_zoning.swampscott_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Middleton", municipal_zoning.middleton_street, municipal_zoning.middleton_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Ipswich", municipal_zoning.ipswich_street, municipal_zoning.ipswich_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Nahant", municipal_zoning.nahant_street, municipal_zoning.nahant_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Marblehead", municipal_zoning.marblehead_street, municipal_zoning.marblehead_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Peabody", municipal_zoning.peabody_street, municipal_zoning.peabody_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Lynnfield", municipal_zoning.lynnfield_street, municipal_zoning.lynnfield_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Lynn", municipal_zoning.lynn_street, municipal_zoning.lynn_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Saugus", municipal_zoning.saugus_street, municipal_zoning.saugus_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Stoneham", municipal_zoning.stoneham_street, municipal_zoning.stoneham_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Winchester", municipal_zoning.winchester_street, municipal_zoning.winchester_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Waltham", municipal_zoning.waltham_street, municipal_zoning.waltham_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Danvers", municipal_zoning.danvers_street, municipal_zoning.danvers_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Salem", municipal_zoning.salem_street, municipal_zoning.salem_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Watertown", municipal_zoning.watertown_street, municipal_zoning.watertown_parcel,
+                 municipal_zoning.WATERTOWN_PARCEL_VERIFICATION, municipal_zoning.WATERTOWN_PARCELS),
+                ("Wrentham", municipal_zoning.wrentham_street, municipal_zoning.wrentham_parcel,
+                 municipal_zoning.WRENTHAM_PARCEL_VERIFICATION, municipal_zoning.WRENTHAM_PARCELS),
+                ("Wellesley", municipal_zoning.wellesley_street, municipal_zoning.wellesley_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Weston", municipal_zoning.weston_street, municipal_zoning.weston_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Quincy", municipal_zoning.quincy_street, municipal_zoning.quincy_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Plymouth", municipal_zoning.plymouth_street, municipal_zoning.plymouth_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Barnstable", municipal_zoning.barnstable_street, municipal_zoning.barnstable_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Norwood", municipal_zoning.norwood_street, municipal_zoning.norwood_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Canton", municipal_zoning.canton_street, municipal_zoning.canton_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Braintree", municipal_zoning.braintree_street, municipal_zoning.braintree_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Woburn", municipal_zoning.woburn_street, municipal_zoning.woburn_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Fall River", municipal_zoning.fall_river_street, municipal_zoning.fall_river_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Weymouth", municipal_zoning.weymouth_street, municipal_zoning.weymouth_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Dartmouth", municipal_zoning.dartmouth_street, municipal_zoning.dartmouth_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Medway", municipal_zoning.medway_street, municipal_zoning.medway_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Medford", municipal_zoning.medford_street, municipal_zoning.medford_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Hingham", municipal_zoning.hingham_street, municipal_zoning.hingham_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Beverly", municipal_zoning.beverly_street, municipal_zoning.beverly_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Grafton", municipal_zoning.grafton_street, municipal_zoning.grafton_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Dedham", municipal_zoning.dedham_street, municipal_zoning.dedham_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Concord", municipal_zoning.concord_street, municipal_zoning.concord_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Needham", municipal_zoning.needham_street, municipal_zoning.needham_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Natick", municipal_zoning.natick_street, municipal_zoning.natick_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Malden", municipal_zoning.malden_street, municipal_zoning.malden_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Marlborough", municipal_zoning.marlborough_street, municipal_zoning.marlborough_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Framingham", municipal_zoning.framingham_street, municipal_zoning.framingham_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+            ) if street(address)), None)
+        fallback_town = municipal_fallback[0] if municipal_fallback else None
+        cambridge_match = None
+        if cambridge_parcels.requested_street(address):
+            try:
+                cambridge_match = await cambridge_parcels.lookup(client, address)
+            except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+                result["warnings"].append("Cambridge municipal address or parcel source temporarily unavailable.")
+        if cambridge_match:
+            parcel, polygon, label, lon, lat = cambridge_match
+            parts = {"city": "Cambridge", "state": "MA", "postal_city": "Cambridge"}
+            postal_city = "Cambridge"
+            jurisdiction_source = "Cambridge municipal address and map-lot match"
+            result["parcel"] = parcel
+            result["address"] = label
             result["coordinates"] = {"lat": lat, "lon": lon}
-            result["verification"]["address"] = "Census geocoded (not Google-confirmed)"
-        polygon=None
-        try:
-            parcel,building,polygon=(None,None,None) if not geocoded or parts.get("city","").upper()=="BOSTON" else await resolve_parcel(client,lon,lat,parts,result["warnings"],address)
-            if parcel:
-                result["parcel"]=parcel
-                result["existing_building"]=building
-                result["verification"]["parcel"]="MassGIS address-verified parcel record; not a legal survey"
-                if building:
-                    result["verification"]["assessor"]="MassGIS assessor data, fiscal year "+str(parcel.get("fiscal_year") or "not specified")
+            result["verification"]["address"] = "Exact Cambridge municipal civic address"
+            result["verification"]["parcel"] = cambridge_parcels.VERIFICATION
+            result["verification"]["assessor"] = "Cambridge FY2027 lot area only" if parcel.get("fiscal_year") else "Assessor record unconfirmed"
+            result["sources"].extend([
+                {"name": "Cambridge municipal address points", "url": cambridge_parcels.ADDR_SOURCE},
+                {"name": "Cambridge municipal parcel geometry", "url": cambridge_parcels.PARCEL_SOURCE},
+            ])
+            if parcel.get("fiscal_year"):
+                result["sources"].append({"name": "Cambridge FY2027 assessor lot area", "url": cambridge_parcels.ASSESSOR_SOURCE})
+        else:
+            geocoding_failed = False
+            matches = []
+            # A unique civic MassGIS fee match, not a road geocoder that may
+            # substitute a different municipality, governs these explicitly supported towns.
+            exact_first_request = (fallback_town or "").upper() in ({"BURLINGTON", "DANVERS", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD", "MIDDLETON", "NAHANT", "IPSWICH"} | municipal_zoning.mvpc_zoning.TOWNS.keys())
+            if not exact_first_request:
+                try:
+                    resp=await client.get(CENSUS,params={"address":address,"benchmark":"Public_AR_Current","vintage":"Current_Current","format":"json","layers":"County Subdivisions"})
+                    resp.raise_for_status()
+                    matches=resp.json().get("result",{}).get("addressMatches",[])
+                except (httpx.HTTPError, ValueError):
+                    geocoding_failed = True
+            if not matches and not (somerville_street or fallback_town):
+                raise HTTPException(503 if geocoding_failed else 404,
+                    "Census geocoding is temporarily unavailable." if geocoding_failed else
+                    "Address not matched. Check the street number and name.")
+            m = matches[0] if matches else {}
+            city, jurisdiction_source = municipality_for_match(m)
+            other_cities = {municipality_for_match(match)[0] for match in matches[1:]}
+            if city and cambridge_parcels.requested_street(address) and city.upper() != "CAMBRIDGE":
+                raise HTTPException(409, "The requested Cambridge address could not be confirmed.")
+            if city and fallback_town and city.upper() != fallback_town.upper():
+                raise HTTPException(409, f"The requested {fallback_town} address could not be confirmed.")
+            if city and other_cities - {"", city}:
+                raise HTTPException(409, "The address matches multiple municipalities. Include the city or town and ZIP code.")
+            parts = dict(m.get("addressComponents") or {})
+            postal_city = parts.get("city")
+            parts["city"] = city
+            parts["postal_city"] = postal_city
+            if m and parts.get("state", "").upper() != "MA":
+                raise HTTPException(422, "PlotDocket currently supports Massachusetts addresses.")
+            c = m.get("coordinates") or {}
+            lon, lat = c.get("x"), c.get("y")
+            geocoded = isinstance(lat, (int, float)) and isinstance(lon, (int, float))
+            if somerville_street:
+                matched_street = (m.get("matchedAddress") or "").split(",")[0].split(maxsplit=1)
+                requested_street = somerville_street.split(maxsplit=1)
+                geocoded = (geocoded and parts.get("city", "").upper() == "SOMERVILLE"
+                            and len(matched_street) == len(requested_street) == 2
+                            and same_street(matched_street[1], requested_street[1]))
+                if not geocoded:
+                    parts = {"city": "Somerville", "state": "MA"}
+                    jurisdiction_source = "Somerville address request"
+            elif fallback_town and not geocoded:
+                parts = {"city": fallback_town, "state": "MA"}
+                jurisdiction_source = f"{fallback_town} address request"
+            elif not geocoded:
+                raise HTTPException(502, "Geocoder returned no coordinates.")
+            result["address"] = m.get("matchedAddress") if geocoded else address
+            if jurisdiction_source == "Census municipal boundary":
+                result["sources"].append({"name": "Census municipality boundary lookup", "url": CENSUS_GEOGRAPHIES})
+            if not parts["city"]:
+                result["warnings"].append("Could not identify a Massachusetts city or town from the geocoder. Check the address and ZIP code.")
+            if geocoded:
+                result["coordinates"] = {"lat": lat, "lon": lon}
+                result["verification"]["address"] = "Census geocoded (not Google-confirmed)"
+            polygon=None
+            try:
+                # These municipality-specific checks require one exact FEE address;
+                # the general geocoded resolver can choose between duplicate parcels.
+                strict_civic = {"BURLINGTON", "DANVERS", "QUINCY", "PLYMOUTH", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD", "MIDDLETON", "NAHANT", "IPSWICH"} | municipal_zoning.mvpc_zoning.TOWNS.keys()
+                if (not geocoded or (fallback_town or "").upper() in strict_civic
+                        or parts.get("city", "").upper() in (strict_civic | {"BARNSTABLE", "BOSTON",
+                            "BRAINTREE", "CANTON", "DARTMOUTH", "DEDHAM", "FALL RIVER", "GRAFTON",
+                            "NORWOOD", "WEYMOUTH", "WOBURN"})):
+                    parcel, building, polygon = None, None, None
                 else:
-                    result["verification"]["assessor"]="Multiple assessor records; totals withheld"
-                print("Parcel match:",parcel.get("parcel_number"),"polygon:",polygon is not None,flush=True)
-            else:
-                print("Parcel match unavailable for",parts.get("city","MA"),flush=True)
-        except Exception as exc:
-            result["warnings"].append("Statewide parcel matcher unavailable: "+type(exc).__name__+".")
-            print("Statewide parcel lookup failed:",type(exc).__name__,str(exc)[:200],flush=True)
+                    parcel, building, polygon = await resolve_parcel(client,lon,lat,parts,result["warnings"],address)
+                if (parcel and fallback_town == "Beverly"
+                        and not municipal_zoning.beverly_zoning.same_civic(parcel.get("assessor_site_address"),
+                                                                          municipal_zoning.beverly_street(address))):
+                    # A rear parcel can share the front parcel's statewide street fields.
+                    parcel, building, polygon = None, None, None
+                if (parcel and fallback_town == "Medway"
+                        and not municipal_zoning.medway_zoning.same_civic(parcel.get("assessor_site_address"),
+                                                                          municipal_zoning.medway_street(address))):
+                    # The legacy number field drops letter suffixes.
+                    parcel, building, polygon = None, None, None
+                if parcel:
+                    result["parcel"]=parcel
+                    result["existing_building"]=building
+                    result["verification"]["parcel"]="MassGIS address-verified parcel record; not a legal survey"
+                    if building:
+                        result["verification"]["assessor"]="MassGIS assessor data, fiscal year "+str(parcel.get("fiscal_year") or "not specified")
+                    else:
+                        result["verification"]["assessor"]="Multiple assessor records; totals withheld"
+                    print("Parcel match:",parcel.get("parcel_number"),"polygon:",polygon is not None,flush=True)
+                else:
+                    print("Parcel match unavailable for",parts.get("city","MA"),flush=True)
+            except Exception as exc:
+                result["warnings"].append("Statewide parcel matcher unavailable: "+type(exc).__name__+".")
+                print("Statewide parcel lookup failed:",type(exc).__name__,str(exc)[:200],flush=True)
+            if municipal_fallback and polygon is None:
+                town, lookup_parcel, verification, source = municipal_fallback
+                try:
+                    town_match = await lookup_parcel(client, address)
+                except (httpx.HTTPError, ValueError, TypeError, AttributeError):
+                    town_match = None
+                    if exact_first_request:
+                        geocoding_failed = True
+                if town_match:
+                    city_parcel, polygon, city_address, lon, lat = town_match
+                    result["parcel"] = city_parcel
+                    result["existing_building"] = None
+                    result["address"] = city_address
+                    result["coordinates"] = {"lat": lat, "lon": lon}
+                    parts = {"city": town, "state": "MA", "postal_city": town}
+                    postal_city = town
+                    massgis_fallback = source == municipal_zoning.MASSGIS_EXACT_ADDRESS
+                    jurisdiction_source = f"Exact MassGIS {town} civic address" if massgis_fallback else f"{town} municipal parcel address match"
+                    result["verification"]["address"] = f"Exact MassGIS {town} civic address" if massgis_fallback else f"Exact {town} municipal GIS address"
+                    result["verification"]["parcel"] = verification
+                    result["verification"]["assessor"] = "Assessor building details unconfirmed" if massgis_fallback else "Assessor record unconfirmed"
+                    result["sources"].append({"name": f"MassGIS {town} civic parcel" if massgis_fallback else f"{town} municipal parcel GIS", "url": source})
+                elif not geocoded:
+                    raise HTTPException(503 if geocoding_failed else 404,
+                        "Address sources are temporarily unavailable." if geocoding_failed else
+                        "Address not matched. Check the street number and name.")
         if somerville_street and polygon is None:
             try:
                 city_match = await municipal_zoning.somerville_parcel(client, address)
@@ -314,12 +585,38 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 result["sources"].append({"name": "Somerville city parcel GIS", "url": source})
             elif not geocoded:
                 result["warnings"].append("The municipal parcel search could not confirm the requested Somerville street address.")
+        cambridge_areas_task = cambridge_outlines_task = None
+        if parts.get("city", "").upper() == "CAMBRIDGE" and result.get("parcel"):
+            cp = result["parcel"]
+            cambridge_areas_task = asyncio.create_task(cambridge_parcels.assessor_building_areas(
+                client, cp.get("parcel_number"), cp.get("assessor_site_address"),
+            ))
+        if cambridge_match and polygon is not None:
+            cambridge_outlines_task = asyncio.create_task(cambridge_parcels.mapped_building_outlines(
+                client, result["parcel"]["parcel_number"], polygon, lat,
+            ))
+        somerville_multi_house = False
+        card_task = whole_sales_task = None
         if parts.get("city", "").upper() == "SOMERVILLE" and result.get("parcel"):
             try:
                 municipal_building = await somerville.subject_building(client, result["parcel"]["parcel_number"])
             except (httpx.HTTPError, ValueError, TypeError):
                 municipal_building = None
             if municipal_building:
+                result["demolition_review_screen"] = somerville.demolition_screen(municipal_building)
+                result["affordable_overlay_map_flag"] = municipal_building.get("affordable_overlay_map_flag")
+                somerville_multi_house = somerville.assessor_class(municipal_building) == "1090"
+                if somerville_multi_house:
+                    p = result["parcel"]
+                    card_task = asyncio.create_task(somerville_assessor.retrieve_card(
+                        client, p["parcel_number"], p["assessor_site_address"], municipal_building.get("card_pid"),
+                    ))
+                    if polygon is not None:
+                        whole_sales_task = asyncio.create_task(somerville.whole_parcel_sales_screen(
+                            client, p, polygon, lat, card_task,
+                        ))
+                    if municipal_building.get("municipal_transfer") and not p.get("last_transfer"):
+                        p["last_transfer"] = municipal_building["municipal_transfer"]
                 existing = result.get("existing_building")
                 if existing:
                     existing.update({key: municipal_building[key] for key in ("bedrooms_reported", "bathrooms_reported")})
@@ -327,6 +624,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                     result["existing_building"] = municipal_building
                     result["verification"]["assessor"] = "Somerville municipal GIS assessor attributes; ownership and dwelling count unconfirmed"
         sales_task = None
+        generic_sales = False
         if parts.get("city","").upper()=="BOSTON":
             result["sources"].insert(0, {"name": "Boston municipal assessor FY2026 and recorded sales", "url": boston.SOURCE})
             try:
@@ -346,11 +644,20 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                     result["warnings"].append("Municipal records use different address labels here. Select and verify a candidate parcel before attributing ownership or sales.")
             except (httpx.HTTPError,ValueError,TypeError):
                 result["warnings"].append("Boston municipal records temporarily unavailable; retry the lookup.")
+        elif parts.get("city", "").upper() == "SOMERVILLE" and (
+            somerville_multi_house or somerville.assessor_class(result.get("existing_building")) == "1090"
+        ):
+            result["whole_parcel_sales_review_needed"] = True
+            result["sales_research"] = {
+                "status": "Whole-parcel comparisons require comparable data for all buildings, not the primary building alone.",
+                "candidates": [],
+            }
         elif result.get("parcel") and parts.get("city", "").upper() == "SOMERVILLE" and somerville.assessor_class(result["existing_building"]):
             sales_task = asyncio.create_task(somerville.sales(
                 client, lon, lat, result["parcel"], result["existing_building"],
             ))
-        elif result.get("parcel") and result["verification"]["assessor"] != "Assessor record unconfirmed":
+        elif result.get("parcel") and result.get("existing_building") and result["verification"]["assessor"] != "Assessor record unconfirmed":
+            generic_sales = True
             sales_task = asyncio.create_task(ma_sales.search(
                 client, lon, lat, parts.get("city"), result["parcel"], result.get("existing_building"),
             ))
@@ -358,23 +665,87 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             client, parts.get("city") or "", polygon, lat, (result.get("parcel") or {}).get("loc_id"),
         ))
         if parts.get("city","").lower()=="cambridge":
-          try:
-            result['zoning']=await municipal_zoning.cambridge_lookup(client,polygon,lat)
-            if result['zoning']:
-                result['verification']['zoning']='Municipal GIS selected-parcel polygon match; overlays/amendments not checked'
-            else:
-                result['warnings'].append('Cambridge zoning did not cover the selected parcel uniquely; district withheld.')
-          except (httpx.HTTPError,ValueError,TypeError):
-            result["warnings"].append("Cambridge zoning GIS unavailable; district not verified.")
+          base, overlay = await asyncio.gather(
+              municipal_zoning.cambridge_lookup(client,polygon,lat),
+              municipal_zoning.cambridge_overlay_lookup(client,polygon,lat),
+              return_exceptions=True,
+          )
+          if isinstance(overlay, dict):
+              result["cambridge_overlay_map"] = overlay
+          if isinstance(base, Exception):
+              result["warnings"].append("Cambridge zoning GIS unavailable; district not verified.")
+          elif base:
+              result["zoning"] = base
+              result["verification"]["zoning"] = "Municipal GIS selected-parcel polygon match; current overlay rules and amendments not verified"
+          else:
+              result["warnings"].append("Cambridge zoning did not cover the selected parcel uniquely; district withheld.")
         elif parts.get('city','').upper() in municipal_zoning.LOCAL_CONNECTORS:
             try:
                 local=await municipal_zoning.lookup(client,parts['city'],polygon,lat,result.get('parcel') or {})
             except (httpx.HTTPError,ValueError,TypeError):
                 local={'zoning':None,'constraints':[],'review':None,'status':'Municipal spatial response could not be validated'}
             result['zoning']=local['zoning'];result['constraints']=local['constraints'];result['zoning_review']=local['review']
+            if local.get('weymouth_layers'):
+                result['weymouth_layers'] = local['weymouth_layers']
+            if local.get('dartmouth_layers'):
+                result['dartmouth_layers'] = local['dartmouth_layers']
+            if local.get('ipswich_coastal'):
+                result['ipswich_coastal'] = local['ipswich_coastal']
+            if local.get('nahant_coastal'):
+                result['nahant_coastal'] = local['nahant_coastal']
+            if local.get('middleton_map'):
+                result['middleton_map'] = local['middleton_map']
+            if local.get('swampscott_map'):
+                result['swampscott_map'] = local['swampscott_map']
+            if local.get('lynnfield_map'):
+                result['lynnfield_map'] = local['lynnfield_map']
+            if local.get('lynn_map'):
+                result['lynn_map'] = local['lynn_map']
+            if local.get('saugus_map'):
+                result['saugus_map'] = local['saugus_map']
+            if local.get('melrose_map'):
+                result['melrose_map'] = local['melrose_map']
+            if local.get('wakefield_map'):
+                result['wakefield_map'] = local['wakefield_map']
+            if local.get('waltham_map'):
+                result['waltham_map'] = local['waltham_map']
+            if local.get('danvers_map'):
+                result['danvers_map'] = local['danvers_map']
+            if local.get('burlington_map'):
+                result['burlington_map'] = local['burlington_map']
+            if local.get('salem_map'):
+                result['salem_map'] = local['salem_map']
+            if local.get('mvpc_layer'):
+                result['mvpc_layer'] = local['mvpc_layer']
+            if local.get('plymouth_map'):
+                result['plymouth_map'] = local['plymouth_map']
+            if local.get('barnstable_map'):
+                result['barnstable_map'] = local['barnstable_map']
+            if local.get('norwood_map'):
+                result['norwood_map'] = local['norwood_map']
+            if local.get('canton_map'):
+                result['canton_map'] = local['canton_map']
+            if local.get('braintree_map'):
+                result['braintree_map'] = local['braintree_map']
+            if local.get('woburn_map'):
+                result['woburn_map'] = local['woburn_map']
+            if local.get('fall_river_map'):
+                result['fall_river_map'] = local['fall_river_map']
+            if local.get('beverly_map'):
+                result['beverly_map'] = local['beverly_map']
+            if local.get('wellesley_map'):
+                result['wellesley_map'] = local['wellesley_map']
+            if local.get('marlborough_map'):
+                result['marlborough_map'] = local['marlborough_map']
+            if local.get('amendment_map_code'):
+                result['municipal_amendment_map_code'] = local['amendment_map_code']
+            if local.get('mapped_building_footprints'):
+                result['mapped_building_footprints']=local['mapped_building_footprints']
             if local['zoning']:
                 result['verification']['zoning'] = (
                     'Historical zoning map match; current zoning unverified' if local['zoning'].get('historical_reference')
+                    else 'Exact Town tax parcel zoning flag; district boundaries and current rules unverified'
+                    if local['zoning'].get('map_feed') == 'town_parcel_flag'
                     else 'Municipal GIS selected-parcel polygon snapshot; amendments and full overlay coverage not verified'
                 )
                 result['warnings'].append(local['zoning']['snapshot_note'])
@@ -390,12 +761,36 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             sections = zoning_research.somerville_section_urls(matched_zoning.get("regulatory_links", ())) if city.upper() == "SOMERVILLE" else ()
             result["on_demand_zoning_research"] = await search_zoning_sources(city, district, zoning_sources.get("code_url"), sections)
         result["multifamily_screen"] = await atlas_task
+        if cambridge_areas_task:
+            result["cambridge_assessor_areas"] = await cambridge_areas_task
+        if cambridge_outlines_task:
+            result["cambridge_mapped_building_outlines"] = await cambridge_outlines_task
+        if card_task:
+            try:
+                result["assessor_building_card"] = await card_task
+            except (httpx.HTTPError, ValueError):
+                result["assessor_building_card"] = None
+        if whole_sales_task:
+            try:
+                result["whole_parcel_sales_screen"] = await asyncio.wait_for(whole_sales_task, timeout=2.5)
+            except (httpx.HTTPError, ValueError, TypeError, TimeoutError):
+                result["whole_parcel_sales_screen"] = {"source_url": somerville.GIS, "status": "unavailable"}
         if sales_task:
             try:
-                result["sales_research"] = await sales_task
+                # The general MassGIS feed provides leads, not the missing
+                # attributes that qualify a valuation. Give it time alongside
+                # other checks, but don't hold the zoning response for a long
+                # tail unless the caller explicitly wants the full search.
+                if generic_sales and not wait_for_sales:
+                    result["sales_research"] = await asyncio.wait_for(sales_task, PROPERTY_ASSESSOR_SALES_WAIT_SECONDS)
+                else:
+                    result["sales_research"] = await sales_task
                 subject_transfer = result["sales_research"].pop("subject_transfer", None)
                 if subject_transfer and result.get("parcel"):
                     result["parcel"]["last_transfer"] = subject_transfer
+            except TimeoutError:
+                result["sales_research"] = {"status": "The assessor sale search did not finish before the zoning report",
+                                            "candidates": [], "truncated": True}
             except (httpx.HTTPError, ValueError, TypeError):
                 result["sales_research"] = {"status": "Comparable sales service temporarily unavailable", "candidates": []}
     zoning = result.get('zoning') or {}
@@ -424,7 +819,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                               transfer.get("price_reported"), transfer.get("registered_reference"))
         parcel["deed_verification"] = deed
         pending.append({"address": registry_address, "deed_verification": deed})
-    result["current_valuation"] = current_valuation(result["parcel"], result.get("existing_building"), sale_report) if result.get("parcel") else None
+    result["current_valuation"] = current_valuation(result["parcel"], result.get("existing_building"), sale_report,
+                                                    municipality=city) if result.get("parcel") else None
     result['warnings'] += review_building(result.get('existing_building'))
     observed=result.get('existing_building') or {}
     result['dwelling_unit_summary']={'existing_reported_total':observed.get('units'),
@@ -505,7 +901,9 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
     else:
         result["recommendations"].append({"title":"Review the preliminary zoning scenario","reason":"A district-specific scenario is available, subject to its stated assumptions and limitations.","next_step":"Have the city review a current survey and proposed footprint before paying for design work.","confidence":result["zoning_potential"].get("confidence")})
     market_range = (result.get("current_valuation") or {}).get("market_range")
-    result["redevelopment"] = analyze_redevelopment(result.get("zoning_potential"), result.get("existing_building"))
+    result["redevelopment"] = analyze_redevelopment(
+        None if cambridge_match else result.get("zoning_potential"), result.get("existing_building")
+    )
     if result["redevelopment"].get("best"):
         references = None
         try:

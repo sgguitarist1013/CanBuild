@@ -45,6 +45,48 @@
 <p class="hint" id="status" role="status">Public records, not paid MLS data. No account required.</p></div></section>
 <main class="wrap">
 <section id="intro" class="steps"><div class="step"><span>01 · Understand</span><b>What exists today?</b><span>Parcel, building characteristics, reported units and source dates.</span></div><div class="step"><span>02 · Explore</span><b>What might be possible?</b><span>Available zoning information, site constraints and scenarios.</span></div><div class="step"><span>03 · Evaluate</span><b>Would it be worth it?</b><span>Development budgets and break-even economics when inputs are supportable.</span></div></section>
+<section id="partialReport" class="card no-print" aria-labelledby="partialTitle" hidden>
+<h2 id="partialTitle" tabindex="-1">Property research</h2>
+<p id="partialParcel"></p>
+<p id="partialSource" class="small muted"></p>
+<section id="partialZoningFeasibility" aria-labelledby="partialZoningFeasibilityTitle" hidden>
+<h3 id="partialZoningFeasibilityTitle">Zoning feasibility</h3>
+<ul id="partialZoningFeasibilityList"></ul>
+<p class="small muted">This is a zoning concept screen, not a permit or site fit. Existing legal use, surveys and project-specific requirements remain separate. Draft rules are not applied here.</p>
+</section>
+<p id="partialZoning" hidden><span></span> <a target="_blank" rel="noopener noreferrer">Municipal map ↗</a></p>
+<p id="partialUnitRule" class="small" hidden></p>
+<details id="partialMappedChecks" class="small" hidden><summary>Municipal map checks</summary><p>These are mapped intersections, not legal clearance. Maps can omit later changes and site-specific restrictions.</p><ul id="partialMappedList"></ul></details>
+<details id="partialAmendments" class="small" hidden><summary>Recent zoning actions to verify</summary>
+<p id="partialAmendmentStatus" role="status"></p><ul id="partialAmendmentList"></ul><p id="partialAmendmentState"></p>
+</details>
+<details id="partialDevelopmentChecks" class="small" hidden><summary>Checks before converting or rebuilding</summary>
+<ul id="partialDevelopmentList"></ul></details>
+<p id="partialLotDimensions" class="small" hidden><span></span> <a target="_blank" rel="noopener noreferrer"></a></p>
+<p id="partialFootprints" hidden><span></span> <a target="_blank" rel="noopener noreferrer">City building map ↗</a></p>
+<p id="partialCambridgeOutlines" hidden><span></span> <a target="_blank" rel="noopener noreferrer">Cambridge building map ↗</a></p>
+<p id="partialCambridgeAreas" class="small" hidden></p>
+<details id="partialAssessorBuildings" class="small" hidden><summary>Assessor's building details</summary>
+<p>These are tax assessment records. They do not establish approved units, zoning floor area, or permission to replace a building.</p>
+<p id="partialAssessorBuildingTotals" hidden></p><ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
+<p id="partialHistoricalLayout" class="small" hidden></p>
+<div id="partialValue" hidden></div>
+<div id="partialTransferHistory" class="small" hidden></div>
+<details id="partialCostReference" class="small" hidden><summary>Local construction and holding cost references</summary>
+<div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostParking" hidden></p><p id="partialCostSource"></p><p id="partialCostFees" hidden></p><p id="partialNearbyNewBuild" hidden></p></div>
+<div id="partialMixedScopeReference" hidden></div>
+<div id="partialCambridgeNewBuildLeads"></div>
+<p id="partialExistingTaxReference" hidden></p>
+<div id="partialRenovationReference" hidden><h3>Historical renovation permit examples</h3>
+<p>These are approximate values from selected city permit records, not final costs, a current bid, or a budget for this property. Each covers a different scope; the permitted work area and all-in costs are not shown here.</p>
+<p id="partialRenovationNotice" hidden></p><ul id="partialRenovationList"></ul><p id="partialRenovationSource"></p></div>
+</details>
+<details id="partialSales" class="small" hidden><summary>Deed-verified comparable sales</summary><ul id="partialSaleList"></ul>
+<a href="https://www.masslandrecords.com/" target="_blank" rel="noopener noreferrer">Massachusetts Registry of Deeds ↗</a></details>
+<div id="partialCambridgeCondoResearch"></div>
+<div id="partialCandidates"></div><div id="partialPermitSlot"></div>
+<details id="partialChecks" class="small"><summary>What still needs verification</summary><ul id="partialCheckList"></ul><div id="partialCheckSources"></div></details>
+</section>
 <section id="results" class="hide">
 <article class="card potential-card" aria-labelledby="potentialTitle">
 <p class="eyebrow">Property potential</p>
@@ -66,6 +108,10 @@
 <p id="potentialLimit" class="small muted" hidden></p>
 <button type="button" class="primary no-print" id="resultAction"></button>
 </article>
+<section class="card" id="verifiedComparison" aria-labelledby="verifiedComparisonTitle" hidden>
+<h3 id="verifiedComparisonTitle">Developer pro forma comparison</h3>
+<p id="verifiedDecision"></p><div class="details" id="verifiedPaths"></div>
+</section>
 <section class="card value-card" id="valueComparison" aria-labelledby="valueTitle" hidden>
 <h3 id="valueTitle">Current value &amp; development potential</h3>
 <div class="grid estimate-summary value-summary">
@@ -75,12 +121,14 @@
 <p id="assessedValueContext" class="small muted" hidden></p>
 </section>
 <details class="card research-card" id="recordDetails"><summary>Property records</summary>
-<div id="parcelResearch"><h3>Ownership &amp; parcel identity</h3><p id="ownerStatus" class="small muted"></p><p id="lastTransfer" class="small muted"></p><div id="parcelCandidates" class="details"></div></div>
+<div id="parcelResearch"><h3>Ownership &amp; parcel identity</h3><p id="ownerStatus" class="small muted"></p><p id="lastTransfer" class="small muted"></p><div id="stateTransferHistory" class="small" hidden></div><div id="parcelCandidates" class="details"></div></div>
 <p id="sourceStatus" class="small muted"></p>
 <p id="verification" class="small muted"></p><div class="details" id="facts"></div>
-<details id="permitDetails" hidden>
+<div id="fullPermitSlot"></div><details id="permitDetails" hidden>
 <summary>Building permits and applications</summary>
 <p id="permitStatus" class="small muted" role="status"></p>
+<div id="permitOccupancy" class="small"></div>
+<div id="permitPlanning" class="small"></div>
 <div id="permitRecords"></div>
 <div id="permitSources" class="links"></div>
 <p class="small muted">A permit record does not establish completion, legal occupancy, or approval for a future project.</p>
@@ -143,7 +191,7 @@ function renderValues(d){
   $('autoSellout').textContent=priced?range(best.sellout_low,best.sellout_high):'—';
   $('potentialValueBasis').textContent=priced
     ? 'Gross market-rate condo sales for the '+(best.conditional?'conditional ':'')+best.stories+'-story scenario, before project costs.'
-    : decision==='retain_and_review'?'The screened rebuild would lose existing space or units.'
+    : decision==='modeled_replacement_smaller'?'The screened rebuild would lose existing space or units.'
     : decision==='modeled_loss'?'The priced rebuild shows a loss even in the upside case.'
     : best?'Requires three deed-confirmed sales per market-rate unit type.'
     : 'Requires a parcel-specific zoning scenario and completed-project pricing.';
@@ -169,9 +217,9 @@ function renderOpportunity(d) {
     answer=candidates?'Choose the assessor record for this address to see its property details.':'PlotDocket could not match this address to a parcel.';
     limit='A parcel match is needed to assess development potential.';
     [action,target]=candidates?['Confirm parcel','recordDetails']:['Check address','address'];
-  } else if(d.redevelopment?.decision==='retain_and_review') {
-    answer='Start with the existing building. The screened rebuild would lose space or units.';
-    limit='Check whether an addition or alteration is feasible under the local rules.';
+  } else if(d.redevelopment?.decision==='modeled_replacement_smaller') {
+    answer='The screened replacement would lose modeled space or units.';
+    limit='This does not establish whether retention or another development path is feasible.';
     [action,target]=['View zoning comparison','envelopeDetails'];
   } else if(d.redevelopment?.decision==='modeled_loss') {
     answer='The priced rebuild shows a loss even in the upside case.';
@@ -348,9 +396,17 @@ function renderRedevelopment(d){
       : 'The budget excludes acquisition and its financing. An as-is market estimate is required to model surplus.');
     if(best.surplus_high!=null) paragraph('Modeled surplus / loss '+range(best.surplus_low,best.surplus_high)+'.');
   }
+  if(best.pro_forma) {
+    for(const [name,row] of [['Base',best.pro_forma.base],['Downside',best.pro_forma.downside]]) {
+      paragraph(name+' case: sellout '+money(row.gross_sellout)+' · total cost '+money(row.total_cost)+
+        ' · break-even sellout '+money(row.break_even_sellout)+' · profit '+money(row.profit)+
+        ' · return on cost '+(row.return_on_cost*100).toFixed(1)+'%.');
+    }
+    paragraph('No-project comparison: zero incremental development profit, before any holding income or costs.');
+  }
   if(best.restricted_units) paragraph('Restricted-unit proceeds credited: $0 until project-specific caps are verified.');
   for(const alt of screen.alternatives) paragraph(alt.name+' · '+fmt(alt.gross_area_sqft)+' gross sq ft'+
-    (alt.surplus_high!=null?' · '+range(alt.surplus_low,alt.surplus_high)+' modeled surplus.':'.'));
+    (alt.pro_forma?' · '+money(alt.pro_forma.base.profit)+' base profit, '+money(alt.pro_forma.downside.profit)+' downside profit.':'.'));
   paragraph('Finished-condo references match the modeled bedroom and bathroom counts and are within 15% of modeled living area. Start at 0.5 mile and widen within Cambridge only when fewer than three independent projects match. Recorded build and sale dates are screening proxies.');
   for(const row of best.unit_mix){
     const matches=row.sale_matches||[];
@@ -365,7 +421,7 @@ function renderRedevelopment(d){
     }
   }
   for(const line of best.cost_lines){
-    paragraph(line.name+': '+range(...[line.upside,line.downside].sort((a,b)=>(a??0)-(b??0))));
+    paragraph(line.name+': '+(line.base!=null?'base '+money(line.base)+' / downside '+money(line.downside):range(...[line.upside,line.downside].sort((a,b)=>(a??0)-(b??0)))));
   }
   for(const source of screen.sources){
     const p=paragraph('');
@@ -374,6 +430,47 @@ function renderRedevelopment(d){
   }
 }
 
+function renderVerifiedComparison(comparison){
+  const host=$('verifiedComparison'), paths=$('verifiedPaths');
+  host.hidden=!comparison;
+  paths.replaceChildren();
+  if(!comparison)return;
+  const labels={no_project:'Keep as-is',retain_renovate:'Retain and renovate',add_convert:'Add or convert units',rebuild:'Rebuild'};
+  const verdict=comparison.selected_use==='no_project'
+    ? 'Keep as-is: no reviewed by-right project has positive base-case profit.'
+    : 'Highest and best supported use: '+labels[comparison.selected_use]+'.';
+  $('verifiedDecision').textContent=verdict+' Shared as-is value basis: '+money(comparison.as_is_basis)+'.';
+  $('potentialAnswer').textContent=verdict;
+  $('valueComparison').hidden=true;
+  $('potentialLimit').hidden=true;
+  $('resultAction').textContent='View the developer pro forma';
+  $('resultAction').onclick=()=>host.scrollIntoView({block:'start'});
+  for(const path of comparison.paths){
+    const card=document.createElement('div');card.className='item';
+    const title=document.createElement('strong');title.textContent=labels[path.use];card.append(title);
+    function line(where,value){
+      const p=document.createElement('p');p.className='small';p.textContent=value;where.append(p);
+    }
+    if(path.status==='baseline')line(card,'No project baseline: '+money(path.incremental_profit)+' incremental development profit.');
+    else if(path.status==='discretionary')line(card,'Needs discretionary approval. Not ranked as by-right.');
+    else if(path.status==='not_feasible')line(card,'Ruled out by reviewed legal or physical evidence.');
+    else {
+      const saleLabels={whole_property_sale:'Sale of the property as a whole',separate_condo_sales:'Separate condo sales',
+        separate_lot_sales:'Separate lot sales'};
+      if(saleLabels[path.exit_strategy])line(card,'Revenue basis: '+saleLabels[path.exit_strategy]+'.');
+      for(const [key,label] of [['base','Base case'],['downside','Downside']]){
+        const c=path.pro_forma[key];
+        line(card,label+': '+money(c.profit)+' profit · '+(c.return_on_cost*100).toFixed(1)+'% return on cost.');
+        line(card,'Gross sellout '+money(c.gross_sellout)+' · Total cost '+money(c.total_cost)+' · Break-even '+money(c.break_even_sellout)+'.');
+      }
+      const costs=document.createElement('details');
+      const s=document.createElement('summary');s.textContent='Itemized cost assumptions';costs.append(s);
+      for(const item of path.cost_lines)line(costs,item.name+': '+money(item.base)+' base / '+money(item.downside)+' downside.');
+      card.append(costs);
+    }
+    paths.append(card);
+  }
+}
 function render(d) {
   last=d;
   document.body.classList.add('has-results');
@@ -402,10 +499,12 @@ function render(d) {
   addFact('Building area',e.building_area_sqft?fmt(e.building_area_sqft)+' sq ft':null);
   addFact('Assessed value',e.assessed_value?'$'+fmt(e.assessed_value):null);
   renderResearch(d);
+  $('fullPermitSlot').after($('permitDetails'));
   resetPermits(d);
   renderOpportunity(d);
   renderRedevelopment(d);
   renderValues(d);
+  renderVerifiedComparison(d.developer_comparison);
   $('warnings').replaceChildren();
   for(const warning of d.warnings||[]){
     const li=document.createElement('li');
@@ -436,6 +535,24 @@ function renderQuality(quality){
     $('qualityChecks').append(li);
   }
 }
+function renderStateTransferHistory(container, transfers){
+  container.replaceChildren();
+  container.hidden=true;
+  if(!Array.isArray(transfers))return;
+  for(const transfer of transfers){
+    const status=transfer?.status;
+    if(!['private_off_market','no_non_arm_length_flag_reported'].includes(status))continue;
+    const row=document.createElement('p');
+    row.textContent=status==='private_off_market'?
+      'Massachusetts classified the '+transfer.sale_date+' transfer as a private sale that was not put on the market. Excluded from market comps and not used as an acquisition basis. ':
+      'Massachusetts reported no non-arm’s-length flag for the historical '+transfer.sale_date+' transfer. This does not establish current value or lawful use. ';
+    permitLink(row,'Massachusetts DLS transfer search',transfer.source_url);
+    if(status==='private_off_market')permitLink(row,'State sale code U',transfer.code_guide_url);
+    container.append(row);
+  }
+  container.hidden=!container.childElementCount;
+}
+
 function permitLink(container, label, url) {
   if(!url?.startsWith('https://')) return;
   const link=document.createElement('a');
@@ -448,14 +565,19 @@ function permitLink(container, label, url) {
 
 function resetPermits(report) {
   const coverage=report.permit_coverage;
+  $('permitDetails').open=false;
   $('permitDetails').hidden=!coverage;
   $('permitRecords').replaceChildren();
+  $('permitOccupancy').replaceChildren();
+  $('permitPlanning').replaceChildren();
   $('permitSources').replaceChildren();
   $('retryPermits').hidden=true;
   $('permitStatus').textContent=coverage?.coverage_note||'';
   if(!coverage) return;
   permitLink($('permitSources'),'City open-data source',coverage.source_url);
   permitLink($('permitSources'),'City permit lookup',coverage.official_lookup_url);
+  if(last===report && report.parcel_record?.match==='verified_address' &&
+     ['SOMERVILLE','CAMBRIDGE'].includes(coverage.municipality?.toUpperCase())) loadPermits();
 }
 
 async function loadPermits() {
@@ -465,9 +587,9 @@ async function loadPermits() {
   $('retryPermits').hidden=true;
   $('permitStatus').textContent='Checking city permit records…';
   const query=new URLSearchParams({
-    municipality:report.coverage.municipality,
-    address:report.assessor_address||report.parcel.assessor_site_address||report.address,
-    parcel:report.parcel.parcel_number||'',
+    municipality:report.permit_coverage.municipality||report.coverage?.municipality,
+    address:report.assessor_address||report.parcel_record?.assessor_site_address||report.parcel?.assessor_site_address||report.address,
+    parcel:report.parcel_record?.parcel_number||report.parcel?.parcel_number||'',
   });
   try {
     const data=await jsonResponse('/api/permits?'+query);
@@ -475,9 +597,154 @@ async function loadPermits() {
     if(data.status==='unavailable') throw Error('The city permit source is temporarily unavailable.');
     report.permitLookup='done';
     const message=data.status==='found' ? data.records.length+' permit record(s) shown.'
-      : data.status==='no_matches' ? 'No matching records returned by this dataset.'
+      : data.status==='no_matches' ? 'No matching records returned by the checked sources.'
+      : data.status==='partial' ? 'General permit coverage is incomplete. See individual searches below.'
       : 'A reliable permit match is unavailable for this property.';
     $('permitStatus').textContent=[message,data.match_note,data.coverage_note].filter(Boolean).join(' ');
+    if(data.coverage_sources?.length){
+      $('permitSources').replaceChildren();
+      for(const source of data.coverage_sources) permitLink($('permitSources'),source.name+': '+source.status.replaceAll('_',' '),source.source_url);
+      permitLink($('permitSources'),'City permit lookup',data.official_lookup_url);
+    }
+    if(data.occupancy_index){
+      const index=data.occupancy_index, section=$('permitOccupancy');
+      const heading=document.createElement('strong');heading.textContent='Certificate of occupancy index';section.append(heading);
+      const note=document.createElement('p');
+      const statuses={no_matches:'No exact address and parcel matches in this index.',unavailable:'The index is unavailable.',
+        limited:'The index returned a limited set.',needs_identity:'A confirmed address and parcel ID are needed.'};
+      note.textContent=(statuses[index.status]||'City index entries are listed below.')+' The underlying certificate is needed to verify legal occupancy. No online match does not mean the property lacks lawful approval.';
+      section.append(note);
+      const change=index.reported_scope_change;
+      if(change?.basis==='dated_city_index_descriptions_only'){
+        const timeline=document.createElement('p');
+        timeline.textContent='Occupancy history: the City describes '+change.earlier_id+' as '+change.earlier_households_in_description+
+          '-family and '+change.later_id+' as a later conversion to '+change.later_households_in_description+
+          '-family. These describe different stages. Do not add them or treat the index as a verified current count.';
+        section.append(timeline);
+      }
+      const history=data.historical_coverage;
+      if(history?.occupancy_index_earliest_observed_application_date){
+        const limits=document.createElement('p');
+        const start=history.occupancy_index_earliest_observed_application_date.slice(0,4);
+        limits.textContent='The earliest certificate applications observed in this online index date to '+start+
+          '. Coverage may be incomplete even after that. No online match does not mean the property lacks lawful approval. '+
+          'Older permits and building files may still be held by Inspectional Services. ';
+        permitLink(limits,'City library guide to older building records',history.archive_guide_url);
+        section.append(limits);
+      }
+      for(const entry of index.entries){
+        const line=document.createElement('p');
+        const issuance=entry.classification==='issued_index_entry'?'City index records issuance '+entry.date:
+          entry.classification==='conflicting_index_entries'?'Conflicting city index entries; issuance not verified':
+          'Not verified issued'+(entry.status?' (city status: '+entry.status+')':'');
+        line.textContent=entry.id+(entry.address?' · '+entry.address:'')+' · '+issuance+'. ';
+        if(entry.certificate_scope==='floors_or_units') line.append('Scope: specific floors or units, not the entire building. ');
+        if(entry.certificate_scope==='entire_building') line.append('City index marks the scope as the entire building. ');
+        if(entry.temporary_index_flag) line.append('City index flags this entry as temporary. ');
+        if(entry.city_index_residential_units!=null) line.append('City index lists '+entry.city_index_residential_units+
+          ' residential units for this entry, not a verified current legal count. ');
+        if(entry.linked_building_permit) line.append('Linked building permit '+entry.linked_building_permit+'. ');
+        if(entry.city_scope_excerpt) line.append('City description: '+entry.city_scope_excerpt+' ');
+        if(entry.restriction_mentioned) line.append('The description mentions a possible restriction; do not assume it was lifted. ');
+        permitLink(line,'Exact city index entry',entry.source_url);
+        section.append(line);
+      }
+      if(index.other_addresses_on_same_city_parcel?.length){
+        const title=document.createElement('strong');
+        title.textContent='Other addresses on the same City parcel';
+        const caution=document.createElement('p');
+        caution.textContent='These entries are for other addresses. Do not add their unit counts or use them as occupancy evidence for the searched address.';
+        section.append(title,caution);
+        for(const item of index.other_addresses_on_same_city_parcel){
+          const line=document.createElement('p');
+          const status=item.classification==='issued_index_entry'?'City index records issuance '+item.date:
+            'Not verified issued'+(item.status?' (city status: '+item.status+')':'');
+          line.textContent=item.id+' · '+item.address+' · '+status+'. ';
+          permitLink(line,'Other address’s City record',item.source_url);section.append(line);
+        }
+      }
+      permitLink(section,'City application index ↗',index.source_url);
+    }
+    if(data.cambridge_alteration_index?.entries?.length){
+      const section=$('permitOccupancy');
+      const heading=document.createElement('strong');heading.textContent='City alteration permit details';section.append(heading);
+      for(const entry of data.cambridge_alteration_index.entries){
+        const line=document.createElement('p');
+        line.textContent=[entry.id,entry.address,entry.classification==='issued_index_entry'?'Issued '+entry.date:
+          'Issuance not verified',entry.approved_work].filter(Boolean).join(' · ')+'. ';
+        if(entry.applicant_reported_existing_dwellings!=null) line.append('Applicant reported '+
+          entry.applicant_reported_existing_dwellings+' existing dwelling(s) on this application. This is not a certificate or parcel-wide legal count. ');
+        if(entry.declared_estimate) line.append('Declared permit cost: '+money(entry.declared_estimate)+
+          '. Not an actual or total project cost. ');
+        permitLink(line,'Exact city alteration entry',entry.source_url);
+        section.append(line);
+      }
+    }
+    if(data.cambridge_housing_index?.entries?.length){
+      const section=$('permitOccupancy');
+      const heading=document.createElement('strong');heading.textContent='Housing permit history';section.append(heading);
+      const note=document.createElement('p');
+      note.textContent='These are the City’s records of permitted work, not proof that work was completed or a verified current legal count. Rows for the same project may cover different buildings or stages. Do not add their unit counts.';
+      section.append(note);
+      for(const sequence of data.cambridge_housing_index.indexed_permit_sequences||[]){
+        if(sequence.basis!=='linked_city_permit_rows_not_occupancy')continue;
+        const line=document.createElement('p');
+        line.textContent='City project '+sequence.project_id+' shows these unit counts across successive permit stages: '+
+          sequence.reported_units_by_stage.join(' → ')+'. This is permit history, not a current legal unit count.';
+        section.append(line);
+      }
+      for(const row of data.cambridge_housing_index.entries){
+        const line=document.createElement('p');
+        line.textContent=[row.address,row.year,row.permit_type,row.work_description].filter(Boolean).join(' · ')+'. ';
+        if(row.prior_units_in_city_row!=null && row.permitted_units_in_city_row!=null){
+          line.append('Units in this City record: '+row.prior_units_in_city_row+' before, '+row.permitted_units_in_city_row+' permitted. ');
+        }
+        permitLink(line,'Exact City housing permit entry',row.source_url);
+        section.append(line);
+      }
+    }
+    if(data.cambridge_electrical_index?.entries?.length){
+      const section=$('permitOccupancy');
+      const heading=document.createElement('strong');
+      heading.textContent='Completed electrical permit records';
+      const note=document.createElement('p');
+      note.textContent='A completed trade record does not establish construction completion, lawful occupancy, or utility capacity for a new project.';
+      section.append(heading,note);
+      for(const entry of data.cambridge_electrical_index.entries){
+        const line=document.createElement('p');
+        line.textContent=entry.id+' · '+entry.address+' · issued '+entry.issued_on+
+          '. Applicant’s electrical scope: '+entry.applicant_trade_scope+'. ';
+        if(entry.declared_electrical_estimate) line.append('Declared electrical estimate: '+
+          money(entry.declared_electrical_estimate)+'. Not a total project cost. ');
+        permitLink(line,'Exact City electrical permit',entry.source_url);
+        section.append(line);
+      }
+    }
+    if(data.planning_decisions?.sources?.length){
+      const planning=data.planning_decisions, section=$('permitPlanning');
+      const heading=document.createElement('strong');
+      heading.textContent='City zoning decisions';section.append(heading);
+      const note=document.createElement('p');note.textContent=planning.notice;section.append(note);
+      for(const source of planning.sources) {
+        permitLink(section,source.name+': '+source.status.replaceAll('_',' ')+
+          (source.captured_on?' · checked '+source.captured_on:''),source.source_url);
+      }
+      for(const item of planning.cases){
+        const row=document.createElement('p');row.textContent=item.case_id+' · '+item.address+' ';
+        if(!item.decision_urls.length) row.append('No decision document listed.');
+        for(const url of item.decision_urls) permitLink(row,'City decision document',url);
+        section.append(row);
+        for(const doc of item.certificate_documents||[]){
+          const certificate=document.createElement('p');
+          certificate.textContent=doc.certificate_id?
+            doc.certificate_id+' · Issued '+doc.issued_on+' · '+doc.residential_units_on_certificate+
+              ' residential unit(s) stated at issuance. This does not establish current approval or whole-property scope. Review any linked decisions or appeals. ':
+            'Certificate link found. Its contents were not verified automatically. ';
+          permitLink(certificate,'City occupancy certificate',doc.source_url);
+          section.append(certificate);
+        }
+      }
+    }
     for(const entry of data.records){
       const row=document.createElement('div');
       row.className='item';
@@ -485,9 +752,35 @@ async function loadPermits() {
       title.textContent=entry.permit_type||'Permit';
       const meta=document.createElement('p');
       meta.className='small muted';
-      meta.textContent=[entry.permit_id,entry.address,entry.issued_on?'Issued '+entry.issued_on:'Issue date unavailable',
+      const issue=entry.city_index_issuance==='not_confirmed_issued'
+        ?(entry.issued_on?'Index date '+entry.issued_on+' · issuance not confirmed':'Issuance not confirmed')
+        :entry.issued_on?(entry.city_index_issuance==='issued_index_entry'?'City index issue date ':'Issued ')+entry.issued_on:'Issue date unavailable';
+      meta.textContent=[entry.record_kind,entry.permit_id,entry.address,issue,
         entry.reported_status?'City status: '+entry.reported_status:null,entry.description].filter(Boolean).join(' · ');
       row.append(title,meta);
+      const evidence=entry.construction_evidence;
+      if(evidence){
+        const cost=document.createElement('p');cost.className='small muted';
+        const scope={foundation_only:'Foundation only',foundation_and_site_work:'Foundation and site work',demolition_only:'Demolition only'}[evidence.scope];
+        const value=evidence.declared_estimate;
+        const estimate=Number.isFinite(value)&&value>0?
+          'Declared construction estimate: '+value.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0})+
+          '. Not an actual or total project cost.':null;
+        cost.textContent=[scope?scope+'.':null,
+          Array.isArray(evidence.related_construction_applications) && evidence.related_construction_applications.length>1
+            ?'Shared scope referenced by '+evidence.related_construction_applications.join(', ')+'. No cost split reported. Do not add this estimate to either project.'
+            :evidence.related_construction_application?'Linked to '+evidence.related_construction_application+'. Do not add the two estimates.':null,
+          estimate].filter(Boolean).join(' ');
+        if(cost.textContent) row.append(cost);
+      }
+      const fee=entry.application_fee_reference;
+      if(fee?.basis==='city_application_amount_not_payment'&&Number.isFinite(fee.amount_usd)&&fee.amount_usd>0){
+        const filing=document.createElement('p');filing.className='small muted';
+        filing.textContent='Application fee listed in City index: '+fee.amount_usd.toLocaleString('en-US',
+          {style:'currency',currency:'USD',minimumFractionDigits:2,maximumFractionDigits:2})+
+          '. Not a payment receipt or an estimate for another project.';
+        row.append(filing);
+      }
       if(entry.source_url!==data.source_url) permitLink(row,'Source record',entry.source_url);
       $('permitRecords').append(row);
     }
@@ -541,6 +834,7 @@ if(owners.length&&p.ownership_source){
 }
 $('lastTransfer').replaceChildren();
 if(p?.deed_verification) appendDeed($('lastTransfer'),p.deed_verification);
+renderStateTransferHistory($('stateTransferHistory'),d.state_transfer_history);
 $('parcelCandidates').replaceChildren();
 (d.parcel_candidates||[]).forEach(c=>{const el=document.createElement('div');el.className='item';const title=document.createElement('strong');title.textContent=c.address;const note=document.createElement('p');note.className='small muted';note.textContent='Parcel '+c.parcel_number+' · '+(c.use_description||'Use unavailable')+' · Recorded owner: '+(c.recorded_owner||'Unavailable');const b=document.createElement('button');b.className='secondary';b.textContent='Review this assessor record';b.onclick=()=>lookup(c.parcel_number);el.append(title,note,b);$('parcelCandidates').append(el)});
 const sales=d.sales_research||{};
@@ -691,6 +985,986 @@ if(screen){
 }
 }
 async function jsonResponse(url,options={}){const r=await fetch(url,{...options,headers:{Accept:'application/json',...(options.headers||{})}});if(!(r.headers.get('content-type')||'').includes('json'))throw Error('The server returned an error page instead of property data. Please try again shortly.');const d=await r.json();if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:Array.isArray(d.detail)?d.detail.map(x=>x.msg).join('; '):'The property service is unavailable.');return d}
+let amendmentLookup=0;
+function resetAmendments(report){
+  const version=++amendmentLookup, panel=$('partialAmendments'), status=$('partialAmendmentStatus');
+  const list=$('partialAmendmentList'), state=$('partialAmendmentState');
+  panel.hidden=!report.municipal_amendments_available;
+  panel.open=false;
+  list.replaceChildren();
+  state.replaceChildren();
+  status.textContent='';
+  let busy=false, loaded=false;
+  panel.ontoggle=async ()=>{
+    if(!panel.open||panel.hidden||busy||loaded)return;
+    busy=true;
+    status.textContent='Checking City Council records…';
+    list.replaceChildren();
+    state.replaceChildren();
+    try{
+      const data=await jsonResponse('/api/somerville/nr-amendments');
+      if(version!==amendmentLookup)return;
+      status.textContent=data.notice;
+      for(const row of data.cases){
+        const item=document.createElement('li');
+        item.textContent=row.subject+': '+row.status+
+          (row.last_action_date?' · '+row.last_action_date+' · '+row.last_action:'')+'. ';
+        permitLink(item,'City file '+row.file_number,row.source_url);
+        if(row.reviewed_text?.summary){
+          const reviewed=document.createElement('div');
+          reviewed.textContent=row.reviewed_text.summary+' ';
+          permitLink(reviewed,'Adopted ordinance text',row.reviewed_text.source_url);
+          item.append(reviewed);
+        }
+        list.append(item);
+      }
+      permitLink(state,'State protected accessory dwelling unit rules ↗',data.state_adu_url);
+      loaded=data.cases.some(row=>row.last_action_date);
+    }catch{
+      if(version===amendmentLookup)status.textContent='Could not check City Council records. Reopen this section to retry.';
+    }finally{
+      busy=false;
+    }
+  };
+}
+function renderPartial(report) {
+  last=report;
+  $('partialPermitSlot').append($('permitDetails'));
+  resetPermits(report);
+  resetAmendments(report);
+  const card=$('partialReport'), record=report.parcel_record, title=$('partialTitle');
+  const choices=$('partialCandidates'), checks=$('partialCheckList');
+  const candidates=report.parcel_candidates||[];
+  const remaining=report.remaining_checks||[];
+  title.textContent=record ? (record.match==='verified_address'?'Verified parcel record':'Selected assessor record') :
+    (candidates.length?'Choose an assessor record':'Development report not ready');
+  $('partialParcel').textContent=record ? record.assessor_site_address+' · Parcel '+record.parcel_number+(record.approximate_lot_sqft?' · Approx. '+fmt(record.approximate_lot_sqft)+' sf lot':'') : '';
+  $('partialSource').textContent=record ? [
+    record.source+(record.fiscal_year?' · FY '+record.fiscal_year:''),
+    record.recorded_owners?.length?'Assessor-listed owner: '+record.recorded_owners.join(', '):'',
+    record.match==='selected_record'?'This record is not a verified match for the address entered.':''
+  ].filter(Boolean).join('. ')+(record.match==='selected_record'?'':'.') : '';
+  if(record?.address_source_url) permitLink($('partialSource'),' City address register',record.address_source_url);
+  if(record?.source_url) permitLink($('partialSource'),' City parcel map',record.source_url);
+  if(record?.area_source_url) permitLink($('partialSource'),' Assessor lot area',record.area_source_url);
+  const zone=report.mapped_zoning, historical=report.historical_zoning_reference, zoningLine=$('partialZoning');
+  const zoningScreen=report.zoning_feasibility, zoningList=$('partialZoningFeasibilityList');
+  zoningList.replaceChildren();
+  $('partialZoningFeasibility').hidden=!zoningScreen;
+  zoningLine.hidden=!(zone||historical)||!!zoningScreen;
+  const historicalLabel=historical ? historical.district_name+' on the '+historical.map_date+(historical.source_kind==='regional'?' regional map.':' municipal map.')+' Current zoning and local overlays are not verified.' : '';
+  if(zoningScreen){
+    function zoningItem(label, message, url){
+      const item=document.createElement('li'), strong=document.createElement('strong');
+      strong.textContent=label+': ';item.append(strong,message+' ');
+      if(url)permitLink(item,'Source',url);
+      zoningList.append(item);
+    }
+    if(zoningScreen.base_district)zoningItem(zone?.map_feed==='town_parcel_flag'?'Town parcel zoning flag':'Base district',
+      zoningScreen.base_district,zoningScreen.map_url);
+    else if(zoningScreen.base_map_amendment){
+      const amendment=zoningScreen.base_map_amendment;
+      zoningItem('Base district','Withheld pending reconciliation with the official amendment.');
+      zoningItem('City GIS',amendment.mapped_district?'Shows '+amendment.mapped_district+'; this is not reported as the current district.':
+        'The City GIS could not corroborate the adopted change for this parcel.',amendment.map_url);
+      zoningItem('Adopted change','The City Council adopted a '+amendment.adopted_district+' district extension for this parcel on '+amendment.adoption_date+'.',amendment.ordinance_url);
+      zoningItem('City Council record','See item '+amendment.council_item+' in the meeting minutes.',amendment.council_vote_url);
+    }else zoningItem('Base district','Not verified. Overlay maps do not identify the base district.');
+    for(const ref of zoningScreen.weymouth_references||[]){
+      zoningItem(ref.title,ref.summary,ref.source_url);
+      for(const link of ref.links||[])zoningItem(link.name,'Read the official source.',link.url);
+    }
+    const dartmouthAgenda=zoningScreen.dartmouth_agenda_reference;
+    if(dartmouthAgenda){
+      zoningItem(dartmouthAgenda.title,dartmouthAgenda.summary,dartmouthAgenda.source_url);
+      if(dartmouthAgenda.prior_url)zoningItem('Earlier hearing record','Town minutes discuss the sewer tie-in check.',dartmouthAgenda.prior_url);
+    }
+    const medwayCode=zoningScreen.medway_code_reference;
+    if(medwayCode){
+      zoningItem('Town map and bylaw editions',medwayCode.summary,medwayCode.source_url);
+      zoningItem('November Town Meeting','Text votes are separate from the map.',medwayCode.fall_vote_url);
+    }
+    const framinghamOrder=zoningScreen.framingham_amendment;
+    if(framinghamOrder){
+      zoningItem(framinghamOrder.title,framinghamOrder.summary,framinghamOrder.source_url);
+      if(framinghamOrder.review_reference)zoningItem('Review before design',
+        framinghamOrder.review_reference.summary,framinghamOrder.review_reference.source_url);
+    }
+    const fallRiverVote=zoningScreen.fall_river_hd_amendment;
+    if(fallRiverVote)zoningItem('Housing incentive boundary update',fallRiverVote.summary,fallRiverVote.source_url);
+    const beverlyRules=zoningScreen.beverly_overlay_dimensions;
+    if(beverlyRules)zoningItem('Beverly MBTA overlay dimensions',beverlyRules.summary,beverlyRules.source_url);
+    const concordOrder=zoningScreen.concord_overlay_approval;
+    if(concordOrder){
+      zoningItem(concordOrder.title,concordOrder.summary,concordOrder.source_url);
+      zoningItem('Overlay dimensions',concordOrder.development_reference.summary,concordOrder.development_reference.source_url);
+      zoningItem('Site plan review',concordOrder.review_reference.summary,concordOrder.review_reference.source_url);
+      zoningItem('Affordability to verify',concordOrder.affordability_reference.summary,concordOrder.affordability_reference.source_url);
+    }
+    for(const record of [...(zoningScreen.dedham_case_references||[]),...(zoningScreen.woburn_case_references||[]),
+      ...(zoningScreen.braintree_case_references||[]), ...(zoningScreen.canton_references||[]), ...(zoningScreen.norwood_references||[]), ...(zoningScreen.barnstable_references||[]), ...(zoningScreen.plymouth_references||[])])
+      zoningItem(record.title,record.summary,record.source_url);
+    for(const ref of [...(zoningScreen.grafton_references||[]),...(zoningScreen.quincy_references||[]),...(zoningScreen.mvpc_references||[]),...(zoningScreen.salem_references||[]),...(zoningScreen.danvers_references||[]),...(zoningScreen.waltham_references||[]),...(zoningScreen.winchester_references||[]),...(zoningScreen.burlington_references||[]),...(zoningScreen.wakefield_references||[]),...(zoningScreen.melrose_references||[]),...(zoningScreen.stoneham_references||[]),...(zoningScreen.saugus_references||[]),...(zoningScreen.lynn_references||[]),...(zoningScreen.lynnfield_references||[]),...(zoningScreen.peabody_references||[]),...(zoningScreen.swampscott_references||[]),...(zoningScreen.marblehead_references||[]),...(zoningScreen.middleton_references||[]),...(zoningScreen.nahant_references||[]),...(zoningScreen.ipswich_references||[])]){
+      zoningItem(ref.title,ref.summary,ref.source_url);
+      for(const link of ref.links||[])zoningItem(link.name,'Read the official source.',link.url);
+    }
+    const needhamOrder=zoningScreen.needham_amendment;
+    if(needhamOrder){
+      zoningItem(needhamOrder.title,needhamOrder.summary,needhamOrder.source_url);
+      zoningItem('Town Meeting results','The Town adopted Articles 38, 39 and 40.',needhamOrder.vote_url);
+      zoningItem('Signed state approval',needhamOrder.approval_summary,needhamOrder.approval_url);
+      zoningItem('State decision index','Needham case 12390, October 21, 2026.',needhamOrder.approval_lookup_url);
+      const rule=needhamOrder.review_reference;
+      if(rule)zoningItem(rule.title,rule.summary,rule.source_url);
+    }
+    const natickOrder=zoningScreen.natick_amendment;
+    if(natickOrder){
+      zoningItem(natickOrder.title,natickOrder.summary,natickOrder.source_url);
+      zoningItem('Signed state approval',natickOrder.approval_summary,natickOrder.approval_url);
+      zoningItem('Town Clerk notice','Article 24 is listed in the Town’s February 17, 2026 public notice.',natickOrder.notice_url);
+    }
+    const wellesleyAmendment=zoningScreen.wellesley_rio_amendment;
+    if(wellesleyAmendment)zoningItem(wellesleyAmendment.title,wellesleyAmendment.summary,wellesleyAmendment.source_url);
+    const hinghamVote=zoningScreen.hingham_town_vote;
+    if(hinghamVote){
+      zoningItem(hinghamVote.title,hinghamVote.summary,hinghamVote.source_url);
+      zoningItem('Signed state approval','The approval letter requires statutory posting or publication.',hinghamVote.status_source_url);
+      if(hinghamVote.site_review)zoningItem(hinghamVote.site_review.name,hinghamVote.site_review.summary,hinghamVote.site_review.source_url);
+    }
+    const westonApproval=zoningScreen.weston_overlay_approval;
+    if(westonApproval){
+      zoningItem(westonApproval.title,westonApproval.summary,westonApproval.source_url);
+      if(westonApproval.development_reference)zoningItem('Overlay dimensions to check',
+        westonApproval.development_reference.summary,westonApproval.development_reference.source_url);
+      if(westonApproval.affordability_reference)zoningItem('Affordability to verify',
+        westonApproval.affordability_reference.summary,westonApproval.affordability_reference.source_url);
+    }
+    const amesDecision=zoningScreen.marlborough_ames_decision;
+    if(amesDecision){
+      zoningItem(amesDecision.title,amesDecision.summary,amesDecision.source_url);
+      if(amesDecision.follow_up)zoningItem('Later case record',amesDecision.follow_up.summary,amesDecision.follow_up.source_url);
+    }
+    if(zoningScreen.base_dimensions)zoningItem('Base district dimensions',
+      zoningScreen.base_dimensions.summary,zoningScreen.base_dimensions.source_url);
+    if(historical)zoningItem('Historical map',historicalLabel,historical.source_url);
+    for(const [label,reference] of [
+      ['Later City vote',zoningScreen.medford_later_vote],
+      ['Adopted district rules to check',zoningScreen.medford_square_reference],
+      ['Separate City Hall overlay rules',zoningScreen.medford_overlay_reference]
+    ]){
+      if(reference)zoningItem(label,reference.summary,reference.source_url);
+    }
+    const maldenOverlay=zoningScreen.malden_overlay_evidence;
+    if(maldenOverlay){
+      zoningItem(maldenOverlay.title,maldenOverlay.summary,maldenOverlay.source_url);
+      if(maldenOverlay.development_reference)zoningItem('Overlay rules to verify',
+        maldenOverlay.development_reference.summary,maldenOverlay.development_reference.source_url);
+      if(maldenOverlay.inclusionary_update)zoningItem('Inclusionary zoning',
+        maldenOverlay.inclusionary_update.summary,maldenOverlay.inclusionary_update.source_url);
+      if(maldenOverlay.incentive_reference)zoningItem('Separate incentive rules',
+        maldenOverlay.incentive_reference.summary,maldenOverlay.incentive_reference.source_url);
+    }
+    if(zoningScreen.base_concept)zoningItem('What base zoning allows',
+      zoningScreen.base_concept.summary,zoningScreen.base_concept.source_url);
+    else if(zoningScreen.base_district)zoningItem('Development rules','Not verified for this district yet. The map alone does not authorize a concept.');
+    const layer=zoningScreen.geographic_overlay_check;
+    const status={
+      mapped_intersections:'The named map layer returned intersections. Check their exact boundaries and operative text.',
+      none_in_this_layer:'No intersection in this layer. Other site rules and project-specific overlays can still apply.',
+      unavailable:'This map layer could not be checked.',
+      not_checked:'No verified geographic overlay check is available for this lot.'
+    };
+    const layers=zoningScreen.geographic_layer_checks?.length?zoningScreen.geographic_layer_checks:[layer];
+    for(const check of layers){
+      zoningItem(check.name||'Geographic overlays',status[check.status]+(check.scope_note?' '+check.scope_note:''),check.source_url);
+      for(const hit of check.mapped_overlays||[]){
+        const boundary={most_or_all:'Covers most or all of the mapped lot. ',part:'Covers part of the mapped lot. ',
+          boundary_or_sliver:'Boundary touch or small overlap only. ',possible_boundary:'Mapped intersection; boundary not confirmed. '}[hit.intersection]||'';
+        zoningItem(hit.name+(hit.article?' · '+hit.article:''),boundary+(hit.effect||
+          'The overlay’s effect on this project is not verified.'),hit.rule_url);
+      }
+    }
+    for(const path of zoningScreen.conditional_paths||[])zoningItem('Conditional: '+path.name,path.summary,path.source_url);
+  }
+  if(zone||historical){
+    zoningLine.querySelector('span').textContent=zone ? 'Mapped district: '+zone.district+'. Check current rules and overlays before relying on it.' : 'Historical map: '+historicalLabel;
+    zoningLine.querySelector('a').href=(zone||historical).source_url;
+  }
+  const unitRule=report.base_zoning_unit_rule, units=$('partialUnitRule');
+  units.replaceChildren();
+  units.hidden=!['principal_building_type','no_base_residential_lot_area_per_unit','arlington_b5_base_lot_area_per_unit',
+    'somerville_ur_apartment_building_gfa'].includes(unitRule?.basis);
+  if(unitRule?.basis==='principal_building_type'){
+    units.textContent='Base zoning: '+unitRule.building_type+' allows up to '+unitRule.maximum_units_in_this_building_type+
+      ' units in that building type, not a lot-area-per-unit calculation. This is not a parcel-wide unit count; site fit and accessory or overlay rules need separate checks. ';
+    permitLink(units,unitRule.section+' adopted text',unitRule.source_url);
+    permitLink(units,'City list of base building types',unitRule.type_list_url);
+  } else if(unitRule?.basis==='somerville_ur_apartment_building_gfa'){
+    units.textContent='Somerville Urban Residence apartment-building reference: lot area selects the factor, but the calculation divides adjusted building gross floor area, not lot area, and rounds up. '+
+      'The published factors are '+fmt(unitRule.gfa_factor_below_lot_tier)+' below '+fmt(unitRule.lot_tier_sqft)+' sq ft of lot area, or '+
+      fmt(unitRule.gfa_factor_at_or_above_lot_tier)+' at or above that lot size. The '+fmt(unitRule.gfa_factor_for_verified_energy_and_leed)+
+      ' factor requires both Net Zero Ready and LEED Platinum eligibility; it is not assumed. No unit count shown without a verified design and eligibility. ';
+    permitLink(units,'City apartment-building table',unitRule.source_url);
+    permitLink(units,'Calculation basis',unitRule.calculation_url);
+    permitLink(units,'Parking exclusions and rounding',unitRule.exclusions_url);
+  } else if(unitRule?.basis==='arlington_b5_base_lot_area_per_unit'){
+    units.textContent='Arlington B5 base townhouse or apartment rule: '+fmt(unitRule.lot_sqft_per_dwelling)+
+      ' sf of lot area per dwelling, with at least '+fmt(unitRule.minimum_lot_sqft)+
+      ' sf of lot area and '+fmt(unitRule.minimum_frontage_ft)+' ft of frontage. This is not the mixed-use or overlay rule. ';
+    const states={
+      overlay_unresolved:'The Town overlay layer could not be checked reliably, so no unit calculation is shown.',
+      mapped_multifamily_overlay:'The Town map shows a multifamily overlay intersection. If the project qualifies and elects that path, the B5 lot-area divisor does not apply.',
+      other_mapped_overlay:'The Town map shows a separate overlay intersection. Check it before relying on a base lot-area calculation.',
+      missing_area:'Two independent lot-area estimates are needed for the approximate calculation.',
+      area_sources_disagree:'The two approximate lot areas give different results, so no unit calculation is shown.',
+      below_minimum:'Both approximate areas for this parcel are below the base lot minimum. This does not rule out another use or a combined site.',
+      agreed_area_screen:unitRule.area_only_whole_units&&'For this parcel alone, both approximate lot areas give '+fmt(unitRule.area_only_whole_units)+
+        ' whole dwellings by area alone. This is not an allowed unit count; verify lot area, frontage, site fit, and applicable law.'
+    };
+    if(states[unitRule.screen]) units.append(states[unitRule.screen]+' ');
+    permitLink(units,'Town B5 dimensional table',unitRule.source_url);
+    permitLink(units,'Lot area calculation and qualifying land',unitRule.calculation_url);
+    permitLink(units,'Town multifamily overlays',unitRule.overlay_rules_url);
+  } else if(unitRule?.basis==='no_base_residential_lot_area_per_unit'){
+    units.textContent='Residence C-1 base rules do not set a residential lot-area-per-unit limit. The '+fmt(unitRule.inclusionary_min_lot_sqft)+' sf minimum is for the separate six-story inclusionary path, not a unit calculation. Site fit and overlays still need review. ';
+    const screenText={
+      below_threshold:' Both approximate area sources are below that minimum.',
+      at_or_above_threshold:' Both approximate area sources meet that minimum; this does not establish eligibility.',
+      sources_disagree:' The approximate area sources disagree on whether this parcel meets that minimum.',
+      unresolved:' The lot area minimum could not be checked against two area sources.'
+    }[unitRule.approximate_lot_area_screen];
+    if(screenText) units.append(screenText+' ');
+    permitLink(units,'Cambridge multifamily zoning',unitRule.source_url);
+    const ihp=unitRule.inclusionary_project_thresholds;
+    if(ihp){
+      const screen=document.createElement('span');
+      screen.textContent=' Separately, Cambridge screens projects at '+fmt(ihp.minimum_dwelling_units)+
+        ' or more dwelling units or '+fmt(ihp.minimum_gross_residential_sqft)+
+        ' sf or more of gross residential floor area. Use proposed project totals, including qualifying linked phases or lots, not assessor or listing area. '+
+        'If applicable, the '+ihp.affordable_percent_of_dwelling_unit_net_floor_area+'% affordability calculation uses net dwelling-unit area. ';
+      units.append(screen);
+      permitLink(units,'City inclusionary housing form',ihp.source_url);
+    }
+  }
+  const mapped=report.mapped_site_checks||[], mapList=$('partialMappedList');
+  mapList.replaceChildren();
+  $('partialMappedChecks').hidden=!mapped.length;
+  $('partialMappedChecks').open=false;
+  for(const check of mapped){
+    const item=document.createElement('li');
+    item.textContent=check.name+': '+check.status+'. ';
+    permitLink(item,'City map layer ↗',check.source_url);
+    mapList.append(item);
+  }
+  const overlays=report.cambridge_overlay_map;
+  if(overlays){
+    $('partialMappedChecks').hidden=false;
+    const line=document.createElement('li');
+    const summary={mapped_intersections:'See intersections below.',none_in_this_layer:'No intersection in this City layer.',
+      unavailable:'This layer could not be checked.'}[overlays.status];
+    line.textContent='Cambridge zoning overlay map: '+summary+
+      ' Other layers, current law and project-specific rules still need review. ';
+    permitLink(line,'City zoning overlay map',overlays.source_url);
+    mapList.append(line);
+    for(const hit of overlays.intersections||[]){
+      const item=document.createElement('li');
+      const match={most_or_all:'covers most or all of the mapped lot',part:'covers part of the mapped lot',
+        boundary_or_sliver:'boundary touch or small mapped overlap; check the boundary'}[hit.intersection];
+      item.textContent=hit.name+(hit.article?' ('+hit.article+')':'')+': '+match+
+        (hit.overlapping_map_row?'. City marks this as an overlapping district area.':'.');
+      mapList.append(item);
+    }
+  }
+  const development=$('partialDevelopmentChecks'), developmentList=$('partialDevelopmentList');
+  const demolition=report.demolition_review_screen;
+  developmentList.replaceChildren();
+  development.ontoggle=null;
+  development.open=false;
+  function pathCheck(note, links){
+    const li=document.createElement('li');
+    li.textContent=note+' ';
+    for(const [label,url] of links)permitLink(li,label,url);
+    developmentList.append(li);
+  }
+  const c1Dimensions=unitRule?.dimensional_reference;
+  if(unitRule?.basis==='no_base_residential_lot_area_per_unit'&&c1Dimensions){
+    pathCheck('C-1 residential base standards: up to '+c1Dimensions.base_max_stories_above_grade+
+      ' stories and '+c1Dimensions.base_max_height_ft+' ft above grade; typically '+
+      c1Dimensions.base_front_setback_ft+' ft front and '+c1Dimensions.base_side_or_rear_setback_ft+
+      ' ft side or rear setbacks. Check the adjoining buildings for applicable setback exceptions. This does not establish the buildable footprint.',
+      [['Adopted City dimensional table',c1Dimensions.source_url],['Setback footnotes',c1Dimensions.footnotes_url]]);
+    pathCheck('New buildings or a larger footprint: '+c1Dimensions.open_space_pct_of_lot+
+      '% qualifying open space. At least '+c1Dimensions.private_pct_of_required_open_space+
+      '% of the required open space must qualify as private and at least '+c1Dimensions.permeable_pct_of_required_open_space+
+      '% as permeable. The same area may serve both requirements but is counted once toward the total. '+
+      'Check the separate Green Factor requirements for new buildings, qualifying additions and new surface parking.',
+      [['Adopted City open-space rules',c1Dimensions.open_space_url]]);
+    const design=unitRule.development_review_reference;
+    if(design?.application_scope==='new_multifamily_base_path_only'){
+      pathCheck('For a new C-1 building exceeding both '+design.notice_stories_strictly_above+
+        ' stories and '+design.notice_height_ft_strictly_above+' ft above grade, budget time for nonbinding neighbor feedback before applying for the building permit, if no Planning Board advisory consultation or special permit is required. '+
+        'The site notice stays up at least '+design.notice_sign_days_total+' days and starts at least '+
+        design.notice_sign_days_before_meeting+' days before the meeting.',
+        [['Adopted notice rule',design.notice_ordinance_url],['City neighbor meeting guide',design.notice_city_url]]);
+      pathCheck('New multifamily site plans: check bicycle storage and visitor bike parking under Article 6, separate from automobile parking. '+
+        'If cars are included, test stall and access dimensions; a new or widened curb cut requires City Council approval before the building permit. An existing curb cut does not establish parking capacity.',
+        [['Article 6 parking design',design.bike_source_url],['Adopted bike schedules',design.bike_schedule_url],['City curb-cut process',design.curb_cut_url]]);
+      pathCheck('Check City flood elevations and the separate Green Factor review for new construction. '+
+        'Basements proposed for occupancy can trigger flood-resilience review even if excluded from zoning gross floor area.',
+        [['City climate resilience requirements',design.climate_url]]);
+      if(record?.match==='verified_address'&&record?.parcel_number&&record?.assessor_site_address){
+        const data=document.createElement('li');
+        data.textContent='City FloodViewer: checking parcel elevations…';
+        developmentList.append(data);
+        let loaded=false, active=false;
+        const loadFlood=async ()=>{
+          if(!data.isConnected||!development.open||active||loaded) return;
+          active=true;
+          data.textContent='City FloodViewer: checking parcel elevations…';
+          const params=new URLSearchParams({address:record.assessor_site_address.split(',')[0],parcel:record.parcel_number});
+          try{
+            const flood=await jsonResponse('/api/cambridge/flood-elevations?'+params);
+            if(!data.isConnected) return;
+            if(flood.status==='verified_map_record'&&flood.parcel_number===record.parcel_number&&flood.datum==='Cambridge City Base'){
+              const level=v=>Number.isFinite(v)?v.toFixed(1)+' ft':'not listed for this probability';
+              data.textContent='City FloodViewer, 2070: 10% annual chance elevation '+level(flood.ltfe_10pct_ft)+
+                '; 1% annual chance elevation '+level(flood.ltfe_1pct_ft)+'. Modeled parcel ground: '+
+                level(flood.modeled_ground_min_ft)+' to '+level(flood.modeled_ground_max_ft)+
+                '. All elevations use Cambridge City Base. Compare a surveyed design in the same datum. '+
+                'These are not surveyed grades, proof of basement eligibility, or flood-compliance approval. ';
+              const offset=flood.habitable_protection_above_modeled_ground_ft;
+              if(Number.isFinite(flood.ltfe_1pct_ft)){
+                data.append(' For a project subject to Cambridge flood-resilience rules, living and sleeping areas and critical equipment need protection to the 1% elevation.');
+              }
+              if(Number.isFinite(flood.ltfe_10pct_ft)){
+                data.append(' Other occupiable space generally uses the 10% elevation.');
+              }
+              if(Number.isFinite(offset?.min_ft)&&Number.isFinite(offset?.max_ft)&&offset.min_ft>=0.05&&offset.max_ft>=offset.min_ft){
+                data.append(' The 1% elevation is '+offset.min_ft.toFixed(1)+'–'+offset.max_ft.toFixed(1)+
+                  ' ft above the City’s modeled parcel grades. This is not a required floor rise. Check surveyed entry elevation, the accessible route, and equipment placement before counting the ground floor or basement.');
+              }
+              data.append(' ');
+              permitLink(data,'Official FloodViewer',flood.source_url);
+              permitLink(data,'City flood elevation regulations',flood.regulations_url);
+              permitLink(data,'City flood design requirements',flood.design_guidance_url);
+              loaded=true;
+            }else if(flood.status==='no_exact_record'){
+              data.textContent='The City flood layer returned no exact parcel row. This is not an absence of flood risk. ';
+              permitLink(data,'Official FloodViewer',flood.source_url);
+              loaded=true;
+            }else throw new Error('Flood layer unavailable');
+          }catch(error){
+            if(data.isConnected)data.textContent='City FloodViewer did not return a verified parcel result. Close and reopen to try again.';
+          }finally{active=false;}
+        };
+        development.ontoggle=loadFlood;
+      }
+    }
+  }
+  const historic=report.cambridge_demolition_reference;
+  if(historic){
+    const archive=historic.historical_inventory, refs=[['City demolition review',historic.source_url]];
+    let note='Cambridge demolition review: the City scrutinizes proposed demolition of structures over '+
+      historic.review_older_than_years+' years old. A formal finding that a building is significant and should be preserved can delay demolition for '+
+      historic.possible_delay_months+' months; that is not an automatic delay.';
+    if(Number.isInteger(historic.assessor_year_built)){
+      note+=' The assessor entry reports '+historic.assessor_year_built+' as the build year.';
+      refs.push(['City assessor build year',historic.assessment_url]);
+    }
+    if(archive){
+      note+=' The '+archive.survey_year+' architectural inventory describes a '+archive.historical_type+
+        ' and carries a handwritten '+archive.catalog_year_note+' date. This is historical evidence, not a present unit count.';
+      refs.push(['Historical Commission inventory',archive.source_url]);
+    }
+    note+=' Verify what still stands and any permit or preservation decision before assuming a rebuild schedule.';
+    pathCheck(note,refs);
+  }
+  const nr=unitRule?.basis==='principal_building_type'&&unitRule.dimensional_reference;
+  if(nr?.basis==='adopted_ordinance_2023_23_baseline'){
+    pathCheck('Detached triple-decker, adopted base table: at least '+
+      nr.minimum_lot_width_no_driveway_or_side_or_rear_access_ft+' ft of zoning lot width with no driveway or with a side/rear driveway, or '+
+      nr.minimum_lot_width_front_driveway_ft+' ft with front driveway access. Tax-map frontage is not a verified zoning width. '+
+      'The default front setback is '+nr.default_front_setback_min_ft+'–'+nr.default_front_setback_max_ft+
+      ' ft; adjoining buildings can affect it. The table also shows at least '+nr.rear_setback_min_ft+
+      ' ft rear setback and '+nr.building_separation_min_ft+' ft separation between buildings.',
+      [['Adopted City lot and setback table',nr.source_url],['City contextual setback rule',nr.contextual_front_setback_url]]);
+    pathCheck('Side setbacks: at least '+nr.side_setback_no_driveway_or_side_or_rear_access_ft+
+      ' ft per side and '+nr.sum_side_setbacks_no_driveway_or_side_or_rear_access_ft+
+      ' ft combined without a driveway or with side/rear driveway access. With front driveway access, check both the '+
+      nr.side_setback_front_driveway_ft+' ft per-side and '+nr.sum_side_setbacks_front_driveway_ft+' ft combined minima.',
+      [['Adopted City side setbacks',nr.source_url]]);
+    pathCheck('Detached triple-decker main massing: up to '+nr.main_massing_max_width_ft+' ft wide, '+
+      nr.main_massing_max_depth_ft+' ft deep and '+nr.max_stories+' stories in the adopted base table. '+
+      'The separate lot coverage cap is '+nr.max_lot_coverage_percent+'%, with a minimum Green Score of '+nr.minimum_green_score+
+      '. These are individual limits, not a buildable footprint. Verify driveway, side setbacks, current amendments, overlays and site fit.',
+      [['Adopted City massing table',nr.massing_url],['Lot coverage and Green Score',nr.source_url]]);
+  }
+  const placement=unitRule?.basis==='principal_building_type'&&unitRule.building_placement_reference;
+  if(placement?.basis==='adopted_ordinance_2023_23_baseline'){
+    pathCheck('Multiple buildings: base NR lists one principal building and one accessory building on a lot. '+
+      'That does not establish either existing structure’s legal status or a right to rebuild it.',
+      [['Adopted NR building-type rules',placement.source_url]]);
+    if(placement.prior_triple_decker_neighbor_rule==='deleted_in_23_1198'){
+      pathCheck('New detached triple-decker: Somerville deleted the old rule requiring an existing triple-decker next door or directly across the street. '+
+        'This does not establish site fit, legal occupancy or approval to replace either existing building.',
+        [['Adopted City amendment showing the deletion',placement.source_url]]);
+    }
+    pathCheck('Retain versus replace: verify lawful existing use and any nonconformities for each building. '+
+      'Keeping a lawful existing structure and changing, enlarging or replacing it are different zoning checks. '+
+      'Do not carry an existing use, footprint or unit count into a rebuild without checking the project-specific approval path.',
+      [['Massachusetts law on existing nonconforming structures and uses',placement.nonconforming_work_source_url]]);
+    const rule=placement.state_alteration_reference;
+    if(rule?.basis==='2026_chapter_137_section_43_reference_not_entitlement'&&rule.effective_date==='2026-07-01'){
+      pathCheck('Alter or extend: since July 1, 2026, Massachusetts allows some work by right when lawful existing structures or residential uses are nonconforming because of lot size or shape, frontage, lot coverage, or floor area ratio. '+
+        'The work must meet current height, story and setback rules. This removes one zoning finding for qualifying work, not the need for permits. '+
+        'It does not by itself establish lawful occupancy, authorize new units or carry an existing footprint into a teardown and rebuild.',
+        [['Updated Massachusetts §6',rule.source_url],['Enacted FY27 budget §43',rule.enacted_text_url]]);
+    }
+  }
+  const cottage=unitRule?.basis==='principal_building_type'&&unitRule.local_backyard_cottage_reference;
+  if(cottage){
+    pathCheck('Local backyard cottage baseline: up to '+cottage.maximum_dwelling_units_in_building_type+
+      ' dwelling in that building type, '+fmt(cottage.maximum_floor_plate_sqft)+' sf per floor plate and '+cottage.maximum_stories+
+      ' stories. The base table calls for '+cottage.primary_front_setback_min_ft+' ft from the primary front lot line and '+
+      cottage.building_separation_min_ft+' ft between buildings. These are design rules, not verified measurements of the existing rear building. '+
+      'Do not add this dwelling to the main-building count without checking site fit and the applicable local or state path.',
+      [['City cottage massing table',cottage.massing_url],['City cottage placement table',cottage.placement_url],
+       ['City cottage access and design rules',cottage.design_url]]);
+  }
+  if(demolition){
+    const year=demolition.reported_build_year;
+    const mapped=demolition.mapped_exemption;
+    pathCheck('Rebuild: '+(year?'the city reports a '+year+' construction year. ':'Confirm the building age. ')+
+      (mapped==='not_mapped_exempt'?'The city parcel map does not flag a demolition-review exemption. ':
+      mapped==='mapped_exempt'?'The city parcel map flags an exemption. ':'The city map exemption status is unresolved. ')+
+      (demolition.age_screen==='check'?'Check the city’s 75-year review rule against the actual work. ':'')+
+      'This is not permission to demolish, and the reported age may not apply to every structure.',
+      [['City parcel layer ↗',demolition.source_url],['Exemption map ↗',demolition.map_url],['Demolition ordinance ↗',demolition.rule_url]]);
+  }
+  if(report.condo_conversion_rules_url)pathCheck(
+    'Condo conversion: check each unit’s lawful use and tenant history before counting on a sale date. City requirements differ for prior rentals, non-rentals and entirely new units.',
+    [['City conversion process ↗',report.condo_conversion_rules_url]]);
+  const cityFees=report.somerville_planning_fee_reference;
+  if(cityFees?.basis==='published_fee_schedule_not_parcel_cost'){
+    const feeAmount=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:0,maximumFractionDigits:2});
+    pathCheck('Somerville planning fees, schedule effective '+cityFees.effective_from+': demolition review '+
+      feeAmount(cityFees.demolition_review_usd)+', public notice '+feeAmount(cityFees.public_notice_usd)+
+      ', special permit '+feeAmount(cityFees.special_permit_each_usd)+' each, and hardship variance '+
+      feeAmount(cityFees.hardship_variance_base_each_usd)+' each plus '+feeAmount(cityFees.hardship_variance_per_relief_sqft_usd)+
+      ' per sq ft of relief. Building site plan approval is '+feeAmount(cityFees.building_site_plan_base_usd)+' plus '+
+      feeAmount(cityFees.building_site_plan_per_new_gross_sqft_usd)+' per new gross sq ft ('+
+      feeAmount(cityFees.building_site_plan_master_plan_per_new_gross_sqft_usd)+' if subject to a Master Plan Special Permit). '+
+      'These are separate planning fees, not the building permit or construction cost. None is assigned to this parcel.',
+      [['Dated City planning fee schedule',cityFees.source_url],['Check the City’s latest schedule',cityFees.schedule_index_url]]);
+  }
+  const utility=report.somerville_utility_reference;
+  if(utility?.basis==='city_references_not_site_clearance'){
+    pathCheck('Excavation and additions: Somerville’s site permit rules include moving more than '+
+      utility.soil_trigger_strictly_above_cubic_ft+' cubic feet of soil, adding more than '+
+      utility.roof_trigger_strictly_above_sqft+' sq ft of roof, and changing drainage. Other triggers apply, and work on the same property within '+
+      utility.aggregation_months+' months can be combined. This does not determine which review or fee applies. ',
+      [['City site permit rules',utility.site_permit_rules_url]]);
+    pathCheck('Sewer: compare proposed and existing wastewater flows under the City policy. The City Engineer published '+
+      money(utility.city_engineering_fee_usd_per_added_gpd)+' per added gallon per day effective '+
+      utility.city_engineering_fee_effective_from+'. That rate already accounts for the 4:1 mitigation ratio; do not multiply by four again. '+
+      'Check the current rate and approved flow before budgeting. No sewer charge, reuse of an existing lateral, or available capacity is confirmed. ',
+      [['City sewer policy',utility.sewer_policy_url],['Dated fee analysis',utility.sewer_fee_source_url],['City engineering',utility.engineering_source_url]]);
+    const line=utility.water_inventory_record;
+    if(line){
+      pathCheck('The '+line.inventory_date+' water inventory lists '+line.record_address+
+        ' with '+line.public_line_material+' on the public side and '+line.private_line_material+' on the private side. '+
+        'This one listed service does not establish a rear-building connection, current condition, capacity, or lead-paint status. ',
+        [['City water service inventory',line.source_url]]);
+    }
+  }
+  const parcelEvidence=report.somerville_parcel_evidence;
+  const historicalLayout=$('partialHistoricalLayout');
+  historicalLayout.hidden=true;
+  historicalLayout.replaceChildren();
+  if(parcelEvidence?.kind==='historical_marketing_layout'){
+    historicalLayout.hidden=false;
+    historicalLayout.textContent=parcelEvidence.as_of_year+' listing history: the broker described '+
+      parcelEvidence.main_advertised_units+' units in the main building and '+parcelEvidence.rear_advertised_units+
+      ' in the rear carriage house. This is an advertised historical layout, not proof of current occupancy or lawful units. ';
+    permitLink(historicalLayout,'Historical broker listing',parcelEvidence.source_url);
+  }
+  if(parcelEvidence?.kind==='stamped_appeal_decision'&&parcelEvidence.disposition==='appeal_denied_permits_upheld'){
+    pathCheck('In the stamped decision issued '+parcelEvidence.decision_on+' ('+parcelEvidence.case_id+
+      '), the Zoning Board denied the appeal and upheld City permits '+parcelEvidence.applications.join(' and ')+
+      ' on the approved plans for this cottage. This is not an occupancy certificate, confirmation of completion, or proof that a later appeal was not filed.',
+      [['Stamped City decision: findings and vote',parcelEvidence.source_url]]);
+  }
+  const nearbyCottage=report.nearby_cottage_scope_reference;
+  if(nearbyCottage?.basis==='separate_neighbor_project_scopes_not_subject_estimate'){
+    pathCheck(nearbyCottage.address+' (about '+nearbyCottage.distance_miles.toFixed(2)+' mi away): the City’s new cottage permit declares '+
+      money(nearbyCottage.cottage_permit.declared_usd)+'. A separately issued foundation-only permit declares '+
+      money(nearbyCottage.foundation_permit.declared_usd)+'. Do not add the amounts or treat either as a project budget. '+
+      'The City indexes the cottage occupancy certificate as issued on '+nearbyCottage.cottage_occupancy_index.issued_on+
+      '; that entry does not cover the main building.',
+      [['City cottage permit',nearbyCottage.cottage_permit.source_url],['Separate City foundation permit',nearbyCottage.foundation_permit.source_url],
+      ['Cottage occupancy index',nearbyCottage.cottage_occupancy_index.source_url],['Separate main-building occupancy index',nearbyCottage.main_occupancy_index.source_url]]);
+    pathCheck(nearbyCottage.address+': the Condo Review Board voted for a courtesy permit for the cottage on '+
+      nearbyCottage.condo_board_vote.voted_on+'. The main building had separate votes. The minutes do not verify the unit deed, sale terms or a conversion path for this property. '+
+      nearbyCottage.market_context.note+' Not a pricing comparable for the existing rear building.',
+      [['City Condo Review Board vote',nearbyCottage.condo_board_vote.source_url],['Public listing for size comparison only',nearbyCottage.market_context.source_url]]);
+  }
+  const conversion=report.somerville_conversion_reference;
+  if(conversion?.basis==='city_process_and_dated_fee_reference_not_parcel_cost'){
+    const fee=conversion.relocation_schedule;
+    const refs=[['City conversion amendment',conversion.amendment_url],['City relocation schedule',conversion.relocation_source_url]];
+    const usd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+    let notes='City conversion timing and filing costs: '+usd(conversion.preliminary_application_fee_per_unit_usd)+
+      ' per unit for a preliminary rental or non-rental filing. Most currently rented units have a '+
+      conversion.typical_currently_rented_notice_years+'-year wait; vacant units generally have a '+
+      conversion.vacant_wait_years_if_no_exception+'-year wait from preliminary approval unless an exception applies. '+
+      'Enhanced tenant protections can extend the timetable. Entirely new units follow a separate courtesy-permit process. ';
+    if(fee){
+      notes+='For applications filed on or after '+fee.applications_from+', the published amount when an eligible tenant vacates '+
+        'from '+fee.vacates_from+' through '+fee.vacates_through+' is '+usd(fee.ordinary_per_unit_usd)+' per unit, or '+
+        usd(fee.enhanced_per_unit_usd)+' with enhanced protections. The date the tenant vacates controls; the City adjusts rates annually. ';
+    }else notes+='Check the City schedule for the rate applicable to the actual move-out date. ';
+    notes+='No permit path, property cost, or sellout date is assumed.';
+    pathCheck(notes,refs);
+  }
+  if(report.protected_adu_rules_url)pathCheck(
+    'State-protected accessory dwelling: separate from the local cottage table. Check for one protected unit per qualifying lot and a maximum of 900 sf or half the qualifying principal dwelling’s gross floor area, whichever is less. A duplex or triple-decker is not automatically disqualified. Do not substitute tax-card living area for gross floor area. State protection for creating or renting an ADU does not establish separate sale rights. Do not count separate sale proceeds without verifying the condo or title path. No additional unit is confirmed here.',
+    [['State accessory dwelling rules ↗',report.protected_adu_rules_url]]);
+  const affordable=report.affordable_overlay_screen;
+  if(affordable?.status==='parcel_layer_flag')pathCheck(
+    'Affordable housing: the city parcel layer flags the overlay separately from its overlay polygon layer. Section 8.1 is for projects with all dwelling units affordable; it does not add units or height to a market-rate proposal. Check the applicable text and project eligibility separately from ordinary inclusionary requirements.',
+    [['City parcel layer ↗',affordable.map_url],['Overlay ordinance ↗',affordable.ordinance_url],['2026 amendment ↗',affordable.amendment_url]]);
+  development.hidden=!developmentList.childElementCount;
+  const dimensions=report.assessor_map_dimensions, dimensionsLine=$('partialLotDimensions');
+  dimensionsLine.hidden=!dimensions;
+  if(dimensions){
+    const feet=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+    dimensionsLine.querySelector('span').textContent='Assessor map labels: '+feet.format(dimensions.frontage_label_ft)+' ft street frontage · '+dimensions.side_labels_ft.map(n=>feet.format(n)).join(' and ')+' ft labeled side segments · '+fmt(dimensions.map_area_label_sqft)+' sq ft lot. '+dimensions.shape_note+' These are map labels, not a survey or a verified zoning width, depth, or setback.';
+    const mapLink=dimensionsLine.querySelector('a');
+    mapLink.href=dimensions.source_url;
+    mapLink.textContent=dimensions.source_name+' ↗';
+  }
+  const cOutlines=report.cambridge_mapped_building_outlines, cOutlineLine=$('partialCambridgeOutlines');
+  cOutlineLine.hidden=!cOutlines;
+  if(cOutlines){
+    cOutlineLine.querySelector('span').textContent='Cambridge basemap: '+cOutlines.primary_map_outlines+
+      ' main building outline(s), about '+fmt(cOutlines.primary_overlap_sqft_approx)+
+      ' sq ft inside the mapped lot, excluding '+cOutlines.outbuilding_map_outlines+' mapped outbuilding outline(s). '+
+      (cOutlines.outlines_cross_mapped_boundary?'Some outlines extend beyond the mapped lot line. ':'')+
+      'A map outline does not verify current structures, legal units, open space, or a surveyed site fit.';
+    cOutlineLine.querySelector('a').href=cOutlines.source_url;
+  }
+  const footprints=report.mapped_building_footprints, footprintLine=$('partialFootprints');
+  footprintLine.hidden=!footprints;
+  if(footprints){
+    const count=footprints.footprint_count;
+    footprintLine.querySelector('span').textContent=(count?'City map: '+count+' building footprint(s) mostly within the parcel, approx. '+fmt(footprints.approximate_footprint_sqft)+' sq ft total. ':'')+
+      (footprints.crossing_footprints?'The map also shows outlines crossing the parcel boundary. ':'')+'This does not verify lawful buildings, dwelling units, or floor area.';
+    const placement=footprints.mapped_placement;
+    if(placement?.basis==='municipal_footprints_selected_parcel_screening_only'){
+      const label=footprintLine.querySelector('span');
+      label.append(' On the map, the two outlines are about '+placement.separation_ft_approx+' ft apart.');
+      if(Number.isFinite(placement.nearest_parcel_edge_ft_approx)){
+        label.append(' The closest outline is about '+placement.nearest_parcel_edge_ft_approx+
+          ' ft from the mapped lot line; together they cover about '+placement.footprints_pct_of_mapped_parcel+
+          '% of the mapped parcel. These are not surveyed setbacks or zoning lot coverage.');
+      }else{
+        label.append(' The gap between outlines does not establish a required building separation, surveyed setback, or an encroachment.');
+      }
+    }
+    footprintLine.querySelector('a').href=footprints.source_url;
+  }
+  const cost=report.market_cost_reference, costCard=$('partialCostReference'), costRates=$('partialCostRates');
+  const renovation=report.renovation_permit_reference;
+  const tax=report.cambridge_residential_tax_reference||report.somerville_residential_tax_reference, taxLine=$('partialExistingTaxReference');
+  costCard.hidden=!cost&&!renovation&&!tax;
+  taxLine.hidden=!tax;
+  taxLine.replaceChildren();
+  if(tax){
+    const taxUsd=n=>n.toLocaleString('en-US',{style:'currency',currency:'USD'});
+    taxLine.textContent=(tax.historical?'Historical benchmark, not the current rate. ':'')+'FY'+tax.fiscal_year+' existing-property tax reference: '+taxUsd(tax.annual_base_tax_usd)+
+      ' per year ('+taxUsd(tax.monthly_equivalent_usd)+' monthly equivalent) from an assessed value of '+
+      money(tax.assessed_value_usd)+' at '+taxUsd(tax.rate_per_thousand_usd)+' per $1,000. Before exemptions, surcharges, or future reassessment. This is not a tax bill or a redevelopment budget. ';
+    permitLink(taxLine,tax.historical?'Somerville assessor card':'Cambridge assessment data',tax.assessment_source_url);
+    permitLink(taxLine,tax.historical?'Somerville FY2026 tax rate':'Cambridge tax rates',tax.rate_source_url);
+  }
+  costCard.open=false;
+  costRates.replaceChildren();
+  $('partialCostSource').replaceChildren();
+  const costParking=$('partialCostParking'),costFees=$('partialCostFees'),nearbyBuild=$('partialNearbyNewBuild');
+  costParking.replaceChildren();costFees.replaceChildren();nearbyBuild.replaceChildren();
+  costParking.hidden=true;costFees.hidden=true;nearbyBuild.hidden=true;
+  $('partialNewConstruction').hidden=!cost;
+  if(cost){
+    $('partialCostContext').textContent='Citywide new-construction study published '+cost.published+
+      ' (developer interviews '+cost.interview_period+'). These are separate prototypes, not a range, a current bid, or a budget for this property. Do not use them for a gut renovation.';
+    for(const rate of cost.hard_cost_per_sqft){
+      const li=document.createElement('li');
+      li.textContent=rate.type+': '+money(rate.usd)+' per sq ft in hard costs.';
+      costRates.append(li);
+    }
+    $('partialCostSoft').textContent='Study assumption for soft costs: '+cost.soft_cost_pct_of_hard+'% of hard costs.';
+    permitLink($('partialCostSource'),cost.source_name,cost.source_url);
+    if(cost.parking_cost_per_space?.length){
+      costParking.hidden=false;
+      costParking.textContent='Separate study inputs per parking space: '+
+        cost.parking_cost_per_space.map(row=>row.type+' '+money(row.usd)).join(' · ')+
+        '. These do not show whether parking fits or is required.';
+    }
+    const permit=cost.nearby_permit_reference;
+    if(permit?.basis==='nearby_permit_declared_cost_not_subject_estimate'){
+      nearbyBuild.hidden=false;
+      nearbyBuild.textContent=permit.address+' (about '+permit.distance_miles.toFixed(2)+' mi away): '+
+        permit.dwellings+' units, '+permit.stories+' stories, '+fmt(permit.gross_sqft)+' gross sq ft. '+
+        permit.scope+' The June 2026 new-build permit declares '+money(permit.construction_declared_usd)+
+        '; a separate demolition permit declares '+money(permit.demolition_declared_usd)+
+        '. Do not add these figures or assume final costs or a price for this property. ';
+      permitLink(nearbyBuild,'City new-build permit '+permit.new_build_permit_id,permit.construction_url);
+      permitLink(nearbyBuild,'Separate City demolition permit',permit.demolition_url);
+    }
+    const fee=cost.building_fee_reference;
+    if(fee){
+      costFees.hidden=false;
+      costFees.textContent='Published City building permit fee: '+money(fee.standard_per_started_thousand_usd)+
+        ' per $1,000 of declared construction cost, rounding up any partial $1,000; '+money(fee.minimum_usd)+
+        ' minimum. The rate is '+money(fee.small_residential_per_started_thousand_usd)+
+        ' for residential buildings with up to '+fee.small_residential_max_units+
+        ' units. Residential occupancy certificates are '+money(fee.residential_occupancy_first_unit_usd)+
+        ' for the first unit plus '+money(fee.residential_occupancy_each_additional_unit_usd)+
+        ' for each additional unit. These are separate fee rules, not a total or an amount to add on top of all study soft costs. ';
+      permitLink(costFees,'City building fee schedule',fee.source_url);
+    }
+  }
+  $('partialRenovationReference').hidden=!renovation;
+  const renovationList=$('partialRenovationList'), renovationSource=$('partialRenovationSource');
+  renovationList.replaceChildren();
+  renovationSource.replaceChildren();
+  const renovationNotice=$('partialRenovationNotice');
+  renovationNotice.hidden=!renovation?.notice;
+  renovationNotice.textContent=renovation?.notice||'';
+  if(renovation){
+    for(const project of renovation.projects){
+      const li=document.createElement('li');
+      li.textContent=project.address+' ('+project.year+'): '+money(project.usd)+' · '+project.scope+'.';
+      if(Number.isFinite(project.distance_miles)) li.append(' About '+
+        new Intl.NumberFormat(undefined,{maximumFractionDigits:2}).format(project.distance_miles)+' mi from this parcel.');
+      if(project.scope_limit) li.append(' '+project.scope_limit);
+      if(project.permit_id&&project.permit_source_url) permitLink(li,
+        'City permit '+project.permit_id+' (issued '+project.issued_on+')',project.permit_source_url);
+      renovationList.append(li);
+    }
+    permitLink(renovationSource,renovation.source_name,renovation.source_url);
+  }
+  const mixedScope=cost?.mixed_scope_permit_reference, mixedScopeSlot=$('partialMixedScopeReference');
+  mixedScopeSlot.replaceChildren();
+  mixedScopeSlot.hidden=mixedScope?.basis!=='related_historical_permit_scopes_not_subject_estimate';
+  if(!mixedScopeSlot.hidden){
+    const title=document.createElement('h3'),intro=document.createElement('p'), list=document.createElement('ul'),
+      indexNotice=document.createElement('p');
+    title.textContent='One nearby project: renovation and new construction';
+    intro.textContent=mixedScope.address+' · about '+mixedScope.distance_miles_approx+' mi away. '+mixedScope.cost_notice+' ';
+    permitLink(intro,'City-filed design scope',mixedScope.plan_source_url);
+    for(const row of mixedScope.scopes){
+      const item=document.createElement('li'),occupancy=document.createElement('div');
+      const filed=row.permit.filed_address===row.address?'':' (permit filed under '+row.permit.filed_address+')';
+      item.textContent=row.address+' · '+row.scope+filed+'. June 2022 declaration: '+money(row.permit.declared_usd)+'. ';
+      permitLink(item,'Building permit '+row.permit.id,row.permit.source_url);
+      const occ=row.occupancy_index;
+      occupancy.textContent='Separate City occupancy index '+occ.issued_on+' cites '+occ.recorded_permit_reference+
+        (occ.link_status==='conflicting_scope_reference'?'; permit scope does not match this address. ':'. ');
+      permitLink(occupancy,'Occupancy index '+occ.id,occ.source_url);
+      item.append(occupancy);list.append(item);
+    }
+    indexNotice.textContent=mixedScope.index_notice;
+    mixedScopeSlot.append(title,intro,list,indexNotice);
+  }
+  const permitLeadSlot=$('partialCambridgeNewBuildLeads');
+  permitLeadSlot.replaceChildren();
+  if(cost&&record?.match==='verified_address'&&record.source==='Cambridge municipal address and parcel GIS'){
+    const details=document.createElement('details'), summary=document.createElement('summary'), list=document.createElement('div'),
+      note=document.createElement('p');
+    summary.textContent='Search nearby small-project permit declarations';
+    note.textContent='Issued Cambridge new-build records within ½ mile: 6–12 units and 7,000–12,000 gross sq ft. These are applicant declarations, not comparable sales, bids, actual costs, or inputs to this property’s budget.';
+    details.append(summary,note,list);permitLeadSlot.append(details);
+    let loaded=false, active=false;
+    details.addEventListener('toggle',async ()=>{
+      if(!details.open||loaded||active)return;
+      active=true;list.textContent='Checking the Cambridge permit index…';
+      try{
+        const params=new URLSearchParams({address:record.assessor_site_address.split(',')[0],parcel:record.parcel_number});
+        const response=await jsonResponse('/api/cambridge/nearby-new-builds?'+params);
+        if(!details.isConnected)return;
+        if(response.status!=='research_only'||response.parcel_number!==record.parcel_number||!Array.isArray(response.entries))throw new Error('City index unavailable');
+        loaded=true;list.replaceChildren();
+        const rows=response.entries.filter(row=>row.permit_id!==cost.nearby_permit_reference?.new_build_permit_id);
+        if(!rows.length){
+          list.textContent=response.entries.length?'No additional exact matches in this search.':'No exact matches found in this search. Index coverage may be incomplete.';
+        }
+        for(const row of rows){
+          const line=document.createElement('p');
+          line.textContent=row.address+' · '+row.distance_miles.toFixed(2)+' mi · '+row.stories+' stories · '+row.dwellings+
+            ' units · '+fmt(row.gross_sqft)+' reported gross sq ft · '+money(row.construction_declared_usd)+
+            ' declared construction cost · issued '+row.issued_on+'. ';
+          permitLink(line,'Cambridge permit '+row.permit_id,row.source_url);list.append(line);
+        }
+      }catch(error){
+        if(details.isConnected)list.textContent='The City permit index did not load. Close and reopen to try again.';
+      }finally{active=false;}
+    });
+  }
+  renderStateTransferHistory($('partialTransferHistory'),report.state_transfer_history);
+  const market=report.as_is_market_range, value=$('partialValue');
+  const cityAreas=report.cambridge_assessor_areas, cityAreaLine=$('partialCambridgeAreas');
+  cityAreaLine.replaceChildren();
+  cityAreaLine.hidden=!cityAreas;
+  if(cityAreas){
+    let measurements=[fmt(cityAreas.assessor_living_sqft)+' sf reported living area'];
+    if(cityAreas.assessor_finished_basement_gross_sqft!=null)
+      measurements.push(fmt(cityAreas.assessor_finished_basement_gross_sqft)+' sf reported gross finished basement area');
+    if(cityAreas.assessor_unfinished_basement_gross_sqft!=null)
+      measurements.push(fmt(cityAreas.assessor_unfinished_basement_gross_sqft)+' sf reported gross unfinished basement area');
+    cityAreaLine.textContent='Cambridge FY '+cityAreas.fiscal_year+' assessor: '+measurements.join(' · ')+
+      '. Do not add these figures together or use them as zoning floor area, sellable area, or proof of lawful occupancy. ';
+    permitLink(cityAreaLine,'City assessor data',cityAreas.source_url);
+  }
+  const buildingCard=report.assessor_building_card, assessList=$('partialAssessorBuildingList'), assessSource=$('partialAssessorBuildingSource');
+  $('partialAssessorBuildings').hidden=!buildingCard;
+  $('partialAssessorBuildings').open=false;
+  assessList.replaceChildren();
+  assessSource.replaceChildren();
+  const totals=buildingCard?.reported_totals, totalLine=$('partialAssessorBuildingTotals');
+  totalLine.hidden=!totals;
+  totalLine.textContent=totals?'Tax card totals across all buildings: '+fmt(totals.living_sqft)+' sq ft living area, '+fmt(totals.reported_beds)+' bedrooms, '+fmt(totals.reported_full_baths)+' full and '+fmt(totals.reported_half_baths)+' half baths.':'';
+  if(buildingCard){
+    for(const b of buildingCard.buildings){
+      const li=document.createElement('li');
+      li.textContent='Building '+b.number+' · '+fmt(b.living_sqft)+' sq ft of reported living area · assessor occupancy field: '+b.reported_occupancy+(b.reported_year?' · reported built '+b.reported_year:'');
+      assessList.append(li);
+    }
+    permitLink(assessSource,'City assessor property card ↗',buildingCard.source_url);
+  }
+  const wholeParcelReview=report.whole_parcel_sales_review_needed;
+  value.hidden=!market&&!wholeParcelReview;
+  value.textContent=market?'As-is estimate: '+money(market.low)+' to '+money(market.high)+' from '+market.comp_count+' deed-verified comparable sales. Not an appraisal.':wholeParcelReview?'As-is value withheld: sales must be matched against all buildings on this parcel, not just the primary building.':'';
+  const wholeScreen=report.whole_parcel_sales_screen;
+  if(wholeParcelReview&&wholeScreen?.status==='checked'){
+    value.append(' The city index returned '+wholeScreen.indexed_leads+' recent sale lead(s) classified as multiple houses within '+
+      wholeScreen.radius_miles+' mile. This is one index, not a complete sales history. ');
+    const closest=wholeScreen.nearest_exclusion;
+    if(closest?.reason==='outside_living_area_tolerance'){
+      value.append(closest.address+' ('+closest.distance_miles+' mi) was excluded: its combined assessor living area is '+
+        Math.abs(closest.living_area_difference_pct)+'% '+(closest.living_area_difference_pct>0?'larger':'smaller')+
+        ', outside the 15% band. ');
+      permitLink(value,'City assessor card',closest.source_url);
+    }
+    const leads=wholeScreen.matching_leads||[];
+    if(leads.length){
+      value.append(' '+leads.length+' possible whole-property match(es) still need deed and condition review. ');
+      for(const lead of leads){
+        permitLink(value,lead.address+' ('+lead.distance_miles+' mi) · assessor card',lead.source_url);
+      }
+    }
+    permitLink(value,'City sales index',wholeScreen.source_url);
+  }
+  if(wholeParcelReview&&record?.match==='verified_address'&&record.parcel_number&&record.assessor_site_address){
+    const details=document.createElement('details'), summary=document.createElement('summary');
+    summary.textContent='Nearby multifamily sales for context';details.append(summary);
+    const note=document.createElement('p');
+    note.textContent='These sale leads match the general size but have one assessor-reported building. They are not direct matches for the full property and do not set its value. Where shown, the recorded amount matches the Registry index; deed terms, sale-date condition, and arm’s-length status are not confirmed.';
+    details.append(note);
+    const data=document.createElement('div');details.append(data);
+    let loaded=false, active=false;
+    details.addEventListener('toggle',async ()=>{
+      if(!details.open||active||loaded) return;
+      active=true;data.textContent='Checking nearby city records…';
+      const params=new URLSearchParams({address:record.assessor_site_address.split(',')[0],parcel:record.parcel_number});
+      try{
+        const context=await jsonResponse('/api/somerville/nearby-multifamily?'+params);
+        if(!details.isConnected)return;
+        if(context.status!=='checked') throw new Error('Source unavailable');
+        loaded=true;
+        data.textContent=context.entries.length?'Showing checked records within '+context.radius_miles+' mile.':
+          context.card_review_incomplete?'No displayable matches from the available cards. Some records could not be reviewed.':
+          'No size-matched records surfaced in the checked half-mile screen.';
+        if(context.entries.length&&context.card_review_incomplete) data.append(' Some other cards could not be reviewed.');
+        for(const row of context.entries){
+          const item=document.createElement('p');
+          item.textContent=row.address+' · '+row.distance_miles+' mi · '+row.assessor_class+' · '+
+            fmt(row.assessor_living_sqft)+' living sf · '+fmt(row.mapped_lot_sqft_approx)+' approximate lot sf · '+
+            row.beds_reported+' beds · '+row.full_baths_reported+' full / '+row.half_baths_reported+' half baths · '+
+            row.assessor_sale_date+' · Book '+row.book+', page '+row.page+'. ';
+          permitLink(item,'City assessor card',row.source_url);
+          const deed=row.context_deed;
+          if(deed?.status==='index_matched'){
+            item.append(' · '+money(deed.consideration)+' recorded consideration (index) · ');
+            permitLink(item,'Middlesex South Registry index',deed.source_url);
+          }
+          data.append(item);
+        }
+      }catch(error){
+        if(details.isConnected)data.textContent='City records did not load. Close and reopen to try again.';
+      }finally{active=false;}
+    });
+    value.append(details);
+  }
+  const condoResearch=$('partialCambridgeCondoResearch');
+  condoResearch.replaceChildren();
+  if(report.cambridge_condo_research_available&&record?.match==='verified_address'&&record.assessor_site_address&&record.parcel_number){
+    const details=document.createElement('details'), summary=document.createElement('summary'), data=document.createElement('div'), note=document.createElement('p');
+    details.className='small';summary.textContent='Nearby condo sale records to verify';
+    note.textContent='Search sizes come from the Hunting Street concept, not an approved program. These City assessor records are leads, not verified comparables. Building condition, sale terms, legal restrictions, and measured area still need checking. No prices are used.';
+    details.append(summary,note,data);condoResearch.append(details);
+    let loaded=false, active=false;
+    details.addEventListener('toggle',async ()=>{
+      if(!details.open||loaded||active)return;
+      active=true;data.textContent='Checking the City assessor snapshot…';
+      try{
+        const params=new URLSearchParams({address:record.assessor_site_address.split(',')[0],parcel:record.parcel_number});
+        const result=await jsonResponse('/api/cambridge/nearby-condo-research?'+params);
+        if(!details.isConnected)return;
+        if(result.status!=='research_only'||result.parcel_number!==record.parcel_number)throw new Error('City research unavailable');
+        loaded=true;data.replaceChildren();
+        const vintage=result.assessor_snapshot_vintage;
+        const timing=document.createElement('p');data.append(timing);
+        if(vintage?.fiscal_year===2027&&/^\d{4}-\d{2}-\d{2}$/.test(vintage.citywide_latest_reported_date??'')){
+          timing.textContent='Newest reported sale date in the citywide FY2027 condo snapshot for sales of $100,000 or more: '+
+            vintage.citywide_latest_reported_date+'. This is not a live closing feed; newer sales may be missing. ';
+          permitLink(timing,'City snapshot date query',vintage.source_url);
+        }else{
+          timing.textContent='This City assessor snapshot is not a live closing feed; newer sales may be missing.';
+        }
+        for(const group of result.groups){
+          const title=document.createElement('h3');
+          title.textContent=group.beds+'-bedroom · '+fmt(group.example_living_sqft)+' sq ft search';
+          const context=document.createElement('p');data.append(title,context);
+          if(group.status!=='assessor_leads_only'){
+            context.textContent='City records unavailable or incomplete for this size.';continue;
+          }
+          context.textContent=group.distinct_parent_parcels+' matching parent parcel(s) within '+group.radius_miles+
+            ' mi in the City snapshot. Showing up to four, one per project for this size. City-linked new construction is shown first when found. Records can repeat across sizes.';
+          const list=document.createElement('ul');data.append(list);
+          for(const r of group.records){
+            const row=document.createElement('li');
+            row.textContent=[r.address+' · Unit '+r.unit,r.distance_miles+' mi',fmt(r.assessor_living_sqft)+' assessor living sq ft',
+              Number.isInteger(r.full_baths)?r.full_baths+' full / '+(r.half_baths??'unknown')+' half baths':null,
+              r.assessor_sale_date+' City-reported date','Book '+r.book+', page '+r.page+' (City reference)'].filter(Boolean).join(' · ')+' ';
+            permitLink(row,'City assessor row',r.assessor_record_url);
+            const stateSale=r.la3_sale_context;
+            if(stateSale?.status==='no_non_arm_length_flag_reported'){
+              const evidence=document.createElement('div');
+              evidence.textContent='The Massachusetts transfer record agrees on the unit and sale date, with no non-arm’s-length flag reported. Deed terms and comparable fit still need review. ';
+              permitLink(evidence,'Massachusetts DLS transfer search',stateSale.source_url);row.append(evidence);
+            }
+            const project=r.city_new_construction_context;
+            if(project?.status==='city_indexes_linked'){
+              const evidence=document.createElement('div');
+              const scope=project.certificate_scope==='entire_building'?'entire building':'floors/units';
+              evidence.textContent='City indexes show new construction and a '+scope+' occupancy entry dated '+
+                project.certificate_issue_date+'. Not a signed certificate or a verified comparable. ';
+              permitLink(evidence,'City housing project',project.project_source_url);
+              permitLink(evidence,'City occupancy index',project.occupancy_source_url);row.append(evidence);
+            }
+            const parking=r.city_parking_hearing_context;
+            if(parking?.status==='hearing_context_only'){
+              const detail=document.createElement('div');
+              detail.textContent='Cambridge’s zoning board voted to allow one project parking space. A plan labels it Unit 1, but the hearing testimony assigns it to the third-floor home. The recorded allocation is unresolved. ';
+              permitLink(detail,parking.original_case+' initial vote',parking.original_source_url);
+              permitLink(detail,'Conflicting plan label',parking.plan_label_conflict_url);
+              permitLink(detail,'Parking testimony',parking.parking_testimony_url);
+              permitLink(detail,parking.amended_case+' amended vote',parking.amended_vote_url);
+              row.append(detail);
+            }
+            const mixed=r.mixed_use_hearing_context;
+            if(mixed?.status==='mixed_use_hearing_context_only'){
+              const detail=document.createElement('div');
+              detail.textContent='This is a mixed-use project, not a residential-only match. The City voted on a seventh home and elevator; separate state accessibility relief carried disclosure and plan conditions. The records do not confirm Unit 3’s deeded parking, final floor area, or sale terms. ';
+              permitLink(detail,'City zoning vote',mixed.zoning_vote_url);
+              permitLink(detail,'State accessibility vote',mixed.state_hearing_url);
+              row.append(detail);
+            }
+            const historic=r.historical_transfer_context;
+            if(historic?.status==='older_assessor_transfer'){
+              const note=document.createElement('div');
+              note.textContent='An earlier City snapshot also reports a transfer on '+historic.prior_date_reported+
+                ' (Book '+historic.prior_book+', page '+historic.prior_page+'). Do not treat the recent sale as a first sale of new construction without deed review. ';
+              permitLink(note,'Prior City assessment snapshots',historic.source_url);row.append(note);
+            }
+            const covenant=r.inclusionary_project_context;
+            if(covenant?.status==='known_project_covenant_only'){
+              const note=document.createElement('div');
+              note.textContent='City records identify an affordability covenant for this project. They do not say whether this unit is restricted or market-rate. ';
+              permitLink(note,'City project covenant status',covenant.source_url);row.append(note);
+            }
+            list.append(row);
+          }
+          if(group.reviewed_renovation_references?.length){
+            const heading=document.createElement('h4');
+            heading.textContent='Additional renovation leads (up to 0.5 mi)';
+            data.append(heading);
+            for(const r of group.reviewed_renovation_references){
+              const scope=r.city_renovation_context;
+              if(scope?.status!=='reviewed_renovation_reference_only')continue;
+              const row=document.createElement('p');
+              row.textContent=r.address+' · Unit '+r.unit+' · '+r.distance_miles+' mi · '+
+                fmt(r.assessor_living_sqft)+' City living sq ft. City records at '+scope.permit_alias+
+                ' show a gut renovation of an existing building and a whole-building occupancy index entry on '+
+                scope.whole_building_index_date+'. Not ground-up construction. A later building permit mentions water damage but does not identify this unit. Sale terms, restrictions and recorded area still need review. ';
+              permitLink(row,'City unit card',scope.unit_card_url);
+              permitLink(row,'City renovation permit',scope.alteration_source_url);
+              permitLink(row,'City occupancy entry',scope.occupancy_source_url);
+              permitLink(row,'Later building permit',scope.later_work_source_url);
+              data.append(row);
+            }
+          }
+        }
+        for(const lead of (result.independent_state_transfer_leads||[])){
+          if(lead.status!=='municipal_assessor_date_differs')continue;
+          const line=document.createElement('p');
+          line.textContent=lead.reported_address+' · Unit '+lead.unit+
+            ': Massachusetts separately reports a transfer on '+lead.sale_date+
+            '. The City assessor shows a different transfer. The exact deed and unit area still need review; not used for pricing. ';
+          permitLink(line,'Massachusetts DLS transfer search',lead.source_url);data.append(line);
+        }
+        permitLink(data,'City FY2027 assessor snapshot',result.source_url);
+      }catch(error){
+        if(details.isConnected)data.textContent='City research did not load. Close and reopen to try again.';
+      }finally{active=false;}
+    });
+  }
+  const saleList=$('partialSaleList'), sales=market?.sale_references||[];
+  saleList.replaceChildren();
+  $('partialSales').hidden=!sales.length;
+  $('partialSales').open=false;
+  for(const sale of sales){
+    const li=document.createElement('li');
+    li.textContent=[sale.address, money(sale.consideration), sale.recorded_date,
+      sale.book&&sale.page?'Book '+sale.book+', page '+sale.page:null,sale.office].filter(Boolean).join(' · ');
+    saleList.append(li);
+  }
+  choices.replaceChildren();
+  for(const candidate of candidates){
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='secondary';
+    button.textContent=candidate.address+' · Parcel '+candidate.parcel_number;
+    button.onclick=()=>lookup(candidate.parcel_number);
+    const row=document.createElement('p');
+    row.append(button);
+    choices.append(row);
+  }
+  checks.replaceChildren();
+  for(const label of remaining){
+    const li=document.createElement('li');
+    li.textContent=label;
+    checks.append(li);
+  }
+  const checkSources=$('partialCheckSources');
+  checkSources.replaceChildren();
+  permitLink(checkSources,'Official city building and permit records',report.existing_use_lookup_url);
+  $('partialChecks').hidden=!remaining.length;
+  $('partialChecks').open=false;
+  card.hidden=!record&&!candidates.length&&!remaining.length;
+  if(!card.hidden)title.focus();
+}
 async function lookup(selectedPid=null) {
   const button=$('go'), input=$('address'), status=$('status');
   if(button.disabled) return;
@@ -708,7 +1982,8 @@ async function lookup(selectedPid=null) {
   button.textContent='Searching…';
   input.readOnly=true;
   status.textContent='Checking public property records…';
-  if(!selectedPid) $('results').classList.add('hide');
+  $('results').classList.add('hide');
+  $('partialReport').hidden=true;
   const slow=setTimeout(()=>{
     status.textContent='Still checking parcel and zoning sources. This can take up to a minute.';
   },7000);
@@ -720,7 +1995,8 @@ async function lookup(selectedPid=null) {
       $('results').classList.add('hide');
       $('intro').classList.remove('hide');
       document.body.classList.remove('has-results');
-      status.textContent=report.message||'Research is still running. No property details are shown until every required check is complete.';
+      status.textContent=report.message||'The development report is not ready. Unverified estimates are not shown.';
+      renderPartial(report);
     } else render(report);
   } catch(error) {
     status.textContent=controller.signal.aborted?'The lookup took too long. Try the address again.':error.message;

@@ -1,0 +1,44 @@
+[
+  {
+    "municipality": "Cambridge", "parcel": "36-13", "la3_parcel": "36__13_",
+    "civic": "21-23 Hunting St", "verified_aliases": ["21 Hunting St", "23 Hunting St"],
+    "sale_date": "2025-10-24", "sale_price": 2465209,
+    "use_code": "109", "nal_code": "U", "fiscal_years": [2027], "checked_on": "2026-12-05"
+  },
+  {
+    "municipality": "Somerville", "parcel": "17-A-6", "la3_parcel": "17_A_6_",
+    "civic": "9 Gorham St", "verified_aliases": [],
+    "sale_date": "2022-07-29", "sale_price": 1650000,
+    "use_code": "109", "nal_code": "", "fiscal_years": [2024, 2025], "checked_on": "2026-12-05"
+  },
+  {
+    "municipality": "Cambridge", "parcel": "36-116-3", "la3_parcel": "36__116_3",
+    "civic": "747 Cambridge St", "verified_aliases": [], "unit": "3",
+    "sale_date": "2025-12-02", "sale_price": 1195000,
+    "use_code": "102", "nal_code": "", "fiscal_years": [2027], "checked_on": "2026-12-05"
+  },
+  {
+    "municipality": "Cambridge", "parcel": "36-14-2", "la3_parcel": "36__14_2",
+    "civic": "145 Willow St", "verified_aliases": [], "unit": "2",
+    "sale_date": "2025-01-31", "sale_price": 1100000,
+    "use_code": "102", "nal_code": "", "fiscal_years": [2027], "checked_on": "2026-12-05"
+  },
+  {
+    "municipality": "Cambridge", "parcel": "40-44-3", "la3_parcel": "40__44_3",
+    "civic": "52 Plymouth St", "verified_aliases": [], "unit": "3",
+    "sale_date": "2025-04-23", "sale_price": 990000,
+    "use_code": "102", "nal_code": "", "fiscal_years": [2027], "checked_on": "2026-12-05"
+  },
+  {
+    "municipality": "Cambridge", "parcel": "36-14-1", "la3_parcel": "36__14_1",
+    "civic": "145 Willow St", "verified_aliases": [], "unit": "1",
+    "sale_date": "2024-04-05", "sale_price": 1050000,
+    "use_code": "102", "nal_code": "", "fiscal_years": [2026], "checked_on": "2026-12-05"
+  },
+  {
+    "municipality": "Cambridge", "parcel": "36-22-1", "la3_parcel": "36__22_1",
+    "civic": "119 Willow St", "verified_aliases": [], "unit": "1",
+    "sale_date": "2024-04-01", "sale_price": 750000,
+    "use_code": "102", "nal_code": "", "fiscal_years": [2026], "checked_on": "2026-12-05"
+  }
+]

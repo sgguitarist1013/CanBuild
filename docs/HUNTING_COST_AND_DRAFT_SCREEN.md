@@ -1,0 +1,27 @@
+# 21–23 Hunting Street: local cost benchmark and draft zoning stress test
+
+December 4, 2026. **Research only.** This does not change the prevailing zoning shown by PlotDocket, verify architectural fit, or unblock the developer comparison. The tested 56 × 40.5 foot map rectangle gives 9,072 geometric square feet on four equal floors. It is neither surveyed construction area nor an ordinance GFA determination. See the [floor-by-floor test](HUNTING_FLOOR_AREA_SCREEN.md).
+
+## Construction basis, not a subject budget
+
+Cambridge commissioned the [September 2026 RKG study, pp. 39–40, Table 27](https://www.cambridgema.gov/-/media/files/cdd/housing/inclusionary/cambridgeinclusionaryhousingstudy2026.pdf#page=40). Interviews informed $320 per construction square foot for wood frame, modeled for one to four stories, and a central soft-cost rate of 15% of hard costs. The study describes a reported 10–20% soft-cost range. At constant $320 hard per square foot, the map shell as a proxy yields:
+
+| Hard costs | Soft-cost input | Soft costs | Hard and soft subtotal |
+| ---: | ---: | ---: | ---: |
+| $2,903,040 | 10% | $290,304 | $3,193,344 |
+| $2,903,040 | 15% | $435,456 | $3,338,496 |
+| $2,903,040 | 20% | $580,608 | $3,483,648 |
+
+These are study sensitivities, not contractor bids or bounds on actual cost. At the central rate, 100 further construction square feet changes the benchmark by $36,800. Design and engineering already fall in the study's soft-cost category; do not double count them. Land, demolition and site-specific scope, flood measures, utility work, parking, contingency, financing and carry, and transaction costs still need separate reconciliation. The [51 Porter](https://data.cambridgema.gov/resource/9qm7-wbdc.json?%24where=id%3D%271213857%27) and [307 Columbia](https://data.cambridgema.gov/resource/9qm7-wbdc.json?%24where=id%3D%271202812%27) declarations remain separate evidence, not actual costs or directly comparable scopes. Do not use the study's policy shorthand to change the enacted 10 dwelling units **or** 10,000 gross residential square feet inclusive threshold.
+
+## Proposed C-1 dimensions, not current law
+
+The [December 7 City Council packet](https://cambridgema.primegov.com/Portal/Meeting?meetingTemplateId=13925), item 8, CMA 2026-335, contains a [December 3 staff memo](https://cambridgema.primegov.com/api/compilemeetingattachmenthistory/historyattachment/?historyId=126ceb7a-afc3-4e56-a44d-66be4a02d72c) and [proposed Part 1 text, pp. 20–22](https://cambridgema.primegov.com/api/compilemeetingattachmenthistory/historyattachment/?historyId=460dec2e-f1ea-40d8-a856-af718a34e4f1). The ordinary residential row at no more than 1,800 residential zoning GFA per dwelling would allow up to four stories and 45 ft with base setbacks of 10 ft front, 15 ft rear and 7.5 ft on each side. The ratio uses residential GFA, not lot area; the 9,072-sf shell proxy divided by 8 or 9 gives 1,134 or 1,008, not verified zoning GFA. Above 1,800, a distinct proposed row uses three stories and larger setbacks. No proposed unit count should be inferred from these ratios.
+
+The original mapped rectangle has front/rear/side clearances of about 15.64 / 5.52 / 6.42 and 6.30 ft. It misses the proposed rear requirement by 9.48 ft and both unmodified side requirements. The draft permits specific modifications, including for pre-existing narrow lots and paired yards, but the required facts and survey are not established. Do not infer preservation eligibility, relief, passage, or grandfathering. The draft also changes how below-grade habitable space is counted, so no basement space was included in this concept.
+
+The ordinary draft row calls for 30% total, 10% private and 20% permeable open space. At the 4,262.6-sf GIS proxy, these are about 1,279, 426 and 853 sf; qualifying at-grade private space must be provided on lots of at least 4,000 sf, subject to the detailed rules. At the 4,410-sf assessor figure the corresponding areas would be 1,323, 441 and 882 sf. Uncovered land is not automatically qualifying private or permeable space. Site classification, grading, access and independent design remain open.
+
+## Recomputed map-only alternative under the draft base setbacks
+
+Using Cambridge FY27 parcel **36-13 / F_766637_2961365**, orient the ground-scaled polygon to the frontage as in the original map screen. Subtract the required line buffers (10 front, 7.5 at each side, 15 rear) from the polygon. The resulting unmodified footprint region is about **1,986 sq ft**, before exclusions; repeating the entire region on four levels would give about **7,946 geometric gross sq ft**. This is an upper bound only for this particular model of four floors each confined to that polygon, not a statutory cap. On an exhaustive one-foot grid of same-orientation rectangles, a 52 × 35 ft rectangle fits, with about 10.84 ft front, 15.82 ft rear and 8.4 ft on each side. This gives **7,280 geometric gross sq ft** across four equal floors, about 1,792 less than the earlier rectangle. It leaves a ceiling of 220 non-unit sq ft on a floor containing two 700 and 900 sq ft net units, and cannot fit three 650 net units on one floor even before walls and core at those sizes. This does not rule out other layouts, qualified modifications or approved projects. Do not assign a unit count, budget or sellout to it. A survey, legal applicability, tested circulation and remaining site constraints still come first.

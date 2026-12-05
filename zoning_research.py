@@ -362,7 +362,7 @@ class ResearchCache:
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(row["checked_at"])).total_seconds()
         return 0 <= age < (RETRY_SECONDS if row["refresh_failed"] else RECHECK_SECONDS)
 
-    async def search(self, city, district, registered_url, section_urls=()):
+    async def search(self, city, district, registered_url, section_urls=(), *, wait_seconds=16):
         city, district = city.upper(), clean(district or "").upper()[:100]
         if city not in WEBSITES:
             return None
@@ -384,7 +384,8 @@ class ResearchCache:
 
             task.add_done_callback(clear)
         try:
-            async with asyncio.timeout(16):
+            # The caller can stop waiting without cancelling the shared refresh.
+            async with asyncio.timeout(wait_seconds):
                 row = await asyncio.shield(task)
             return public_report(row, "on demand")
         except (TimeoutError, sqlite3.Error):

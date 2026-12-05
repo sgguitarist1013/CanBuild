@@ -24,12 +24,13 @@ def test_development_zoning_rollout_is_explicit():
     assert sum(data['base_map_counts'].values()) == 351
     assert by_city['ARLINGTON']['base_map_status'] == 'municipal_snapshot'
     assert by_city['NEWTON']['base_zoning_connected'] and by_city['WORCESTER']['base_zoning_connected']
-    assert by_city['LOWELL']['base_map_status'] == 'historical_reference'
-    assert not by_city['LOWELL']['base_zoning_connected']
+    assert by_city['LOWELL']['base_map_status'] == 'municipal_snapshot'
+    assert by_city['LOWELL']['base_zoning_connected']
+    assert by_city['DRACUT']['base_map_status'] == 'historical_reference'
     assert len(by_city['NORTHAMPTON']['smart_growth_inventory']['district_names']) == 2
     assert 'parcel coverage not evaluated' in by_city['NORTHAMPTON']['smart_growth_inventory']['scope']
     assert by_city['CHELSEA']['base_zoning_connected']
-    assert not by_city['WATERTOWN']['base_zoning_connected']
+    assert by_city['WATERTOWN']['base_zoning_connected']
     assert by_city['WATERTOWN']['multifamily_screen_source'].startswith('https://www.mass.gov/')
 
 
@@ -70,3 +71,23 @@ def test_monitoring_scrubs_search_data():
     from monitoring import scrub_event
     assert scrub_event({"request": {"query_string": "address=private"}, "user": {},
                         "breadcrumbs": [], "exception": {"values": []}}, {}) == {"exception": {"values": []}}
+
+
+def test_non_browser_inline_javascript_syntax():
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    from bs4 import BeautifulSoup
+    import pytest
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node is not installed; the Chromium suite still checks the UI")
+    index = Path(__file__).resolve().parents[1] / "static/index.html"
+    scripts = BeautifulSoup(index.read_text(), "html.parser").find_all("script", src=False)
+    inline = [s.get_text() for s in scripts if not s.get("type") or s.get("type") == "text/javascript"]
+    assert any("renderPartial" in code for code in inline)
+    for code in inline:
+        result = subprocess.run([node, "--check", "-"], input=code, text=True, capture_output=True, timeout=10)
+        assert result.returncode == 0, result.stderr

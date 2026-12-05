@@ -49,6 +49,17 @@ def test_registry_queue_deduplicates_and_resolves_seeded_matches(tmp_path):
     assert [row["address"] for row in pending] == ["1 Unchecked St"]
 
 
+def test_truncated_source_does_not_publish_median_after_deed_filter(monkeypatch):
+    monkeypatch.setattr(registry, "check", lambda *args: {"status": "verified"})
+    report = {"truncated": True, "median_sale_price": 250000,
+              "candidates": [{"address": f"{i} Test St", "sale_price": i * 100000}
+                             for i in (1, 2, 3)]}
+    outcome = registry.sale_report("Cambridge", report)
+    assert outcome["count"] == 3
+    assert outcome["median_sale_price"] is None
+    assert "source search was incomplete" in outcome["status"]
+
+
 def test_property_endpoint_combines_local_zoning_research_and_registry_check(monkeypatch):
     from unittest.mock import AsyncMock
     import httpx
@@ -83,8 +94,9 @@ def test_property_endpoint_combines_local_zoning_research_and_registry_check(mon
     monkeypatch.setattr(server, "search_zoning_sources", AsyncMock(return_value={"status": "Sources located"}))
     response = TestClient(server.app).get("/api/property", params={"address": "9 Gorham St, Somerville, MA"})
     assert response.status_code == 200
-    assert response.json() == {
-        "ready": False,
-        "status": "incomplete",
-        "message": "We couldn't complete the verified research needed for this address. No property details were published. Select Retry search to check again.",
-    }
+    report = response.json()
+    assert report["ready"] is False and report["status"] == "incomplete"
+    assert report["parcel_record"]["parcel_number"] == "17-A-6"
+    assert report["parcel_record"]["assessor_site_address"] == "9 GORHAM ST"
+    assert "last_transfer" not in report["parcel_record"]
+    assert "Verify current zoning and amendments" in report["remaining_checks"]

@@ -9,6 +9,8 @@ import re
 import httpx
 from shapely.geometry import Polygon
 from shapely.ops import unary_union, transform
+from zoning_density import (CAMBRIDGE_C1_INCLUSIONARY_MIN_LOT_SQFT, CAMBRIDGE_C1_SOURCE,
+                            minimum_lot_area_screen)
 
 SERVICE = "https://services1.arcgis.com/hGdibHYSPO59RG1h/ArcGIS/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0/query"
 FIELDS = "OBJECTID,MAP_PAR_ID,LOC_ID,POLY_TYPE,PROP_ID,SITE_ADDR,ADDR_NUM,FULL_STR,CITY,FY,LOT_SIZE,LOT_UNITS,BLD_AREA,RES_AREA,UNITS,YEAR_BUILT,STORIES,USE_DESC,ZONING,TOTAL_VAL,LAST_EDIT,OWNER1,USE_CODE,LS_DATE,LS_PRICE,LS_BOOK,LS_PAGE,REG_ID"
@@ -17,11 +19,11 @@ FIELDS = "OBJECTID,MAP_PAR_ID,LOC_ID,POLY_TYPE,PROP_ID,SITE_ADDR,ADDR_NUM,FULL_S
 SUPPORTED_RULES = {
     ("CAMBRIDGE", "C-1"): {
         "stories": 4, "height_ft": 45, "inclusionary_stories": 6,
-        "inclusionary_height_ft": 74, "inclusionary_min_lot_sqft": 5000,
+        "inclusionary_height_ft": 74, "inclusionary_min_lot_sqft": CAMBRIDGE_C1_INCLUSIONARY_MIN_LOT_SQFT,
         "inclusionary_affordable_fraction": 0.20,
         "front_setback_ft": 10, "side_rear_setback_ft": 5,
         "open_space_fraction": 0.30,
-        "source": "https://www.cambridgema.gov/cdd/projects/zoning/multifamilyhousing",
+        "source": CAMBRIDGE_C1_SOURCE,
     },
 }
 
@@ -31,11 +33,16 @@ def normalize_address(address):
     return re.sub(r"^\s*(one|two|three|four|five|six|seven|eight|nine|ten)(?=\s+)",
                   lambda m:words[m.group(1).lower()],str(address or ''),flags=re.I)
 
+_HOUSE_TOKEN = r"\d+[A-Za-z]?(?:\s*[-–—]\s*\d+[A-Za-z]?)?"
+
+def _canonical_house(token):
+    return re.sub(r"\s*[-–—]\s*", "-", str(token or "").strip().upper())
+
 def requested_house_number(address):
     """Return the explicitly requested house number, never Census block-range fromAddress."""
     segment=normalize_address(address).split(",")[0]
-    match=re.match(r"^\s*(\d+[A-Za-z]?)(?=\s)",segment)
-    return match.group(1).upper() if match else None
+    match=re.match(rf"^\s*({_HOUSE_TOKEN})(?=\s)",segment)
+    return _canonical_house(match.group(1)) if match else None
 
 def clean(s):
     return re.sub(r"[^A-Z0-9]+", " ", str(s or "").upper()).strip()
@@ -43,8 +50,8 @@ def clean(s):
 STREET_TYPES = {
     "ST": "STREET", "RD": "ROAD", "AVE": "AVENUE", "AV": "AVENUE",
     "BLVD": "BOULEVARD", "DR": "DRIVE", "LN": "LANE", "CT": "COURT",
-    "PL": "PLACE", "TER": "TERRACE", "PKWY": "PARKWAY", "CIR": "CIRCLE",
-    "HWY": "HIGHWAY", "SQ": "SQUARE", "WH": "WHARF",
+    "PL": "PLACE", "TER": "TERRACE", "TERR": "TERRACE", "PKWY": "PARKWAY", "CIR": "CIRCLE",
+    "HWY": "HIGHWAY", "SQ": "SQUARE", "WH": "WHARF", "WY": "WAY",
 }
 ORDINALS = dict(zip(
     ("1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"),
@@ -82,33 +89,41 @@ def exact_address_match(feature, house, street, city, postal_city=None):
     if clean(feature.get("CITY")) != clean(city):
         return False
     site = str(feature.get("SITE_ADDR") or "").strip()
-    numbers = set()
-    addr_number = str(feature.get("ADDR_NUM") or "").strip()
-    if addr_number:
-        numbers.add(clean(addr_number))
-    match = re.match(r"^\s*(\d+[A-Za-z]?)\b", site)
-    if match:
-        numbers.add(clean(match.group(1)))
-    if not numbers or any(n != clean(house) for n in numbers):
+    requested = _canonical_house(house)
+    addr_number = _canonical_house(feature.get("ADDR_NUM"))
+    match = re.match(rf"^\s*({_HOUSE_TOKEN})(?=\s|$)", site)
+    site_number = _canonical_house(match.group(1)) if match else ""
+    # An interval is never inferred by proximity or matching one endpoint. The
+    # assessor's street address (or full address-number field) must name it.
+    if "-" in requested:
+        if requested not in (site_number, addr_number):
+            return False
+        if site_number and site_number not in {requested, *requested.split("-")}:
+            return False
+        if addr_number and addr_number not in {requested, *requested.split("-")}:
+            return False
+    elif not (site_number or addr_number) or any(
+            value and value != requested for value in (site_number, addr_number)):
         return False
     actual_street = str(feature.get("FULL_STR") or "").strip()
     if not actual_street:
-        actual_street = re.sub(r"^\s*\d+[A-Za-z]?\s*", "", site)
+        actual_street = re.sub(rf"^\s*{_HOUSE_TOKEN}\s*", "", site)
     # Some assessors qualify repeated street names by village.
     qualifier = re.fullmatch(r"(.+?)\s+\(([^()]+)\)", actual_street)
     if qualifier and postal_city and clean(qualifier[2]) == clean(postal_city):
         actual_street = qualifier[1]
     return same_street(actual_street,street)
 
-def lot_area_sqft(feature):
+def lot_area_sqft(feature, *, rounded=True):
     value = feature.get("LOT_SIZE")
-    if not isinstance(value, (float, int)) or value <= 0:
+    if not isinstance(value, (float, int)) or isinstance(value, bool) or not 0 < value <= 1_000_000_000:
         return None
     units = clean(feature.get("LOT_UNITS"))
     if units in ("A", "AC", "ACRE", "ACRES"):
-        return round(value * 43560)
+        value *= 43560
+        return (round(value) if rounded else value) if value <= 1_000_000_000 else None
     if units in ("S", "SF", "SQFT", "SQ FT", "SQUARE FEET", "SQUARE FOOT"):
-        return round(value)
+        return round(value) if rounded else value
     return None
 
 async def query(client, params, timeout=12.0):
@@ -183,10 +198,18 @@ async def resolve_parcel(client, lon, lat, components, warnings, requested_addre
         warnings.append("Geocoder did not provide enough address components to verify the parcel.")
         return None,None,None
     def quote(s): return s.replace("'","''")
+    identifiers = [house, *house.split("-")] if "-" in house else [house]
+    quoted_numbers = ",".join(f"'{quote(n)}'" for n in dict.fromkeys(identifiers))
+    number_filter = (f"ADDR_NUM IN ({quoted_numbers})" if "-" in house
+                     else f"ADDR_NUM = '{quote(house)}'")
+    if "-" in house:
+        # Search the whole range label too: some datasets format ADDR_NUM
+        # independently of the address displayed on the assessor card.
+        number_filter = f"({number_filter} OR SITE_ADDR LIKE '{quote(house)} %')"
     params = [
         {"geometry":f"{lon},{lat}","geometryType":"esriGeometryPoint",
          "inSR":4326,"spatialRel":"esriSpatialRelIntersects"},
-        {"where":f"ADDR_NUM = '{quote(house)}' AND CITY = '{quote(city.upper())}'"}
+        {"where":f"{number_filter} AND CITY = '{quote(city.upper())}'"}
     ]
     async def attempt(p, label):
         try:
@@ -236,6 +259,7 @@ async def resolve_parcel(client, lon, lat, components, warnings, requested_addre
     parcel={"parcel_number":x.get("MAP_PAR_ID") or x.get("LOC_ID"),
             "full_number":x.get("MAP_PAR_ID"),"loc_id":x.get("LOC_ID"),
             "type":x.get("POLY_TYPE"),"gis_area_sqft_approx":lot_area_sqft(x),
+            "assessor_lot_area_sqft_unrounded":lot_area_sqft(x, rounded=False),
             "assessor_site_address":x.get("SITE_ADDR"),"fiscal_year":x.get("FY"),
             "last_edit":x.get("LAST_EDIT"),"assessor_account_count":len(records),"recorded_owners":list(dict.fromkeys(r["OWNER1"] for r in records if r.get("OWNER1"))),
             "ownership_source":"https://www.mass.gov/info-details/massgis-data-property-tax-parcels","area_source":"MassGIS assessor LOT_SIZE"}
@@ -248,7 +272,7 @@ async def resolve_parcel(client, lon, lat, components, warnings, requested_addre
         building={"building_area_sqft":x.get("BLD_AREA"),
                   "residential_area_sqft":x.get("RES_AREA"),
                   "units":x.get("UNITS"),"year_built":x.get("YEAR_BUILT"),
-                  "stories":x.get("STORIES"),"use_description":x.get("USE_DESC"),
+                  "stories":x.get("STORIES"),"use_description":x.get("USE_DESC"),"use_code":x.get("USE_CODE"),
                   "assessed_value":x.get("TOTAL_VAL"),"assessor_zoning":x.get("ZONING")}
     else:
         warnings.append("Multiple tax accounts share a parcel; building area and unit totals withheld.")
@@ -256,6 +280,7 @@ async def resolve_parcel(client, lon, lat, components, warnings, requested_addre
     if polygon is not None:
         area=round(polygon.area)
         parcel["polygon_area_sqft_approx"]=area
+        parcel["polygon_area_sqft_unrounded"]=polygon.area
         if not parcel.get("gis_area_sqft_approx"):
             parcel["gis_area_sqft_approx"]=area
             parcel["area_source"]="GIS polygon area, approximate"
@@ -287,8 +312,10 @@ def conceptual_massing(polygon, parcel, building, city, district):
             "source":rules["source"],
             "limitations":"Conceptual envelope only. Confirm front, side and rear setbacks, qualifying open space, overlays, historic limits, Green Factor and zoning GFA. Cambridge also requires neighborhood outreach for buildings over three stories and 35 feet when Planning Board advisory consultation or special-permit review does not apply."}
     threshold = rules["inclusionary_min_lot_sqft"]
-    assessor_area = parcel.get("gis_area_sqft_approx")
-    if area >= threshold and (not assessor_area or assessor_area >= threshold):
+    assessor_area = parcel.get("assessor_lot_area_sqft_unrounded", parcel.get("gis_area_sqft_approx"))
+    if parcel.get("area_source") == "GIS polygon area, approximate":
+        assessor_area = None
+    if minimum_lot_area_screen(threshold, area, assessor_area) == "at_or_above_threshold":
         result["inclusionary_scenario"]={
             "stories":rules["inclusionary_stories"],
             "height_ft":rules["inclusionary_height_ft"],
