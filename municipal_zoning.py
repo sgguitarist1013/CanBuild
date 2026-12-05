@@ -40,6 +40,7 @@ import wakefield_zoning
 import melrose_zoning
 import stoneham_zoning
 import saugus_zoning
+import lynn_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -143,7 +144,6 @@ WRENTHAM_BASE_CODES = ("B-1", "B-2", "C-1", "C-1N", "C-1S", "C-2", "C-3", "CRSP"
 NORTHAMPTON = "https://services3.arcgis.com/rXBMAZhnkewHZIaE/arcgis/rest/services/Northampton_Zoning_and_Overlays_WFL2/FeatureServer"
 NEWTON = "https://gisweb.newtonma.gov/server/rest/services/Data/MapServer"
 WORCESTER = "https://services1.arcgis.com/j8dqo2DJE7mVUBU1/arcgis/rest/services"
-LYNN = "https://services8.arcgis.com/vFKGBS59j3zLGs8e/arcgis/rest/services/Lynn_s_Zoning_Map_251209_WFL1/FeatureServer"
 SPRINGFIELD = "https://maps.springfield-ma.gov/arcgis/rest/services/WebGIS/WebGISDynamicMap/MapServer"
 WELLESLEY = "https://services6.arcgis.com/f6G5SbcwuEVmR1CW/arcgis/rest/services/Open_Data_Layers/FeatureServer"
 SALEM = "https://services9.arcgis.com/nPsFhwkdebYjxn1R/arcgis/rest/services"
@@ -253,18 +253,6 @@ SNAPSHOT_CONNECTORS = {
         "priority": 2, "reason": "Downtown housing and adaptive reuse",
         "status": "City GIS base districts and overlays; current ordinance and amendments require confirmation",
     },
-    "LYNN": {
-        "base": LYNN + "/11", "field": "ZONE", "description_field": None,
-        "updated": "2025-12-17", "amendments_through": "2025-12-09",
-        "screens": [
-            ("Mapped ground-floor commercial requirements", LYNN + "/9", None),
-            ("Mapped required thoroughfares", LYNN + "/10", None),
-        ],
-        "map_url": "https://cityoflynn.maps.arcgis.com/apps/instant/basic/index.html?appid=046e581adf6c4a93bbb4e997497df453",
-        "code_url": "https://www.lynnma.gov/city_government/departments/isd/zoning",
-        "priority": 2, "reason": "Downtown mixed-use redevelopment and transit",
-        "status": "City GIS zoning snapshot through December 9, 2025; later amendments and project requirements pending",
-    },
     "SPRINGFIELD": {
         "base": SPRINGFIELD + "/31", "field": "ZONING", "description_field": "ZONE_NAME",
         "updated": None, "base_where": "ZONING IS NOT NULL", "split_layer": SPRINGFIELD + "/32",
@@ -308,8 +296,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
+LOCAL_CONNECTORS = {"LYNN", "SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "LYNN": {"priority": 2, "reason": "Published rezoning and corridor frontage rules",
+             "status": "City December 2025 base, commercial frontage and thoroughfare checks; separate State atlas",
+             "map_url": lynn_zoning.MAP, "code_url": lynn_zoning.CODE},
     "SAUGUS": {"priority": 2, "reason": "Route 1 business and exact multifamily parcels",
                "status": "Town parcel-level zoning snapshot; separate Route 1, solar, and State multifamily checks",
                "map_url": saugus_zoning.MAP, "code_url": saugus_zoning.CODE},
@@ -791,6 +782,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "LYNN": (42.435, 42.521, -71.022, -70.910),
     "SAUGUS": (42.425, 42.512, -71.060, -70.970),
     "STONEHAM": (42.445, 42.512, -71.125, -71.055),
     "MELROSE": (42.425, 42.480, -71.095, -71.02),
@@ -862,6 +854,14 @@ def wakefield_street(address):
 
 async def wakefield_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WAKEFIELD")
+
+
+def lynn_street(address):
+    return _massgis_civic_street(address, "LYNN")
+
+
+async def lynn_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "LYNN")
 
 
 def saugus_street(address):
@@ -1177,7 +1177,7 @@ async def _massgis_civic_parcel(client, address, city):
         matches = [f for f in fee if key and f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and quincy_zoning.civic(f["attributes"].get("SITE_ADDR")) == key]
-    elif city == "SAUGUS":
+    elif city in {"LYNN", "SAUGUS"}:
         matches = [f for f in fee if f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
@@ -1286,6 +1286,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BURLINGTON":
         if not burlington_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "LYNN":
+        if not lynn_zoning.parcel_ids(lot, loc):
             return None
     elif city == "SAUGUS":
         if not saugus_zoning.parcel_ids(lot, loc):
@@ -2327,6 +2330,22 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "LYNN":
+        r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
+             "status": "City zoning parcel identity or geometry unverified"}
+        if lynn_zoning.exact_fee(parcel):
+            try:
+                detail = await lynn_zoning.screen(client, parcel_geometry, latitude, parcel, esri_polygon)
+            except (OSError, GEOSException, ValueError, TypeError, KeyError):
+                return r
+            r["lynn_map"] = detail
+            if district := detail["district"]:
+                r["zoning"] = {"district": district, "source_url": lynn_zoning.SOURCE,
+                               "map_feed": "city_exact_parcel", "source_updated_at": lynn_zoning.VINTAGE,
+                               "match_method": "At least 98% selected-parcel polygon coverage",
+                               "snapshot_note": "City December 2025 map; later adopted amendments and design approval not verified."}
+                r["status"] = "City zoning parcel matched"
+        return r
     if city == "SAUGUS":
         r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
              "status": "No unique Town zoning polygon supported"}
@@ -2725,7 +2744,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)

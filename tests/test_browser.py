@@ -2304,3 +2304,25 @@ def test_saugus_does_not_promote_state_only_overlay_to_entitlement(page, app_url
     expect(panel).to_contain_text("not in the published parcel schedule")
     expect(panel).to_contain_text("Whole-site dimensions are withheld")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_lynn_published_map_and_older_state_label_remain_separate(page, app_url):
+    import lynn_zoning as city
+    state = {"name":"State Section 3A multifamily map","source_url":city.STATE,
+             "status":"mapped_intersections","mapped_overlays":[
+                 {"name":"R5","intersection":"most_or_all","effect":"Earlier State compliance geography."}]}
+    zone={"district":"R3","source_url":city.SOURCE}
+    detail={"district":"R3","raw_district":"R3","state":"matched","layers":[]}
+    r={"ready":False,"parcel_record":{"match":"verified_address","source":"MassGIS","parcel_number":"082-598-015"},
+       "zoning_feasibility":city.first_pass(zone, detail, state)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=r))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("97 Broad St, Lynn, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Medium Density Residential")
+    expect(panel).to_contain_text("does not match")
+    expect(panel).to_contain_text("Floodplain Overlay (O-FP)")
+    expect(panel).not_to_contain_text("1,500 sq ft")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
