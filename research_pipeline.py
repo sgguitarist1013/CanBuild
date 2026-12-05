@@ -27,6 +27,7 @@ from municipal_zoning import (ARLINGTON, BELMONT, BELMONT_MATCH, CAMBRIDGE_OVERL
                               WATERTOWN_PARCELS, WATERTOWN_PARCEL_VERIFICATION,
                               WRENTHAM_PARCELS, WRENTHAM_PARCEL_VERIFICATION, lowell_adopted_map_change)
 from somerville_assessor import CARD, comparison_profile, residential_tax_reference
+from somerville_parcel_evidence import reviewed_parcel_evidence
 from zoning_density import (arlington_b5_base_reference, cambridge_c1_base_reference,
                             somerville_ur_apartment_density_reference)
 from somerville import (
@@ -327,6 +328,8 @@ def public_report(report):
             area = parcel.get("assessor_lot_area_sqft_unrounded") if parcel.get("area_source") == "MassGIS assessor LOT_SIZE" else None
             result["base_zoning_unit_rule"] = arlington_b5_base_reference(area, parcel.get("polygon_area_sqft_unrounded"), overlay)
         if verified and municipality == "SOMERVILLE":
+            if parcel_evidence := reviewed_parcel_evidence(parcel):
+                result["somerville_parcel_evidence"] = parcel_evidence
             if (district == "UR" and zoning.get("source_url") == SOMERVILLE_PARCEL_ZONING
                     and zoning.get("map_feed") == "city_exact_parcel"):
                 result["base_zoning_unit_rule"] = somerville_ur_apartment_density_reference()

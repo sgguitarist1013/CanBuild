@@ -578,3 +578,30 @@ def test_cottage_scope_is_bound_to_9_gorham_and_does_not_supply_price_or_yield()
     for wrong in ({"parcel_number": "17-A-9"}, {"assessor_site_address": "19 GORHAM ST"}):
         changed = dict(report, parcel=dict(report["parcel"], **wrong))
         assert "nearby_cottage_scope_reference" not in public_report(changed)
+
+
+def test_somerville_reviewed_parcel_evidence_does_not_validate_existing_use():
+    from research_pipeline import public_report
+
+    raw = {
+        "municipality_match": {"municipality": "Somerville"},
+        "verification": {"parcel": "Somerville municipal parcel GIS; not a legal survey"},
+        "parcel": {"parcel_number": "17-A-6", "assessor_site_address": "9 Gorham Street, Somerville, MA"},
+    }
+    gorham = public_report(raw)
+    evidence = gorham["somerville_parcel_evidence"]
+    assert evidence["kind"] == "historical_marketing_layout"
+    assert evidence["as_of_year"] == 2022
+    assert (evidence["main_advertised_units"], evidence["rear_advertised_units"]) == (2, 1)
+    berkeley = public_report(dict(raw, parcel={"parcel_number": "51-E-20", "assessor_site_address": "24 Berkeley St"}))
+    evidence = berkeley["somerville_parcel_evidence"]
+    assert evidence["case_id"] == "ZP26-000037" and evidence["disposition"] == "appeal_denied_permits_upheld"
+    assert evidence["applications"] == ["B25-001643", "B25-001644"]
+    for public in (gorham, berkeley):
+        assert "Verify existing buildings and lawful dwelling units" in public["remaining_checks"]
+        assert public["ready"] is False
+        assert "as_is_market_range" not in public and "redevelopment" not in public
+    for civic in ("19 Gorham Street", "9 Gorham Avenue", "9R Gorham Street", "24 Berkeley St"):
+        assert "somerville_parcel_evidence" not in public_report(
+            dict(raw, parcel=dict(raw["parcel"], assessor_site_address=civic)))
+    assert "somerville_parcel_evidence" not in public_report(dict(raw, verification={}))

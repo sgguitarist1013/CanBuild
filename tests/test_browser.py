@@ -1410,3 +1410,38 @@ def test_gorham_cottage_reference_keeps_permits_and_sale_evidence_separate(page,
     expect(panel.get_by_role("link", name="City Condo Review Board vote")).to_be_visible()
     expect(panel).not_to_contain_text("$370,000")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_somerville_historical_listing_requires_legal_use_verification(page, app_url):
+    from somerville_parcel_evidence import reviewed_parcel_evidence
+    parcel = {"parcel_number": "17-A-6", "assessor_site_address": "9 GORHAM ST", "match": "verified_address"}
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "parcel_record": parcel, "somerville_parcel_evidence": reviewed_parcel_evidence(parcel),
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("9 Gorham St, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    context = page.locator("#partialHistoricalLayout")
+    expect(context).to_contain_text("2 units in the main building and 1 in the rear carriage house")
+    expect(context).to_contain_text("not proof of current occupancy or lawful units")
+    expect(context.get_by_role("link", name="Historical broker listing")).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_somerville_appeal_denial_does_not_label_cottage_denied_or_occupied(page, app_url):
+    from somerville_parcel_evidence import reviewed_parcel_evidence
+    parcel = {"parcel_number": "51-E-20", "assessor_site_address": "24 BERKELEY ST", "match": "verified_address"}
+    page.route("**/api/property?*", lambda route: route.fulfill(json={
+        "ready": False, "parcel_record": parcel, "somerville_parcel_evidence": reviewed_parcel_evidence(parcel),
+    }))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("24 Berkeley St, Somerville, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialDevelopmentChecks")
+    panel.locator("summary").click()
+    expect(panel).to_contain_text("denied the appeal and upheld City permits B25-001643 and B25-001644")
+    expect(panel).to_contain_text("not an occupancy certificate")
+    expect(panel.get_by_role("link", name="Stamped City decision: findings and vote")).to_be_visible()
+    expect(page.locator("#partialHistoricalLayout")).to_be_hidden()

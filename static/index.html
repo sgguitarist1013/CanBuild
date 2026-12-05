@@ -69,6 +69,7 @@
 <details id="partialAssessorBuildings" class="small" hidden><summary>Assessor's building details</summary>
 <p>These are tax assessment records. They do not establish approved units, zoning floor area, or permission to replace a building.</p>
 <p id="partialAssessorBuildingTotals" hidden></p><ul id="partialAssessorBuildingList"></ul><p id="partialAssessorBuildingSource"></p></details>
+<p id="partialHistoricalLayout" class="small" hidden></p>
 <div id="partialValue" hidden></div>
 <details id="partialCostReference" class="small" hidden><summary>Local construction and holding cost references</summary>
 <div id="partialNewConstruction"><p id="partialCostContext"></p><ul id="partialCostRates"></ul><p id="partialCostSoft"></p><p id="partialCostParking" hidden></p><p id="partialCostSource"></p><p id="partialCostFees" hidden></p><p id="partialNearbyNewBuild" hidden></p></div>
@@ -1359,6 +1360,23 @@ function renderPartial(report) {
         'This one listed service does not establish a rear-building connection, current condition, capacity, or lead-paint status. ',
         [['City water service inventory',line.source_url]]);
     }
+  }
+  const parcelEvidence=report.somerville_parcel_evidence;
+  const historicalLayout=$('partialHistoricalLayout');
+  historicalLayout.hidden=true;
+  historicalLayout.replaceChildren();
+  if(parcelEvidence?.kind==='historical_marketing_layout'){
+    historicalLayout.hidden=false;
+    historicalLayout.textContent=parcelEvidence.as_of_year+' listing history: the broker described '+
+      parcelEvidence.main_advertised_units+' units in the main building and '+parcelEvidence.rear_advertised_units+
+      ' in the rear carriage house. This is an advertised historical layout, not proof of current occupancy or lawful units. ';
+    permitLink(historicalLayout,'Historical broker listing',parcelEvidence.source_url);
+  }
+  if(parcelEvidence?.kind==='stamped_appeal_decision'&&parcelEvidence.disposition==='appeal_denied_permits_upheld'){
+    pathCheck('In the stamped decision issued '+parcelEvidence.decision_on+' ('+parcelEvidence.case_id+
+      '), the Zoning Board denied the appeal and upheld City permits '+parcelEvidence.applications.join(' and ')+
+      ' on the approved plans for this cottage. This is not an occupancy certificate, confirmation of completion, or proof that a later appeal was not filed.',
+      [['Stamped City decision: findings and vote',parcelEvidence.source_url]]);
   }
   const nearbyCottage=report.nearby_cottage_scope_reference;
   if(nearbyCottage?.basis==='separate_neighbor_project_scopes_not_subject_estimate'){
