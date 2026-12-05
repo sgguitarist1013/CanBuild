@@ -13,7 +13,7 @@ ARTS = "https://ecode360.com/29930947"
 STATE_LETTER = "https://www.mass.gov/doc/mbta-communities-district-compliance-letters/download#page=116"
 HD_CODE = "https://ecode360.com/29931141"
 HD_VOTE = ("https://cms2.revize.com/revize/fallriver/City%20Council%20Agendas/Minutes/"
-           "2026/6-23-26%20-%20City%20Council.pdf#page=4")
+           "2026/6-23-26%20-%20City%20Council.pdf#page=7")
 BASE_CODES = set("A-2 B-L B-N CBD CMD G M MBD MD OS R-4 R-8 R-30 R-80 S WR WTOD".split()) | {"INDUSTRIAL PARK"}
 OVERLAYS = {
     "AOD": ("Arts Overlay District", "Section 86-376 limits residential first-floor frontage on specified parts of North and South Main streets. Verify frontage before applying that rule to a particular lot.", ARTS),
