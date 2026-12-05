@@ -2099,3 +2099,26 @@ def test_mvpc_regional_date_is_not_current_zoning_or_incentive_entitlement(page,
     expect(z).to_contain_text("Market Rate Housing Incentive District")
     expect(z).to_contain_text("not a zoning permission")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_salem_split_base_separates_signed_case_and_coastal_projection(page, app_url):
+    from shapely.geometry import box
+    import salem_zoning as city
+    lot = box(0, 0, 100, 100)
+    parcel = {"match": "verified_address", "source": "MassGIS", "type": "FEE", "parcel_number":"41-0278",
+              "full_number":"41-0278","loc_id":"M_250754_919310","assessor_site_address":"10 BLANEY STREET"}
+    review=city.map_review([({"ZONE_CODE":"I"},box(0,0,84,100),8400),({"ZONE_CODE":"B1"},box(84,0,92,100),800)],
+                           {"coastal":[({},lot,10000)],"fema":[]},lot)
+    data={"ready":False,"parcel_record":parcel,"zoning_feasibility":city.first_pass({},review,None,parcel)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=data))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("10 Blaney St, Salem, MA")
+    page.get_by_role("button",name="Explore property").click()
+    z=page.locator("#partialZoningFeasibility")
+    expect(z).to_contain_text("Base district: Not verified")
+    expect(z).to_contain_text("Map 41 Lot 278")
+    expect(z).to_contain_text("City base polygons do not identify one district")
+    expect(z).to_contain_text("City projected water elevation viewer")
+    expect(z).to_contain_text("City FEMA flood hazard layer")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

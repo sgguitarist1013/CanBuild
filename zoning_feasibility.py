@@ -20,6 +20,7 @@ import barnstable_zoning
 import plymouth_zoning
 import quincy_zoning
 import mvpc_zoning
+import salem_zoning
 import weston_zoning
 import wellesley_zoning
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
@@ -307,12 +308,14 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
                dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None,
-               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None):
+               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality == "SALEM" and isinstance(salem_map, dict) and salem_map.get("source_url") == salem_zoning.SOURCE:
+        return salem_zoning.first_pass(zone, salem_map, state_layer, premise or {})
     if municipality in mvpc_zoning.TOWNS and isinstance(mvpc_layer, dict) and mvpc_layer.get("source_url") == mvpc_zoning.OVERLAYS:
         return mvpc_zoning.first_pass(municipality, mvpc_layer, state_layer, atlas)
     if municipality == "QUINCY" and quincy_exact:
