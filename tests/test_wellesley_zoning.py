@@ -68,7 +68,8 @@ def test_exact_signed_exception_cannot_inherit_and_map_source_is_required():
     for city, verify in [("Needham", MASSGIS), ("Wellesley", "unverified")]:
         assert "wellesley_rio_amendment" not in public(r, city=city, verification=verify).get("zoning_feasibility", {})
     assert "mapped_zoning" not in public({**r, "source_url": "https://example.org"})
-    assert coverage("Wellesley")["base_zoning_connected"]
+    registered = coverage("Wellesley")
+    assert registered["base_zoning_connected"] and registered["map_url"] == w.SOURCE
     assert wellesley_street("140 Weston Rd, Wellesley, MA 02482") == "140 Weston Rd"
     assert not wellesley_street("140 Weston Rd, Weston, MA")
 

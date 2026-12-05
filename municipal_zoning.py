@@ -248,14 +248,6 @@ SNAPSHOT_CONNECTORS = {
         "priority": 2, "reason": "Downtown infill and mixed-use redevelopment",
         "status": "City GIS base districts, overlays and split-zone screening; project rules pending",
     },
-    "WELLESLEY": {
-        "base": WELLESLEY + "/26", "field": "ZoningCode", "description_field": "ZoningDescription",
-        "updated": "2026-10-29", "screens": [("Wellesley zoning overlays", WELLESLEY + "/25", "DISTRICT")],
-        "map_url": "https://www.arcgis.com/home/item.html?id=bba3b9e3352244fdbb3d4575aa1e348e",
-        "code_url": "https://www.wellesleyma.gov/281/Zoning-Bylaws",
-        "priority": 2, "reason": "Village business districts and transit-oriented infill",
-        "status": "Town GIS screening map and overlays; confirm the adopted map, bylaws and amendments",
-    },
     "SALEM": {
         "base": SALEM + "/Zoning_Districts_2024/FeatureServer/0", "field": "ZONE_CODE", "description_field": "ZONE_DES",
         "updated": "2024-07-25", "local_rings_only": True,
