@@ -49,3 +49,26 @@ The official Malden §12.12.300 history links signed November 2026 335-26 and 33
 
 [Order 2026-004-003](https://www.framinghamma.gov/DocumentCenter/View/55266#page=1) extended Business from the majority of 33 Dinsmore Avenue (103-23-6171) into its remainder, and into **only part** of 31 Valentine Road (103-22-1218). Both assessor flags currently say B, which does not resolve the split. [Order 2026-003-003](https://www.framinghamma.gov/DocumentCenter/View/55094#page=2) rezoned 1 Clark’s Hill Lane (122-18-8290) to PRD and established a Special Reuse Permit path for mixed use. The older assessor R-1 flag is not treated as current. The same order names roadway and unnumbered Everitt Avenue land; neither is returned as an invented civic address. The nearby multi-account 129-27-3816 parcel does not inherit the order. Dated facts require exact verified civic address and both parcel IDs; they do not promote coverage, clear other overlays or support a pro forma.
 The exact civic MassGIS fallback also runs for explicitly requested Framingham addresses, using the same bounded street/house query and uniqueness guard. It does not require the geocoder to recognize a private road or a new address, and it cannot pick a property without a usable civic number.
+
+### Marlborough: combined base/overlay layer + actual decision
+
+The [City's published AxisGIS zoning layer](https://services3.arcgis.com/bpeS3swje8g57sok/arcgis/rest/services/Custom_Layers/FeatureServer/52)
+was edited July 30, 2026. Its 95 polygons encode both `CODE` and
+`BASE_ZONE`; an overlay code is not a base district. The app matches both
+parcel keys to the [City's own fee parcel layer](https://services3.arcgis.com/bpeS3swje8g57sok/arcgis/rest/services/AxisGISDataSync/FeatureServer/155),
+reconciles that geometry with the selected parcel, intersects real area
+and dissolves duplicate rows. It withholds the base when codes conflict
+or material coverage is split; an overlay finding does not clear any
+other local layer.
+
+At **343 Forest** (100-15 / M_193020_897955), two duplicate Ames Village
+rows cover one parcel. The report shows **A-3** plus the adopted Ames overlay
+once. The [ordinance](https://ecode360.com/MA1056/laws/LF2553087.pdf#page=2)
+provides a special-permit path, not a 90-unit parcel allowance. The [April
+27 actual Council decision](https://marlborough-ma.gov/AgendaCenter/ViewFile/Minutes/_04272026-2510#page=10)
+denied the two-building, 90-unit proposal; the draft grant in the agenda is
+not operative. The [September City Solicitor memo](https://marlborough-ma.gov/AgendaCenter/ViewFile/Agenda/_09282026-2683?packet=true#page=33)
+documents related Land Court litigation. A later case disposition or grant
+was not verified. At **140 Main** (70-136 / M_196063_899568), the map shows
+**MV** and no Ames overlay. Map linkage is not verified current entitlement,
+an occupancy finding or completed developer analysis.

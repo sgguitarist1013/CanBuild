@@ -339,6 +339,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                  municipal_zoning.WRENTHAM_PARCEL_VERIFICATION, municipal_zoning.WRENTHAM_PARCELS),
                 ("Malden", municipal_zoning.malden_street, municipal_zoning.malden_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Marlborough", municipal_zoning.marlborough_street, municipal_zoning.marlborough_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Framingham", municipal_zoning.framingham_street, municipal_zoning.framingham_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
             ) if street(address)), None)
@@ -581,6 +583,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             except (httpx.HTTPError,ValueError,TypeError):
                 local={'zoning':None,'constraints':[],'review':None,'status':'Municipal spatial response could not be validated'}
             result['zoning']=local['zoning'];result['constraints']=local['constraints'];result['zoning_review']=local['review']
+            if local.get('marlborough_map'):
+                result['marlborough_map'] = local['marlborough_map']
             if local.get('amendment_map_code'):
                 result['municipal_amendment_map_code'] = local['amendment_map_code']
             if local.get('mapped_building_footprints'):

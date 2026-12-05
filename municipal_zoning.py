@@ -11,6 +11,7 @@ from parcel_engine import SERVICE, STREET_TYPES, clean, exact_address_match, req
 
 import httpx
 import malden_zoning
+import marlborough_zoning
 from shapely import make_valid
 from shapely.errors import GEOSException
 from shapely.geometry import Polygon, shape
@@ -284,8 +285,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
+    "MARLBOROUGH": {"priority": 2, "reason": "Mixed-use and multifamily overlay development",
+                    "status": "City base and selected named overlays published in the combined zoning layer",
+                    "map_url": marlborough_zoning.CITY_MAP, "code_url": marlborough_zoning.CITY_CODE},
     "CAMBRIDGE": {"priority": 1, "reason": "Multifamily and inclusionary housing capacity", "status": "District connector and C-1 conceptual rules", "map_url": "https://www.cambridgema.gov/gis/gisdatadictionary/cdd/cdd_zoningdistricts", "code_url": "https://www.cambridgema.gov/cdd/zoninganddevelopment/zoning/ordinance"},
     "SOMERVILLE": {"priority": 1, "reason": "Building type, density, and mixed-use redevelopment", "status": "Published June 2025 parcel zoning and official district-rule links; later amendments require review", "map_url": "https://map.viewprogis.com/ecp/somerville-test?widget=9efa8bb5-3de1-4ff7-86b1-f698d0d6fb0d", "code_url": "https://online.encodeplus.com/regs/somerville-ma/doc-viewer.aspx"},
     "BOSTON": {"priority": 1, "reason": "Subdistrict, overlays, and redevelopment capacity", "status": "Municipal subdistrict GIS connector; project rules require review", "map_url": "https://www.bostonplans.org/zoning/zoning-viewer", "code_url": "https://www.bostonplans.org/zoning/zoning-code"},
@@ -658,6 +662,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 _EXACT_CIVIC_BOUNDS = {
     "MALDEN": (42.40, 42.46, -71.10, -71.00),
     "FRAMINGHAM": (42.22, 42.40, -71.55, -71.33),
+    "MARLBOROUGH": (42.28, 42.42, -71.64, -71.47),
 }
 
 
@@ -673,6 +678,14 @@ def malden_street(address):
 
 def framingham_street(address):
     return _massgis_civic_street(address, "FRAMINGHAM")
+
+
+def marlborough_street(address):
+    return _massgis_civic_street(address, "MARLBOROUGH")
+
+
+async def marlborough_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "MARLBOROUGH")
 
 
 async def malden_parcel(client, address):
@@ -720,7 +733,10 @@ async def _massgis_civic_parcel(client, address, city):
     feature = matches[0]
     a = feature["attributes"]
     lot, loc = a.get("MAP_PAR_ID"), a.get("LOC_ID")
-    if (not re.fullmatch(r"\d{1,3}-\d{1,3}-\d{1,5}[A-Z]?", str(lot or ""))
+    if city == "MARLBOROUGH":
+        if not marlborough_zoning.parcel_ids({"parcel_number": lot, "loc_id": loc}):
+            return None
+    elif (not re.fullmatch(r"\d{1,3}-\d{1,3}-\d{1,5}[A-Z]?", str(lot or ""))
             or not re.fullmatch(r"F_\d{6}_\d{7}", str(loc or ""))):
         return None
     try:
@@ -983,10 +999,70 @@ def lowell_adopted_map_change(parcel):
             "ordinance_url": ordinance, "council_vote_url": vote, "map_url": LOWELL + "/7"}
 
 
+async def marlborough_lookup(client, selected, latitude, parcel):
+    """Confirm local map/lot geometry before intersecting the combined layer."""
+    identity = marlborough_zoning.parcel_ids(parcel)
+    unavailable = {"source_url": marlborough_zoning.SOURCE, "state": "unavailable",
+                   "overlays": [], "district": None}
+    report = {"coverage": coverage("MARLBOROUGH"), "zoning": None, "constraints": [], "review": None,
+              "marlborough_map": unavailable, "status": "Exact City parcel or zoning layer unavailable"}
+    if not identity:
+        return report
+    lot, loc = identity
+    try:
+        params = {"f": "json", "where": f"LOC_ID = '{loc}' AND MAP_PAR_ID = '{lot}' AND POLY_TYPE = 'FEE'",
+                  "outFields": "LOC_ID,MAP_PAR_ID,POLY_TYPE,TOWN_ID", "returnGeometry": "true",
+                  "outSR": 3857, "resultRecordCount": 3}
+        response = await client.get(marlborough_zoning.PARCEL_SOURCE + "/query", params=params,
+                                    timeout=httpx.Timeout(7, connect=3))
+        response.raise_for_status()
+        data = response.json()
+        rows, sr = data.get("features"), data.get("spatialReference") or {}
+        if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(rows, list)
+                or len(rows) != 1 or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}):
+            return report
+        attr = rows[0]["attributes"]
+        if (attr.get("LOC_ID"), attr.get("MAP_PAR_ID"), attr.get("POLY_TYPE"), str(attr.get("TOWN_ID"))) != (loc, lot, "FEE", "170"):
+            return report
+        local = to_ground(esri_polygon(rows[0].get("geometry")), latitude)
+        if not (local.is_valid and local.area > 0 and selected.is_valid and selected.area > 0
+                and local.intersection(selected).area >= .95 * max(local.area, selected.area)):
+            report["status"] = "City parcel polygon does not reconcile with the verified parcel"
+            return report
+        geometry = esri_query_geometry(local, latitude)
+        features, error = await fetch_layer(client, marlborough_zoning.SOURCE, geometry,
+                                             fields="CODE,BASE_ZONE,ZONING_USE", timeout=8)
+        if error:
+            return report
+        if any(not row.get("geometry", {}).get("rings") for row in features):
+            return report
+        matches = await asyncio.to_thread(overlap_features, features, local, latitude, local_rings_only=True)
+        review = marlborough_zoning.map_review(matches, local)
+    except (httpx.HTTPError, GEOSException, ValueError, TypeError, KeyError, AttributeError):
+        return report
+    report["marlborough_map"] = review
+    district = review["district"]
+    if district:
+        report["status"] = "City combined zoning layer and selected parcel matched"
+        report["zoning"] = {"district": district, "source_url": marlborough_zoning.SOURCE,
+            "source_checked_at": datetime.now(timezone.utc).isoformat(), "source_updated_at": "2026-07-30",
+            "match_method": "At least 98% selected-parcel polygon coverage", "map_feed": "city_combined_layer",
+            "current_amendments_verified": False,
+            "snapshot_note": "Marlborough combined map checked against the exact City parcel. Confirm later changes and overlays outside this layer.",
+            "regulatory_links": [{"name": "Marlborough zoning ordinance", "url": marlborough_zoning.CITY_CODE}]}
+    elif review["state"] == "base_attribute_conflict":
+        report["status"] = "Conflicting or unknown base district labels in the City map"
+    else:
+        report["status"] = "A single base district is not established by the City map"
+    return report
+
+
 async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "MARLBOROUGH":
+        return await marlborough_lookup(client, parcel_geometry, latitude, parcel)
     if city == "MALDEN":
         zoning, status, constraints = await asyncio.to_thread(malden_zoning.lookup_snapshot, parcel_geometry, latitude)
         return {"coverage": coverage(city), "zoning": zoning, "status": status,

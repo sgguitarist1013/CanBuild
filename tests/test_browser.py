@@ -1533,3 +1533,29 @@ def test_private_state_report_is_visible_without_publishing_an_acquisition_basis
     search.fill("31 Hunting St, Cambridge, MA")
     page.get_by_role("button", name="Explore property").click()
     expect(transfer).to_be_hidden()
+
+
+def test_marlborough_display_keeps_adopted_overlay_separate_from_denial(page, app_url):
+    from shapely.geometry import box
+    import marlborough_zoning as m
+    from research_pipeline import public_report
+
+    parcel = {"parcel_number": "100-15", "loc_id": "M_193020_897955", "assessor_site_address": "343 Forest St"}
+    polygon = box(0, 0, 100, 100)
+    payload = public_report({"parcel": parcel, "municipality_match": {"municipality": "Marlborough"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "zoning": {"district": "A-3", "source_url": m.SOURCE,
+                   "match_method": "At least 98% selected-parcel polygon coverage"},
+        "marlborough_map": m.map_review([({"CODE": "AVD", "BASE_ZONE": "A-3"}, polygon, 10_000)] * 2, polygon)})
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("343 Forest St, Marlborough, MA")
+    page.get_by_role("button", name="Explore property").click()
+    zoning = page.locator("#partialZoningFeasibilityList")
+    expect(zoning).to_contain_text("Base district: A-3")
+    expect(zoning).to_contain_text("Council denied the submitted two-building, 90-unit proposal")
+    expect(zoning).to_contain_text("26 MISC 000280")
+    expect(zoning).to_contain_text("90-unit limit applies across the overlay, not to this lot")
+    expect(zoning.locator("a[href='" + m.AMES_DECISION + "']")).to_be_visible()
+    expect(page.locator("#partialValue")).to_be_hidden()

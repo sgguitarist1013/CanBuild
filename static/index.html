@@ -1075,6 +1075,13 @@ function renderPartial(report) {
       if(framinghamOrder.review_reference)zoningItem('Review before design',
         framinghamOrder.review_reference.summary,framinghamOrder.review_reference.source_url);
     }
+    const amesDecision=zoningScreen.marlborough_ames_decision;
+    if(amesDecision){
+      zoningItem(amesDecision.title,amesDecision.summary,amesDecision.source_url);
+      if(amesDecision.follow_up)zoningItem('Later case record',amesDecision.follow_up.summary,amesDecision.follow_up.source_url);
+    }
+    if(zoningScreen.base_dimensions)zoningItem('Base district dimensions',
+      zoningScreen.base_dimensions.summary,zoningScreen.base_dimensions.source_url);
     if(historical)zoningItem('Historical map',historicalLabel,historical.source_url);
     const maldenOverlay=zoningScreen.malden_overlay_evidence;
     if(maldenOverlay){

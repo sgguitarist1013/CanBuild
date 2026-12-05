@@ -13,6 +13,7 @@ from la3_evidence import subject_history
 import cambridge_parcels
 import malden_zoning
 import framingham_zoning
+import marlborough_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
 from permit_research import coverage as permit_coverage
 from construction_references import (
@@ -284,8 +285,16 @@ def public_report(report):
         lowell_exact = municipality == "LOWELL" and match == "MassGIS address-verified parcel record; not a legal survey"
         lowell_map = lowell_exact and url.geturl() == LOWELL + "/7"
         local_amendment = lowell_adopted_map_change(parcel) if lowell_exact else None
+        marlborough_map = (report.get("marlborough_map") if verified and municipality == "MARLBOROUGH"
+                           and match == "MassGIS address-verified parcel record; not a legal survey" else None)
+        marlborough_verified = (isinstance(marlborough_map, dict)
+                                and marlborough_map.get("source_url") == marlborough_zoning.SOURCE
+                                and marlborough_map.get("state") == "matched"
+                                and marlborough_map.get("district") == zoning.get("district")
+                                and url.geturl() == marlborough_zoning.SOURCE)
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
                 and (municipality != "LOWELL" or lowell_map)
+                and (municipality != "MARLBOROUGH" or marlborough_verified)
                 and not (local_amendment and zoning["district"] != local_amendment["adopted_district"])
                 and (exact_belmont or zoning.get("match_method") == "At least 98% selected-parcel polygon coverage")
                 and url.scheme == "https" and url.hostname and not url.username):
@@ -447,7 +456,8 @@ def public_report(report):
                                 else None)
         if zoning_screen := zoning_first_pass(municipality, result, report.get("constraints") or [],
                                               report.get("multifamily_screen"), local_amendment=local_amendment,
-                                              malden_overlay=malden_overlay, framingham_amendment=framingham_amendment):
+                                              malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
+                                              marlborough_map=marlborough_map, premise=parcel):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:
