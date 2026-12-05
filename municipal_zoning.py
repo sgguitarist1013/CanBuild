@@ -28,6 +28,7 @@ import woburn_zoning
 import braintree_zoning
 import canton_zoning
 import norwood_zoning
+import barnstable_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -295,7 +296,7 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
     "BRAINTREE": {"priority": 2, "reason": "Red Line, Greenbush and village redevelopment",
                   "status": "Town base map and separate multifamily, village, planned development, watershed and billboard layers",
@@ -317,6 +318,9 @@ REGISTRY = {
                  "status": "Dated March 2022 official Town map; separate State and exact-case evidence",
                  "map_url": weymouth_zoning.MAP_URL, "code_url": weymouth_zoning.CODE_URL,
                  "historical_zoning_only": True},
+    "BARNSTABLE": {"priority": 2, "reason": "Downtown Hyannis redevelopment and coastal villages",
+                   "status": "Town base zoning and separate resource, well and groundwater overlays",
+                   "map_url": barnstable_zoning.MAP, "code_url": barnstable_zoning.CODE},
     "NORWOOD": {"priority": 2, "reason": "Three commuter-rail districts, 40R and industrial reuse",
                 "status": "Town base maps, named overlays and separate State geography",
                 "map_url": norwood_zoning.MAP, "code_url": norwood_zoning.CODE},
@@ -745,6 +749,7 @@ _EXACT_CIVIC_BOUNDS = {
     "FALL RIVER": (41.63, 41.86, -71.23, -71.00),
     "GRAFTON": (42.11, 42.27, -71.75, -71.62),
     "DEDHAM": (42.20, 42.31, -71.22, -71.13),
+    "BARNSTABLE": (41.54, 41.79, -70.49, -70.18),
     "NORWOOD": (42.12, 42.24, -71.25, -71.15),
     "CANTON": (42.10, 42.24, -71.18, -71.05),
     "WEYMOUTH": (42.13, 42.265, -70.99, -70.91),
@@ -783,6 +788,14 @@ def weston_street(address):
 
 async def weston_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WESTON")
+
+
+def barnstable_street(address):
+    return barnstable_zoning.civic_street(address)
+
+
+async def barnstable_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "BARNSTABLE")
 
 
 def norwood_street(address):
@@ -941,7 +954,7 @@ async def _massgis_civic_parcel(client, address, city):
     """Return a unique exact FEE parcel in a reviewed municipality, not a geocoder point."""
     if city not in _EXACT_CIVIC_BOUNDS:
         return None
-    local_street = {"DARTMOUTH": dartmouth_street, "GRAFTON": grafton_street}.get(city)
+    local_street = {"DARTMOUTH": dartmouth_street, "GRAFTON": grafton_street, "BARNSTABLE": barnstable_street}.get(city)
     line = local_street(address) if local_street else _massgis_civic_street(address, city)
     if city == "MEDWAY":
         if not (parts := medway_zoning.civic_parts(line)):
@@ -959,7 +972,10 @@ async def _massgis_civic_parcel(client, address, city):
     variants.update(" ".join([*tokens[:-1], short]) for short, long in STREET_TYPES.items() if tokens[-1] == long)
     if city == "FALL RIVER" and tokens == ["NORTH", "EASTERN", "AVENUE"]:
         variants.add("NO EASTERN AVE")
-    street_filter = ",".join(f"'{value}'" for value in sorted(variants) if re.fullmatch(r"[A-Z0-9 ]{1,120}", value))
+    if city == "BARNSTABLE":
+        variants = barnstable_zoning.variants(street)
+    pattern = r"[A-Z0-9 .()]{1,120}" if city == "BARNSTABLE" else r"[A-Z0-9 ]{1,120}"
+    street_filter = ",".join(f"'{value}'" for value in sorted(variants) if re.fullmatch(pattern, value))
     if not street_filter:
         return None
     response = await client.get(SERVICE, params={
@@ -976,7 +992,9 @@ async def _massgis_civic_parcel(client, address, city):
             or any(not isinstance(f, dict) or not isinstance(f.get("attributes"), dict) for f in features)):
         return None
     fee = [f for f in features if f["attributes"].get("POLY_TYPE") == "FEE"]
-    if city == "MEDWAY":
+    if city == "BARNSTABLE":
+        matches = [f for f in fee if barnstable_zoning.state_match(f["attributes"], address)]
+    elif city == "MEDWAY":
         matches = [f for f in fee if f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
@@ -1015,6 +1033,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BEVERLY":
         if not beverly_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
+            return None
+    elif city == "BARNSTABLE":
+        if not barnstable_zoning.parcel_ids({"type":"FEE","parcel_number":lot,"full_number":lot,"loc_id":loc}):
             return None
     elif city == "NORWOOD":
         if not norwood_zoning.parcel_ids({"type":"FEE","parcel_number":lot,"full_number":lot,"loc_id":loc}):
@@ -1093,7 +1114,10 @@ async def _massgis_civic_parcel(client, address, city):
               "assessor_site_address": civic, "fiscal_year": a.get("FY"), "recorded_owners": [],
               "polygon_area_sqft_unrounded": polygon.area, "polygon_area_sqft_approx": round(polygon.area),
               "gis_area_sqft_approx": round(polygon.area), "area_source": "MassGIS polygon, approximate"}
-    return parcel, polygon, f"{' '.join(civic.title().split())}, {city.title()}, MA", lon, lat
+    label = " ".join(civic.title().split())
+    if city == "BARNSTABLE":
+        return parcel, polygon, f"{label}, MA", lon, lat
+    return parcel, polygon, f"{label}, {city.title()}, MA", lon, lat
 
 
 def watertown_street(address):
@@ -1328,6 +1352,64 @@ def lowell_adopted_map_change(parcel):
         return None
     return {"adopted_district": district, "adoption_date": "2025-08-12", "council_item": item,
             "ordinance_url": ordinance, "council_vote_url": vote, "map_url": LOWELL + "/7"}
+
+
+async def barnstable_lookup(client, selected, latitude, parcel):
+    town = barnstable_zoning
+    report = {"coverage":coverage("BARNSTABLE"),"zoning":None,"constraints":[],"review":None,
+              "barnstable_map":town.empty_review(),"status":"Exact Barnstable Town parcel or map unavailable"}
+    if not (ids := town.parcel_ids(parcel)):
+        return report
+    _,loc=ids
+    try:
+        response=await client.get(town.PARCEL+"/query",params={
+            "f":"json","where":f"LOC_ID = '{loc}'","outSR":3857,"returnGeometry":"true",
+            "outFields":"LOC_ID,MAPPAR,PARCEL_ID,SITE_ADDR,ADDR_NUM,GIS_VILLAGE,GIS_ZONING,GIS_ZONING_SPLIT",
+        },timeout=httpx.Timeout(9,connect=4))
+        response.raise_for_status()
+        data=response.json()
+        rows,sr=data.get("features"),data.get("spatialReference") or {}
+        if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(rows,list)
+                or len(rows)!=1 or sr.get("latestWkid",sr.get("wkid")) not in {3857,102100}):
+            return report
+        attrs=rows[0]["attributes"]
+        if not town.town_match(attrs,parcel):
+            return report
+        local=to_ground(esri_polygon(rows[0]["geometry"]),latitude)
+        if not (selected.is_valid and selected.area>0 and local.is_valid and local.area>0
+                and local.intersection(selected).area>=.98*max(local.area,selected.area)):
+            report["status"]="Barnstable and MassGIS fee parcel boundaries do not reconcile"
+            return report
+        factor=3.280839895*math.cos(math.radians(latitude))
+        envelope=",".join(f"{v/factor:.3f}" for v in selected.buffer(2).bounds)
+        async def query(url,field):
+            features,error=await fetch_layer(client,url,envelope,f"{field},OBJECTID",timeout=10,
+                                             envelope=True,require_3857=True,server_limit=False)
+            if error or any(not f.get("geometry",{}).get("rings") for f in features):
+                return None
+            try:
+                return await asyncio.to_thread(overlap_features,features,selected,latitude,
+                                               local_rings_only=True,repair_ring=True)
+            except (GEOSException,ValueError,TypeError,KeyError,AttributeError):
+                return None
+        base,*checks=await asyncio.gather(query(town.SOURCE,"ZONING_DISTRICT"),
+            *(query(url,field) for url,field,_,_ in town.LAYERS.values()))
+        mapped=town.map_review(base,dict(zip(town.LAYERS,checks)),selected,attrs)
+    except (httpx.HTTPError,GEOSException,ValueError,TypeError,KeyError,AttributeError):
+        return report
+    report["barnstable_map"]=mapped
+    if district := mapped["district"]:
+        report["status"]="Barnstable Town zoning polygon and parcel flag agree"
+        report["zoning"]={"district":district,"source_url":town.SOURCE,"map_feed":"town_base_polygon",
+            "source_checked_at":datetime.now(timezone.utc).isoformat(),
+            "match_method":"At least 98% selected-parcel polygon coverage","current_amendments_verified":False,
+            "regulatory_links":[{"name":"Barnstable code","url":town.CODE},{"name":"Published May 2026 Town map","url":town.MAP}],
+            "snapshot_note":"Town polygon and parcel flag agree. Later amendments and project-specific rules remain separate."}
+    elif mapped["state"]=="flag_conflict":
+        report["status"]="Barnstable Town zoning polygon and parcel field disagree; base withheld"
+    elif mapped["state"]=="split_or_unmatched":
+        report["status"]="A unique base district could not be established from Barnstable Town polygons"
+    return report
 
 
 async def norwood_lookup(client, selected, latitude, parcel):
@@ -1848,6 +1930,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     if city == "DARTMOUTH":
         zone, status, layers = await asyncio.to_thread(dartmouth_zoning.lookup_reference, parcel_geometry, latitude, parcel)
         return {"zoning": zone, "status": status, "constraints": [], "review": None, "dartmouth_layers": layers}
+    if city == "BARNSTABLE":
+        return await barnstable_lookup(client, parcel_geometry, latitude, parcel)
     if city == "NORWOOD":
         return await norwood_lookup(client, parcel_geometry, latitude, parcel)
     if city == "CANTON":

@@ -6,7 +6,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app as server
-import parcel_engine
 
 
 def census_match(locality, subdivision, basename=None):
@@ -60,19 +59,18 @@ def mock_census(monkeypatch):
     return configure
 
 
-def test_hyannis_uses_barnstable_parcel_sales_zoning_and_deed_route(monkeypatch, mock_census):
+def test_hyannis_uses_exact_barnstable_parcel_zoning_and_deed_route(monkeypatch, mock_census):
     mock_census([census_match("HYANNIS", "Barnstable Town city", "Barnstable Town")])
-    record = {"attributes": {
-        "OBJECTID": 1, "CITY": "BARNSTABLE", "ADDR_NUM": "367", "SITE_ADDR": "367 MAIN STREET (HYANNIS), HYANNIS",
-        "FULL_STR": "MAIN STREET (HYANNIS)", "MAP_PAR_ID": "test-lot", "LOC_ID": "test-lot", "FY": 2026,
-    }}
-    other_village = {"attributes": {
-        **record["attributes"], "OBJECTID": 2, "MAP_PAR_ID": "other-lot", "LOC_ID": "other-lot",
-        "SITE_ADDR": "367 MAIN STREET (CENTERVILLE), CENTERVILLE", "FULL_STR": "MAIN STREET (CENTERVILLE)",
-    }}
-    parcel_query = AsyncMock(return_value=[record, other_village])
-    monkeypatch.setattr(parcel_engine, "query", parcel_query)
-    monkeypatch.setattr(parcel_engine, "selected_geometry", AsyncMock(return_value=None))
+    from shapely.geometry import box
+    parcel = {"type":"FEE","parcel_number":"326_021","full_number":"326_021","loc_id":"F_988855_2700539",
+              "assessor_site_address":"367 MAIN STREET (HYANNIS), HYANNIS","fiscal_year":2026}
+    shape = box(0,0,100,100)
+    exact = AsyncMock(return_value=(parcel,shape,"367 Main Street, Hyannis, MA",-70.28,41.65))
+    monkeypatch.setattr(server.municipal_zoning,"barnstable_parcel",exact)
+    old_resolver = AsyncMock(side_effect=AssertionError("must use the exact Barnstable village parcel"))
+    monkeypatch.setattr(server,"resolve_parcel",old_resolver)
+    municipal = AsyncMock(return_value={"zoning":None,"constraints":[],"review":None})
+    monkeypatch.setattr(server.municipal_zoning,"lookup",municipal)
     atlas = AsyncMock(return_value={})
     monkeypatch.setattr(server.municipal_zoning, "multifamily_screen", atlas)
     sales = AsyncMock(return_value={"candidates": []})
@@ -87,8 +85,12 @@ def test_hyannis_uses_barnstable_parcel_sales_zoning_and_deed_route(monkeypatch,
     result = response.json()
     assert result["ready"] is False
     assert "address" not in result and "parcel" not in result
-    assert any("CITY = 'BARNSTABLE'" in call.args[1].get("where", "") for call in parcel_query.await_args_list)
-    assert atlas.await_args.args[1] == sales.await_args.args[3] == research.await_args.args[0] == "BARNSTABLE"
+    assert result["parcel_record"]["parcel_number"] == "326_021"
+    exact.assert_awaited_once()
+    old_resolver.assert_not_awaited()
+    assert municipal.await_args.args[1].upper() == "BARNSTABLE"
+    assert atlas.await_args.args[1].upper() == research.await_args.args[0].upper() == "BARNSTABLE"
+    sales.assert_not_awaited()  # Exact fee geometry does not establish a comparable building.
     assert server.registry.district_for("BARNSTABLE")["district"] == "Barnstable"
 
 

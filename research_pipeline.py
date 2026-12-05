@@ -29,6 +29,7 @@ import woburn_zoning
 import braintree_zoning
 import canton_zoning
 import norwood_zoning
+import barnstable_zoning
 import weston_zoning
 import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
@@ -309,6 +310,14 @@ def public_report(report):
                                 and marlborough_map.get("state") == "matched"
                                 and marlborough_map.get("district") == zoning.get("district")
                                 and url.geturl() == marlborough_zoning.SOURCE)
+        barnstable_map = (report.get("barnstable_map") if verified and municipality == "BARNSTABLE"
+                           and match == "MassGIS address-verified parcel record; not a legal survey"
+                           and barnstable_zoning.parcel_ids(parcel) else None)
+        barnstable_verified = (isinstance(barnstable_map, dict) and barnstable_map.get("fee_matched") is True
+                                and barnstable_map.get("source_url") == url.geturl() == barnstable_zoning.SOURCE
+                                and barnstable_map.get("state") == "matched"
+                                and barnstable_map.get("district") in barnstable_zoning.BASE
+                                and barnstable_map.get("district") == zoning.get("district"))
         norwood_map = (report.get("norwood_map") if verified and municipality == "NORWOOD"
                        and match == "MassGIS address-verified parcel record; not a legal survey"
                        and norwood_zoning.parcel_ids(parcel) else None)
@@ -370,6 +379,7 @@ def public_report(report):
                 and (municipality != "BEVERLY" or beverly_verified)
                 and (municipality != "FALL RIVER" or fall_river_verified)
                 and (municipality != "WOBURN" or woburn_verified)
+                and (municipality != "BARNSTABLE" or barnstable_verified)
                 and (municipality != "NORWOOD" or norwood_verified)
                 and (municipality != "CANTON" or canton_verified)
                 and (municipality != "BRAINTREE" or braintree_verified)
@@ -586,7 +596,7 @@ def public_report(report):
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
-                                              norwood_map=norwood_map, canton_map=canton_map,
+                                              barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
                                               weymouth_exact=weymouth_exact, weymouth_layers=report.get("weymouth_layers"),
                                               dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,

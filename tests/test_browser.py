@@ -2013,3 +2013,21 @@ def test_grafton_project_deadline_is_not_existing_occupancy(page, app_url):
     expect(z).to_contain_text("July 9, 2029 temporary Phase I occupancy certificate deadline")
     expect(z).to_contain_text("not actual construction, occupancy")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_barnstable_parcel_flag_conflict_does_not_publish_base(page, app_url):
+    import barnstable_zoning as town
+    r={"ready":False,"parcel_record":{"match":"verified_address","source":"MassGIS","parcel_number":"327_080",
+                                     "assessor_site_address":"20 BARNSTABLE ROAD, HYANNIS"},
+       "zoning_feasibility":town.first_pass({},{"source_url":town.SOURCE,"fee_matched":True,"state":"flag_conflict",
+           "polygon_district":"DMS","parcel_flag":"HVB","layers":{"resource":{},"water":{}}},None)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=r))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("20 Barnstable Road, Hyannis, MA")
+    page.get_by_role("button",name="Explore property").click()
+    z=page.locator("#partialZoningFeasibility")
+    expect(z).to_contain_text("Base district: Not verified")
+    expect(z).to_contain_text("The zoning polygon shows DMS; the separate parcel flag is HVB")
+    expect(z).not_to_contain_text("Downtown Hyannis adopted rules")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
