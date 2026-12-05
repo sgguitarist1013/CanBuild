@@ -43,6 +43,7 @@ import saugus_zoning
 import lynn_zoning
 import lynnfield_zoning
 import peabody_zoning
+import marblehead_zoning
 import swampscott_zoning
 import burlington_zoning
 import weston_zoning
@@ -301,6 +302,9 @@ for town in NMCOG_TOWNS:
 
 LOCAL_CONNECTORS = {"SWAMPSCOTT", "LYNNFIELD", "LYNN", "SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "MARBLEHEAD": {"priority": 2, "reason": "Adopted Tedesco and Broughton Road multifamily overlay",
+                   "status": "State geography and separate adopted Town overlay standards; conventional base map reference only",
+                   "map_url": marblehead_zoning.BASE, "code_url": marblehead_zoning.TEXT},
     "SWAMPSCOTT": {"priority": 2, "reason": "Transit multifamily and Vinnin corridor",
                    "status": "Dated Town Planning Board base GIS and separate State multifamily geography; later amendments and local overlay completeness unverified",
                    "map_url": swampscott_zoning.MAP, "code_url": swampscott_zoning.CODE},
@@ -803,6 +807,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "MARBLEHEAD": (42.46, 42.53, -70.91, -70.78),
     "SWAMPSCOTT": (42.448, 42.503, -70.950, -70.872),
     "PEABODY": (42.482, 42.586, -71.047, -70.900),
     "LYNNFIELD": (42.493, 42.584, -71.085, -70.975),
@@ -886,6 +891,14 @@ def swampscott_street(address):
 
 async def swampscott_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "SWAMPSCOTT")
+
+
+def marblehead_street(address):
+    return _massgis_civic_street(address, "MARBLEHEAD")
+
+
+async def marblehead_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "MARBLEHEAD")
 
 
 def peabody_street(address):
@@ -1166,6 +1179,10 @@ async def _massgis_civic_parcel(client, address, city):
         if not (parts := medway_zoning.civic_parts(line)):
             return None
         number, _, street = parts
+    elif city == "MARBLEHEAD":
+        if not (parts := marblehead_zoning.civic_parts(line)):
+            return None
+        number, street = parts
     else:
         number = requested_house_number(line)
         if not number or not re.fullmatch(r"[1-9]\d{0,5}[A-Z]?", number):
@@ -1225,6 +1242,8 @@ async def _massgis_civic_parcel(client, address, city):
         matches = [f for f in fee if key and f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and quincy_zoning.civic(f["attributes"].get("SITE_ADDR")) == key]
+    elif city == "MARBLEHEAD":
+        matches = [f for f in fee if marblehead_zoning.state_match(f["attributes"], parts)]
     elif city in {"LYNN", "LYNNFIELD", "PEABODY", "SAUGUS", "SWAMPSCOTT"}:
         matches = [f for f in fee if f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
@@ -1337,6 +1356,11 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "SWAMPSCOTT":
         if not swampscott_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "MARBLEHEAD":
+        if not marblehead_zoning.exact_fee({
+                "type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc,
+                "assessor_site_address": a.get("SITE_ADDR")}):
             return None
     elif city == "PEABODY":
         if not peabody_zoning.parcel_ids(lot, loc):
@@ -2835,7 +2859,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
@@ -2862,7 +2886,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
         date = attrs.get("DATE_")
         result["districts"].append({
             "code": code, "name": " ".join((attrs.get("ZONENAM") or code).split()),
-            "parcel_overlap_pct": round(min(100, 100 * share), 4) if city in {"SAUGUS", "LYNNFIELD", "PEABODY", "SWAMPSCOTT"} else round(100 * share, 1),
+            "parcel_overlap_pct": round(min(100, 100 * share), 4) if city in {"SAUGUS", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD"} else round(100 * share, 1),
             "municipal_submission_date": datetime.fromtimestamp(date / 1000, timezone.utc).date().isoformat() if date else None,
         })
         if include_model:

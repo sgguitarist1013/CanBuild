@@ -39,7 +39,7 @@ import permit_research
 configure_monitoring()
 
 ROOT=Path(__file__).parent
-VERSION = "0.16.46"
+VERSION = "0.16.47"
 PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
 PROPERTY_ASSESSOR_SALES_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
@@ -342,6 +342,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Swampscott", municipal_zoning.swampscott_street, municipal_zoning.swampscott_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Marblehead", municipal_zoning.marblehead_street, municipal_zoning.marblehead_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Peabody", municipal_zoning.peabody_street, municipal_zoning.peabody_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Lynnfield", municipal_zoning.lynnfield_street, municipal_zoning.lynnfield_parcel,
@@ -442,7 +444,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             matches = []
             # A unique civic MassGIS fee match, not a road geocoder that may
             # substitute a different municipality, governs these explicitly supported towns.
-            exact_first_request = (fallback_town or "").upper() in ({"BURLINGTON", "DANVERS", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT"} | municipal_zoning.mvpc_zoning.TOWNS.keys())
+            exact_first_request = (fallback_town or "").upper() in ({"BURLINGTON", "DANVERS", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD"} | municipal_zoning.mvpc_zoning.TOWNS.keys())
             if not exact_first_request:
                 try:
                     resp=await client.get(CENSUS,params={"address":address,"benchmark":"Public_AR_Current","vintage":"Current_Current","format":"json","layers":"County Subdivisions"})

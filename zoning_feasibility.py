@@ -31,6 +31,7 @@ import saugus_zoning
 import lynn_zoning
 import lynnfield_zoning
 import peabody_zoning
+import marblehead_zoning
 import swampscott_zoning
 import burlington_zoning
 import weston_zoning
@@ -307,6 +308,14 @@ def state_3a_geography(atlas, municipality=None):
                 intersection = "boundary_or_sliver"
             effect = "State-compliance geography only. Confirm the Town boundary and do not infer a unit count or add rights from another district."
             rule_url = swampscott_zoning.MCMOD
+        elif municipality == "MARBLEHEAD":
+            if (entry := marblehead_zoning.DISTRICTS.get(code)) is None or entry[0] != name:
+                return out
+            district_key = code
+            if share < 2:
+                intersection = "boundary_or_sliver"
+            effect = "State compliance geography only. Check the adopted Town map for the local boundary; this does not establish parcel eligibility or a unit count."
+            rule_url = marblehead_zoning.MAP
         elif municipality == "PEABODY":
             if not (district_key := peabody_zoning.atlas_key(code, name)):
                 return out
@@ -398,7 +407,7 @@ def state_3a_geography(atlas, municipality=None):
             effect = ("The State atlas shows the Neighborhood Residence district used for Section 3A compliance. "
                       "It is not the separate Affordable Housing Overlay or a parcel-wide dwelling limit.")
         hits.append({"name": label, "intersection": intersection, "effect": effect, "rule_url": rule_url})
-        if municipality in {"SAUGUS", "LYNNFIELD", "PEABODY", "SWAMPSCOTT"}:
+        if municipality in {"SAUGUS", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD"}:
             hits[-1]["district_key"] = district_key
     out.update(status="mapped_intersections", mapped_overlays=hits)
     return out
@@ -437,6 +446,8 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         local=(swampscott_map if isinstance(swampscott_map,dict)
                and swampscott_map.get("source_url")==swampscott_zoning.SOURCE else None)
         return swampscott_zoning.first_pass(zone,local,state_layer,premise)
+    if municipality == "MARBLEHEAD":
+        return marblehead_zoning.first_pass(premise or {}, state_layer)
     if municipality == "PEABODY":
         return peabody_zoning.first_pass(premise or {}, state_layer)
     if municipality == "LYNNFIELD":

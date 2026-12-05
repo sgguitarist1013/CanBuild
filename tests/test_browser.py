@@ -2387,3 +2387,24 @@ def test_swampscott_base_and_state_rules_not_eligibility(page, app_url):
     expect(panel).to_contain_text("eligibility not verified")
     expect(panel).to_contain_text("Not treated here as adopted law")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_marblehead_adopted_standards_are_separate_from_local_parcel_rights(page, app_url):
+    import marblehead_zoning as town
+    p={"type":"FEE","parcel_number":"61-27-0","full_number":"61-27-0",
+       "loc_id":"F_825354_3005105","assessor_site_address":"1 3 BROUGHTON RD"}
+    layer={"name":"State Section 3A multifamily map","source_url":town.STATE,"status":"mapped_intersections",
+           "mapped_overlays":[{"name":"MCMOD 2: Broughton Road Subdistrict","district_key":"168_MCMOD_2",
+                               "intersection":"most_or_all","effect":"State geography."}]}
+    result={"ready":False,"parcel_record":{**p,"match":"verified_address","source":"MassGIS"},
+            "zoning_feasibility":town.first_pass(p,layer)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=result))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("1-3 Broughton Rd, Marblehead, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Adopted district standards: Broughton Road")
+    expect(panel).to_contain_text("19 dwellings per acre, not a buildable unit count")
+    expect(panel).to_contain_text("Base zoning, other local overlays and later changes are not verified")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
