@@ -413,13 +413,17 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 result["sources"].append({"name": "Cambridge FY2027 assessor lot area", "url": cambridge_parcels.ASSESSOR_SOURCE})
         else:
             geocoding_failed = False
-            try:
-                resp=await client.get(CENSUS,params={"address":address,"benchmark":"Public_AR_Current","vintage":"Current_Current","format":"json","layers":"County Subdivisions"})
-                resp.raise_for_status()
-                matches=resp.json().get("result",{}).get("addressMatches",[])
-            except (httpx.HTTPError, ValueError):
-                geocoding_failed = True
-                matches = []
+            matches = []
+            # A unique civic MassGIS fee match, not a road geocoder that may
+            # substitute a different municipality, governs these three towns.
+            mvpc_exact_request = (fallback_town or "").upper() in municipal_zoning.mvpc_zoning.TOWNS
+            if not mvpc_exact_request:
+                try:
+                    resp=await client.get(CENSUS,params={"address":address,"benchmark":"Public_AR_Current","vintage":"Current_Current","format":"json","layers":"County Subdivisions"})
+                    resp.raise_for_status()
+                    matches=resp.json().get("result",{}).get("addressMatches",[])
+                except (httpx.HTTPError, ValueError):
+                    geocoding_failed = True
             if not matches and not (somerville_street or fallback_town):
                 raise HTTPException(503 if geocoding_failed else 404,
                     "Census geocoding is temporarily unavailable." if geocoding_failed else
@@ -506,6 +510,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                     town_match = await lookup_parcel(client, address)
                 except (httpx.HTTPError, ValueError, TypeError, AttributeError):
                     town_match = None
+                    if mvpc_exact_request:
+                        geocoding_failed = True
                 if town_match:
                     city_parcel, polygon, city_address, lon, lat = town_match
                     result["parcel"] = city_parcel

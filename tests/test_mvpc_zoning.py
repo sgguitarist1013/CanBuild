@@ -89,3 +89,45 @@ def test_duplicate_lawrence_fee_rows_fail_closed_before_geo_matching():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as c:
             return await municipal._massgis_civic_parcel(c, "500 Merrimack St, Lawrence, MA", "LAWRENCE")
     assert asyncio.run(run()) is None
+
+
+def test_address_only_haverhill_uses_exact_civic_source_before_any_road_geocoder(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app as server
+    lot = box(0, 0, 100, 100)
+    a = "4 Summer St, Haverhill, MA"
+    parcel = {"type": "FEE", "parcel_number": "202-37-1", "full_number": "202-37-1",
+              "loc_id": "F_769808_3108875", "assessor_site_address": "4 SUMMER ST"}
+    async def fee(client, address, city):
+        assert city == "HAVERHILL" and address == a
+        return parcel, lot, a, -71.0767, 42.7782
+    async def local(client, city, polygon, lat, record):
+        assert city == "Haverhill" and polygon.equals(lot) and record == parcel
+        dated = mvpc.base_match("HAVERHILL", lot, [
+            row("HAVERHILL", lot, code="CC", name="Commercial Central", date_=20260205)
+        ], identity)
+        return {"zoning": dated, "constraints": [], "review": None}
+    async def atlas(*args, **kwargs):
+        return None
+    async def external(self, url, *args, **kwargs):
+        assert url != server.CENSUS, "Census may return the wrong municipality"
+        return httpx.Response(503, request=httpx.Request("GET", url))
+    monkeypatch.setattr(municipal, "_massgis_civic_parcel", fee)
+    monkeypatch.setattr(municipal, "lookup", local)
+    monkeypatch.setattr(municipal, "multifamily_screen", atlas)
+    monkeypatch.setattr(httpx.AsyncClient, "get", external)
+    response = TestClient(server.app).get("/api/property", params={"address": a})
+    assert response.status_code == 200
+    r = response.json()
+    assert r["parcel_record"]["parcel_number"] == "202-37-1" and not r["ready"]
+    assert r["historical_zoning_reference"]["map_date"] == "2026-02-05"
+
+
+def test_address_service_error_is_not_a_missing_parcel(monkeypatch):
+    from fastapi.testclient import TestClient
+    import app as server
+    async def fee(*args, **kwargs):
+        raise httpx.ReadTimeout("Source unavailable")
+    monkeypatch.setattr(municipal, "_massgis_civic_parcel", fee)
+    response = TestClient(server.app).get("/api/property", params={"address": "4 Summer St, Haverhill, MA"})
+    assert response.status_code == 503
