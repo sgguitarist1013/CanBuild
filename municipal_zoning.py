@@ -43,6 +43,7 @@ import saugus_zoning
 import lynn_zoning
 import lynnfield_zoning
 import peabody_zoning
+import swampscott_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -298,8 +299,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"LYNNFIELD", "LYNN", "SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
+LOCAL_CONNECTORS = {"SWAMPSCOTT", "LYNNFIELD", "LYNN", "SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "SWAMPSCOTT": {"priority": 2, "reason": "Transit multifamily and Vinnin corridor",
+                   "status": "Dated Town Planning Board base GIS and separate State multifamily geography; later amendments and local overlay completeness unverified",
+                   "map_url": swampscott_zoning.MAP, "code_url": swampscott_zoning.CODE},
     "PEABODY": {"priority": 2, "reason": "Exact adopted Dearborn and Brooksby multifamily parcels",
                 "status": "Adopted multifamily parcel schedule and State geography; City base map link only",
                 "map_url": peabody_zoning.MAP, "code_url": peabody_zoning.SCHEDULE},
@@ -471,11 +475,20 @@ def esri_polygon(geometry, *, repair_ring=False, bounds=None):
             continue
         # Everett's historical layer includes a self-touching ring. Accept only
         # a polygon repair that preserves its area. Retain repaired holes.
-        if repair_ring:
+        mode = repair_ring(piece.exterior.coords) if callable(repair_ring) else repair_ring
+        if mode:
             repaired = make_valid(piece)
             if (repaired.geom_type == "Polygon"
                     and math.isclose(repaired.area, piece.area, rel_tol=1e-9, abs_tol=.0001)):
                 pieces[index] = repaired
+                continue
+            # Only a reviewed exact-ring fingerprint can authorize this path.
+            # Keep every polygon part and do not expand the represented area.
+            if (mode == "polygonal" and repaired.geom_type == "MultiPolygon"
+                    and math.isclose(repaired.area, piece.area, rel_tol=1e-10, abs_tol=1e-8)):
+                parts = list(repaired.geoms)
+                pieces[index] = parts[0]
+                pieces.extend(parts[1:])
                 continue
         raise ValueError('Municipal geometry contains an invalid ring')
     if len(pieces) == 1:
@@ -790,6 +803,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "SWAMPSCOTT": (42.448, 42.503, -70.950, -70.872),
     "PEABODY": (42.482, 42.586, -71.047, -70.900),
     "LYNNFIELD": (42.493, 42.584, -71.085, -70.975),
     "LYNN": (42.435, 42.521, -71.022, -70.910),
@@ -864,6 +878,14 @@ def wakefield_street(address):
 
 async def wakefield_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WAKEFIELD")
+
+
+def swampscott_street(address):
+    return _massgis_civic_street(address, "SWAMPSCOTT")
+
+
+async def swampscott_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "SWAMPSCOTT")
 
 
 def peabody_street(address):
@@ -1203,7 +1225,7 @@ async def _massgis_civic_parcel(client, address, city):
         matches = [f for f in fee if key and f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and quincy_zoning.civic(f["attributes"].get("SITE_ADDR")) == key]
-    elif city in {"LYNN", "LYNNFIELD", "PEABODY", "SAUGUS"}:
+    elif city in {"LYNN", "LYNNFIELD", "PEABODY", "SAUGUS", "SWAMPSCOTT"}:
         matches = [f for f in fee if f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
@@ -1312,6 +1334,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BURLINGTON":
         if not burlington_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "SWAMPSCOTT":
+        if not swampscott_zoning.parcel_ids(lot, loc):
             return None
     elif city == "PEABODY":
         if not peabody_zoning.parcel_ids(lot, loc):
@@ -2362,6 +2387,21 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "SWAMPSCOTT":
+        r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
+             "status": "No unique Town Planning Board base district verified"}
+        if swampscott_zoning.exact_fee(parcel):
+            try:
+                local=await asyncio.to_thread(swampscott_zoning.screen, parcel_geometry, latitude)
+            except (OSError, GEOSException, ValueError, TypeError, KeyError):
+                return r
+            r["swampscott_map"] = local
+            if district:=local["district"]:
+                r["zoning"] = {"district":district,"source_url":swampscott_zoning.SOURCE,
+                               "map_feed":"town_planning_snapshot","source_updated_at":swampscott_zoning.SNAPSHOT,
+                               "match_method":"At least 98% selected-parcel polygon coverage",
+                               "snapshot_note":"Town Planning Board GIS snapshot; later changes and adopted boundaries not confirmed."}
+        return r
     if city == "LYNNFIELD":
         r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
              "status": "Current Lynnfield base district unverified"}
@@ -2751,6 +2791,16 @@ def atlas_intersections(rows, parcel, latitude, city, *, envelope=False):
             scale = 3.280839895 * math.cos(math.radians(latitude))
             bounds = tuple(coordinate / scale for coordinate in parcel.bounds)
             shape_ = to_ground(esri_polygon(geometry, repair_ring=True, bounds=bounds), latitude)
+        elif (city == "SWAMPSCOTT" and envelope and code in {"291VinningSq_OV1","291VinningSq_OV2"}
+              and swampscott_zoning.atlas_key(code, attrs.get("ZONENAM"))):
+            # Only exact reviewed ring fingerprints can be repaired.
+            # Unknown invalid rings near the query parcel still fail closed.
+            factor = 3.280839895 * math.cos(math.radians(latitude))
+            bounds = tuple(coordinate / factor for coordinate in parcel.buffer(1).bounds)
+            shape_ = to_ground(esri_polygon(geometry, bounds=bounds,
+                repair_ring=lambda ring: swampscott_zoning.repair_known_ring(code, ring)), latitude)
+            if shape_.is_empty and (geometry or {}).get("rings"):
+                continue
         elif city == "MELROSE" and code == "178BD" and attrs.get("ZONENAM") == "BD" and envelope:
             # A reviewed BD ring self-touches. Do not repair it into invented geometry.
             # Only parcel-relevant rings can affect the answer; withhold if one is invalid.
@@ -2785,7 +2835,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
@@ -2812,7 +2862,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
         date = attrs.get("DATE_")
         result["districts"].append({
             "code": code, "name": " ".join((attrs.get("ZONENAM") or code).split()),
-            "parcel_overlap_pct": round(min(100, 100 * share), 4) if city in {"SAUGUS", "LYNNFIELD", "PEABODY"} else round(100 * share, 1),
+            "parcel_overlap_pct": round(min(100, 100 * share), 4) if city in {"SAUGUS", "LYNNFIELD", "PEABODY", "SWAMPSCOTT"} else round(100 * share, 1),
             "municipal_submission_date": datetime.fromtimestamp(date / 1000, timezone.utc).date().isoformat() if date else None,
         })
         if include_model:

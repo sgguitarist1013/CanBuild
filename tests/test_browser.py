@@ -2366,3 +2366,24 @@ def test_peabody_exact_parcel_and_state_geography_show_standards_not_yield(page,
     expect(panel).to_contain_text("23 dwellings per acre")
     expect(panel).to_contain_text("No buildable unit count is calculated")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_swampscott_base_and_state_rules_not_eligibility(page, app_url):
+    import swampscott_zoning as town
+    p={"type":"FEE","parcel_number":"12-102A","full_number":"12-102A","loc_id":"F_813089_2999673"}
+    z={"district":"B2","source_url":town.SOURCE}
+    local={"district":"B2","state":"matched","candidates":["B2"]}
+    state={"name":"State Section 3A multifamily map","source_url":town.STATE,"status":"mapped_intersections",
+           "mapped_overlays":[{"name":"Essex Street Overlay","district_key":"291EssexSt","intersection":"most_or_all","effect":"State map."}]}
+    r={"ready":False,"parcel_record":{**p,"match":"verified_address","source":"MassGIS"},
+       "zoning_feasibility":town.first_pass(z,local,state,p)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=r))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("197 Essex St, Swampscott, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Business B-2")
+    expect(panel).to_contain_text("eligibility not verified")
+    expect(panel).to_contain_text("Not treated here as adopted law")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
