@@ -39,7 +39,7 @@ import permit_research
 configure_monitoring()
 
 ROOT=Path(__file__).parent
-VERSION = "0.16.27"
+VERSION = "0.16.28"
 PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
 PROPERTY_ASSESSOR_SALES_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
@@ -363,6 +363,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Beverly", municipal_zoning.beverly_street, municipal_zoning.beverly_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Grafton", municipal_zoning.grafton_street, municipal_zoning.grafton_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Dedham", municipal_zoning.dedham_street, municipal_zoning.dedham_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Concord", municipal_zoning.concord_street, municipal_zoning.concord_parcel,
@@ -459,7 +461,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             try:
                 # These municipality-specific checks require one exact FEE address;
                 # the general geocoded resolver can choose between duplicate parcels.
-                if not geocoded or parts.get("city","").upper() in {"BOSTON", "BRAINTREE", "CANTON", "DARTMOUTH", "DEDHAM", "FALL RIVER", "NORWOOD", "WEYMOUTH", "WOBURN"}:
+                if not geocoded or parts.get("city","").upper() in {"BOSTON", "BRAINTREE", "CANTON", "DARTMOUTH", "DEDHAM", "FALL RIVER", "GRAFTON", "NORWOOD", "WEYMOUTH", "WOBURN"}:
                     parcel, building, polygon = None, None, None
                 else:
                     parcel, building, polygon = await resolve_parcel(client,lon,lat,parts,result["warnings"],address)

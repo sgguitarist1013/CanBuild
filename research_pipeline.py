@@ -23,6 +23,7 @@ import medway_zoning
 import dartmouth_zoning
 import weymouth_zoning
 import dedham_zoning
+import grafton_zoning
 import fall_river_zoning
 import woburn_zoning
 import braintree_zoning
@@ -372,7 +373,7 @@ def public_report(report):
                 and (municipality != "NORWOOD" or norwood_verified)
                 and (municipality != "CANTON" or canton_verified)
                 and (municipality != "BRAINTREE" or braintree_verified)
-                and municipality not in {"CONCORD", "DARTMOUTH", "DEDHAM", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON", "WEYMOUTH"}
+                and municipality not in {"CONCORD", "DARTMOUTH", "DEDHAM", "GRAFTON", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON", "WEYMOUTH"}
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
                 and not (local_amendment and zoning["district"] != local_amendment["adopted_district"])
@@ -568,6 +569,10 @@ def public_report(report):
         natick_amendment = (natick_zoning.adopted_map_evidence(parcel)
                             if municipality == "NATICK" and match == "MassGIS address-verified parcel record; not a legal survey"
                             else None)
+        grafton_exact = (verified and municipality == "GRAFTON" and parcel.get("type") == "FEE"
+                         and parcel.get("parcel_number") == parcel.get("full_number")
+                         and match == "MassGIS address-verified parcel record; not a legal survey"
+                         and grafton_zoning.parcel_ids(parcel.get("parcel_number"), parcel.get("loc_id")))
         dedham_exact = (verified and municipality == "DEDHAM" and parcel.get("type") == "FEE"
                         and parcel.get("parcel_number") == parcel.get("full_number")
                         and match == "MassGIS address-verified parcel record; not a legal survey"
@@ -586,7 +591,7 @@ def public_report(report):
                                               dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,
                                               natick_amendment=natick_amendment, beverly_map=beverly_map, fall_river_map=fall_river_map, woburn_map=woburn_map, braintree_map=braintree_map,
-                                              dedham_exact=dedham_exact, needham_exact=needham_exact, concord_exact=(match == "MassGIS address-verified parcel record; not a legal survey")):
+                                              grafton_exact=grafton_exact, dedham_exact=dedham_exact, needham_exact=needham_exact, concord_exact=(match == "MassGIS address-verified parcel record; not a legal survey")):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:

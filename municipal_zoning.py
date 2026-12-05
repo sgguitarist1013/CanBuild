@@ -22,6 +22,7 @@ import medway_zoning
 import dartmouth_zoning
 import weymouth_zoning
 import dedham_zoning
+import grafton_zoning
 import fall_river_zoning
 import woburn_zoning
 import braintree_zoning
@@ -341,6 +342,10 @@ REGISTRY = {
                 "status": "Historical April 2024 Town GeoPDF; local active base zoning and overlay applicability not confirmed",
                 "map_url": hingham_zoning.MAP_URL, "code_url": hingham_zoning.CODE_URL,
                 "historical_zoning_only": True},
+    "GRAFTON": {"priority": 2, "reason": "Transit village and separate village-mixed-use development",
+                "status": "Exact Town plan approvals and State 3A geography; municipal base map not connected",
+                "parcel_amendment_url": grafton_zoning.PINE_EXTENSION, "map_url": grafton_zoning.MAP,
+                "code_url": grafton_zoning.CODE},
     "DEDHAM": {"priority": 2, "reason": "Station-area multifamily and village-center redevelopment",
                "status": "Exact Town case references and State multifamily map; current Town base map not connected",
                "parcel_amendment_url": dedham_zoning.JUNE_PLANNING},
@@ -738,6 +743,7 @@ _EXACT_CIVIC_BOUNDS = {
     "BRAINTREE": (42.16, 42.25, -71.055, -70.955),
     "WOBURN": (42.44, 42.54, -71.20, -71.10),
     "FALL RIVER": (41.63, 41.86, -71.23, -71.00),
+    "GRAFTON": (42.11, 42.27, -71.75, -71.62),
     "DEDHAM": (42.20, 42.31, -71.22, -71.13),
     "NORWOOD": (42.12, 42.24, -71.25, -71.15),
     "CANTON": (42.10, 42.24, -71.18, -71.05),
@@ -871,6 +877,14 @@ async def beverly_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "BEVERLY")
 
 
+def grafton_street(address):
+    return grafton_zoning.civic_street(address)
+
+
+async def grafton_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "GRAFTON")
+
+
 def dedham_street(address):
     return _massgis_civic_street(address, "DEDHAM")
 
@@ -927,7 +941,8 @@ async def _massgis_civic_parcel(client, address, city):
     """Return a unique exact FEE parcel in a reviewed municipality, not a geocoder point."""
     if city not in _EXACT_CIVIC_BOUNDS:
         return None
-    line = dartmouth_street(address) if city == "DARTMOUTH" else _massgis_civic_street(address, city)
+    local_street = {"DARTMOUTH": dartmouth_street, "GRAFTON": grafton_street}.get(city)
+    line = local_street(address) if local_street else _massgis_civic_street(address, city)
     if city == "MEDWAY":
         if not (parts := medway_zoning.civic_parts(line)):
             return None
@@ -967,7 +982,7 @@ async def _massgis_civic_parcel(client, address, city):
                    and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     else:
         matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
-    if city in {"CANTON", "NORWOOD", "WEYMOUTH"}:
+    if city in {"CANTON", "GRAFTON", "NORWOOD", "WEYMOUTH"}:
         matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     if city == "BEVERLY":
         # The state's separate 28 R Bartlett parcel shares the plain-house
@@ -1015,6 +1030,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "FALL RIVER":
         if not fall_river_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
+            return None
+    elif city == "GRAFTON":
+        if not grafton_zoning.parcel_ids(lot, loc):
             return None
     elif city == "DEDHAM":
         if not dedham_zoning.parcel_ids(lot, loc):
@@ -2135,9 +2153,9 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
         return result
 
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
-    # Concord Greene's detailed parent outline can cause ArcGIS form POST
-    # timeouts. Query a bounded envelope and still intersect complete polygons locally.
-    envelope = city == "CONCORD" and not include_model
+    # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
+    # bounded envelope for these cases and still intersect full polygons locally.
+    envelope = city in {"CONCORD", "GRAFTON"} and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)

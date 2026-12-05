@@ -1104,6 +1104,10 @@ function renderPartial(report) {
     for(const record of [...(zoningScreen.dedham_case_references||[]),...(zoningScreen.woburn_case_references||[]),
       ...(zoningScreen.braintree_case_references||[]), ...(zoningScreen.canton_references||[]), ...(zoningScreen.norwood_references||[])])
       zoningItem(record.title,record.summary,record.source_url);
+    for(const ref of zoningScreen.grafton_references||[]){
+      zoningItem(ref.title,ref.summary,ref.source_url);
+      for(const link of ref.links||[])zoningItem(link.name,'Read the official source.',link.url);
+    }
     const needhamOrder=zoningScreen.needham_amendment;
     if(needhamOrder){
       zoningItem(needhamOrder.title,needhamOrder.summary,needhamOrder.source_url);

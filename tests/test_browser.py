@@ -1996,3 +1996,20 @@ def test_norwood_space_center_overlay_does_not_fill_base_district(page, app_url)
     expect(panel).to_contain_text("Space Center overlay is not underlying zoning")
     expect(panel).not_to_contain_text("multifamily screen")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_grafton_project_deadline_is_not_existing_occupancy(page, app_url):
+    import grafton_zoning as town
+    parcel={"type":"FEE","parcel_number":"005.0-0000-0005.0","loc_id":"F_606406_2915964",
+            "assessor_site_address":"8 PINE STREET","match":"verified_address","source":"MassGIS"}
+    r={"ready":False,"parcel_record":parcel,"zoning_feasibility":town.first_pass(parcel,None,None)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=r))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("8 Pine Street, North Grafton, MA")
+    page.get_by_role("button",name="Explore property").click()
+    z=page.locator("#partialZoningFeasibility")
+    expect(z).to_contain_text("Base district: Not verified")
+    expect(z).to_contain_text("July 9, 2029 temporary Phase I occupancy certificate deadline")
+    expect(z).to_contain_text("not actual construction, occupancy")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
