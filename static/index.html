@@ -1097,7 +1097,8 @@ function renderPartial(report) {
       zoningItem('Site plan review',concordOrder.review_reference.summary,concordOrder.review_reference.source_url);
       zoningItem('Affordability to verify',concordOrder.affordability_reference.summary,concordOrder.affordability_reference.source_url);
     }
-    for(const record of [...(zoningScreen.dedham_case_references||[]),...(zoningScreen.woburn_case_references||[])])
+    for(const record of [...(zoningScreen.dedham_case_references||[]),...(zoningScreen.woburn_case_references||[]),
+      ...(zoningScreen.braintree_case_references||[])])
       zoningItem(record.title,record.summary,record.source_url);
     const needhamOrder=zoningScreen.needham_amendment;
     if(needhamOrder){

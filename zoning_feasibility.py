@@ -11,6 +11,7 @@ import dartmouth_zoning
 import dedham_zoning
 import fall_river_zoning
 import woburn_zoning
+import braintree_zoning
 import weston_zoning
 import wellesley_zoning
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
@@ -288,12 +289,14 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                malden_overlay=None, framingham_amendment=None, marlborough_map=None,
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
-               dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None):
+               dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality == "BRAINTREE" and isinstance(braintree_map, dict):
+        return braintree_zoning.first_pass(zone, braintree_map, state_layer, premise or {})
     if municipality == "WOBURN" and isinstance(woburn_map, dict):
         return woburn_zoning.first_pass(zone, woburn_map, state_layer, premise or {})
     if municipality == "FALL RIVER" and isinstance(fall_river_map, dict):

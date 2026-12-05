@@ -23,6 +23,7 @@ import dartmouth_zoning
 import dedham_zoning
 import fall_river_zoning
 import woburn_zoning
+import braintree_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -290,8 +291,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
+    "BRAINTREE": {"priority": 2, "reason": "Red Line, Greenbush and village redevelopment",
+                  "status": "Town base map and separate multifamily, village, planned development, watershed and billboard layers",
+                  "map_url": braintree_zoning.MAP, "code_url": braintree_zoning.CODE},
     "WOBURN": {"priority": 2, "reason": "Transit and corridor redevelopment",
                "status": "City base zoning, named overlay and groundwater polygons, with separate adopted rule checks",
                "map_url": woburn_zoning.WEBGIS, "code_url": woburn_zoning.CODE},
@@ -718,6 +722,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 _EXACT_CIVIC_BOUNDS = {
     "WESTON": (42.30, 42.43, -71.36, -71.24),
+    "BRAINTREE": (42.16, 42.25, -71.055, -70.955),
     "WOBURN": (42.44, 42.54, -71.20, -71.10),
     "FALL RIVER": (41.63, 41.86, -71.23, -71.00),
     "DEDHAM": (42.20, 42.31, -71.22, -71.13),
@@ -756,6 +761,14 @@ def weston_street(address):
 
 async def weston_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WESTON")
+
+
+def braintree_street(address):
+    return _massgis_civic_street(address, "BRAINTREE")
+
+
+async def braintree_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "BRAINTREE")
 
 
 def woburn_street(address):
@@ -918,6 +931,23 @@ async def _massgis_civic_parcel(client, address, city):
         # The state's separate 28 R Bartlett parcel shares the plain-house
         # ADDR_NUM and FULL_STR fields; don't let it become 28 Bartlett.
         matches = [f for f in matches if beverly_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
+    if city == "BRAINTREE":
+        matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
+        # Duplicate assessor rows may represent one fee parcel, but only collapse
+        # exact civic/ID and topologically identical geometry matches.
+        if len(matches) > 1:
+            a = matches[0]["attributes"]
+            keys = ("MAP_PAR_ID", "LOC_ID", "CITY", "POLY_TYPE", "FY")
+            try:
+                first = esri_polygon(matches[0].get("geometry"))
+                if (first.is_empty or not first.is_valid or not all(
+                    all(f["attributes"].get(k) == a.get(k) for k in keys)
+                    and first.equals(esri_polygon(f.get("geometry"))) for f in matches[1:]
+                )):
+                    return None
+            except (GEOSException, ValueError, TypeError, AttributeError):
+                return None
+            matches = matches[:1]
     if len(matches) != 1:
         return None
     feature = matches[0]
@@ -928,6 +958,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BEVERLY":
         if not beverly_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
+            return None
+    elif city == "BRAINTREE":
+        if not braintree_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
             return None
     elif city == "WOBURN":
         if not woburn_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
@@ -1226,6 +1259,69 @@ def lowell_adopted_map_change(parcel):
         return None
     return {"adopted_district": district, "adoption_date": "2025-08-12", "council_item": item,
             "ordinance_url": ordinance, "council_vote_url": vote, "map_url": LOWELL + "/7"}
+
+
+async def braintree_lookup(client, selected, latitude, parcel):
+    """City FEE geometry must independently corroborate the selected MassGIS parcel."""
+    w = braintree_zoning
+    report = {"coverage": coverage("BRAINTREE"), "zoning": None, "constraints": [], "review": None,
+              "braintree_map": w.empty_review(), "status": "Exact Braintree Town parcel or map unavailable"}
+    identity = w.parcel_ids(parcel)
+    if not identity:
+        return report
+    lot, loc = identity
+    civic = parcel.get("assessor_site_address")
+    try:
+        response = await client.get(w.PARCEL + "/query", params={
+            "f": "json", "where": f"LOC_ID = '{loc}' AND MAP_PAR_ID = '{lot}' AND POLY_TYPE = 'FEE'",
+            "outFields": "LOC_ID,MAP_PAR_ID,POLY_TYPE,SITE_ADDR,CITY", "returnGeometry": "true", "outSR": 3857,
+        }, timeout=httpx.Timeout(7, connect=3))
+        response.raise_for_status()
+        data = response.json()
+        rows, sr = data.get("features"), data.get("spatialReference") or {}
+        if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(rows, list)
+                or len(rows) != 1 or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}):
+            return report
+        a = rows[0]["attributes"]
+        if not civic or (a.get("LOC_ID"), a.get("MAP_PAR_ID"), a.get("POLY_TYPE"), a.get("CITY")) != (loc, lot, "FEE", "BRAINTREE") or not w.same_civic(a.get("SITE_ADDR"), civic):
+            return report
+        local = to_ground(esri_polygon(rows[0]["geometry"]), latitude)
+        if not (selected.is_valid and selected.area > 0 and local.is_valid and local.area > 0
+                and local.intersection(selected).area >= .98 * max(local.area, selected.area)):
+            report["status"] = "City and MassGIS fee parcel boundaries do not reconcile"
+            return report
+        scale = 3.280839895 * math.cos(math.radians(latitude))
+        envelope = ",".join(f"{value / scale:.3f}" for value in selected.buffer(2).bounds)
+
+        async def query(url, fields):
+            features, error = await fetch_layer(client, url, envelope, fields, timeout=8,
+                                                envelope=True, require_3857=True)
+            if error or any(not r.get("geometry", {}).get("rings") for r in features):
+                return None
+            try:
+                return await asyncio.to_thread(overlap_features, features, selected, latitude,
+                                               local_rings_only=True, repair_ring=url == w.SOURCE)
+            except (GEOSException, ValueError, TypeError, AttributeError):
+                return None
+
+        base, *overlays = await asyncio.gather(query(w.SOURCE, "LAYER,OBJECTID"),
+            *(query(url, f"{field},OBJECTID" if field else "OBJECTID")
+              for url, field, _, _ in w.LAYERS.values()))
+        mapped = w.map_review(base, dict(zip(w.LAYERS, overlays)), selected)
+    except (httpx.HTTPError, GEOSException, ValueError, TypeError, KeyError, AttributeError):
+        return report
+    report["braintree_map"] = mapped
+    if district := mapped["district"]:
+        report["status"] = "Braintree Town base zoning polygon matches the selected parcel"
+        report["zoning"] = {"district": district, "source_url": w.SOURCE,
+            "source_checked_at": datetime.now(timezone.utc).isoformat(),
+            "match_method": "At least 98% selected-parcel polygon coverage",
+            "map_feed": "city_base_and_separate_overlays", "current_amendments_verified": False,
+            "regulatory_links": [{"name": "Braintree zoning ordinance", "url": w.CODE}],
+            "snapshot_note": "Braintree Town GIS match. Later amendments and project-specific rules remain separate."}
+    elif mapped["state"] == "split_or_unmatched":
+        report["status"] = "A unique base district could not be established from Braintree Town polygons"
+    return report
 
 
 async def woburn_lookup(client, selected, latitude, parcel):
@@ -1552,6 +1648,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     if city == "DARTMOUTH":
         zone, status, layers = await asyncio.to_thread(dartmouth_zoning.lookup_reference, parcel_geometry, latitude, parcel)
         return {"zoning": zone, "status": status, "constraints": [], "review": None, "dartmouth_layers": layers}
+    if city == "BRAINTREE":
+        return await braintree_lookup(client, parcel_geometry, latitude, parcel)
     if city == "WOBURN":
         return await woburn_lookup(client, parcel_geometry, latitude, parcel)
     if city == "FALL RIVER":

@@ -1928,3 +1928,29 @@ def test_woburn_shows_proposal_separate_from_six_acre_compliance_scope(page, app
     expect(panel).to_contain_text("15% deed-restricted affordable units")
     expect(panel.locator(f'a[href="{w.ATLANTIC_PROJECT}"]').first).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_braintree_split_mall_shows_three_parcel_decision_without_yield(page, app_url):
+    import braintree_zoning as b
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "250 GRANITE ST", "municipality_match": {"municipality": "Braintree"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"type": "FEE", "parcel_number": "2089 0 22", "full_number": "2089 0 22",
+                   "loc_id": "F_785068_2905068", "assessor_site_address": "250 GRANITE ST"},
+        "braintree_map": {"source_url": b.SOURCE, "state": "split_or_unmatched", "district": None,
+                          "fee_matched": True, "layers": {"planned": {"PUD": .0773}}},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("250 Granite St, Braintree, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("approved three-parcel project")
+    expect(panel).to_contain_text("not the yield of this parcel alone")
+    expect(panel).to_contain_text("Covers part of the mapped lot")
+    expect(panel.locator(f'a[href="{b.PROJECT}"]').first).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
