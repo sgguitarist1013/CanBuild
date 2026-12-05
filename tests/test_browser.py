@@ -2075,3 +2075,27 @@ def test_quincy_shows_exact_later_vote_without_current_zoning(page, app_url):
     expect(z).to_contain_text("move it to Open Space")
     expect(z).to_contain_text("Base district: Not verified")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_mvpc_regional_date_is_not_current_zoning_or_incentive_entitlement(page, app_url):
+    import mvpc_zoning as mvpc
+    from shapely.geometry import box
+    lot = box(0, 0, 100, 100)
+    overlay = mvpc.overlay_layer("HAVERHILL", lot, [{"attributes": {"TOWN": "Haverhill", "TOWNNUM": 128,
+                                    "OVCODE": "MRHID"}, "geometry": lot}], lambda g, _: g)
+    data = {"ready": False, "parcel_record": {"match": "verified_address", "source": "MassGIS",
+            "type": "FEE", "parcel_number": "200-3-1", "assessor_site_address": "2 WATER ST"},
+            "historical_zoning_reference": {"district_name": "CC (Commercial Central)", "map_date": "2026-02-05",
+                                             "source_kind": "regional", "source_url": mvpc.BASE},
+            "zoning_feasibility": mvpc.first_pass("HAVERHILL", overlay, None, None)}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=data))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("2 Water St, Haverhill, MA")
+    page.get_by_role("button", name="Explore property").click()
+    z = page.locator("#partialZoningFeasibility")
+    expect(z).to_contain_text("CC (Commercial Central) on the 2026-02-05 regional map")
+    expect(z).to_contain_text("Base district: Not verified")
+    expect(z).to_contain_text("Market Rate Housing Incentive District")
+    expect(z).to_contain_text("not a zoning permission")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

@@ -1052,7 +1052,7 @@ function renderPartial(report) {
   zoningList.replaceChildren();
   $('partialZoningFeasibility').hidden=!zoningScreen;
   zoningLine.hidden=!(zone||historical)||!!zoningScreen;
-  const historicalLabel=historical ? historical.district_name+' on the '+historical.map_date+' municipal map. Current zoning and local overlays are not verified.' : '';
+  const historicalLabel=historical ? historical.district_name+' on the '+historical.map_date+(historical.source_kind==='regional'?' regional map.':' municipal map.')+' Current zoning and local overlays are not verified.' : '';
   if(zoningScreen){
     function zoningItem(label, message, url){
       const item=document.createElement('li'), strong=document.createElement('strong');
@@ -1104,7 +1104,7 @@ function renderPartial(report) {
     for(const record of [...(zoningScreen.dedham_case_references||[]),...(zoningScreen.woburn_case_references||[]),
       ...(zoningScreen.braintree_case_references||[]), ...(zoningScreen.canton_references||[]), ...(zoningScreen.norwood_references||[]), ...(zoningScreen.barnstable_references||[]), ...(zoningScreen.plymouth_references||[])])
       zoningItem(record.title,record.summary,record.source_url);
-    for(const ref of [...(zoningScreen.grafton_references||[]),...(zoningScreen.quincy_references||[])]){
+    for(const ref of [...(zoningScreen.grafton_references||[]),...(zoningScreen.quincy_references||[]),...(zoningScreen.mvpc_references||[])]){
       zoningItem(ref.title,ref.summary,ref.source_url);
       for(const link of ref.links||[])zoningItem(link.name,'Read the official source.',link.url);
     }

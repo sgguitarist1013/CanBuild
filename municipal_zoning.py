@@ -31,6 +31,7 @@ import norwood_zoning
 import barnstable_zoning
 import plymouth_zoning
 import quincy_zoning
+import mvpc_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -298,8 +299,12 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    **{city: {"priority": 2, "reason": "Merrimack Valley multifamily and mixed-use redevelopment",
+              "status": "Dated regional base map and separate regional and State geography; current zoning unverified",
+              "map_url": mvpc_zoning.BASE, "code_url": mvpc_zoning.CODES[city], "historical_zoning_only": True}
+       for city in mvpc_zoning.TOWNS},
     "BRAINTREE": {"priority": 2, "reason": "Red Line, Greenbush and village redevelopment",
                   "status": "Town base map and separate multifamily, village, planned development, watershed and billboard layers",
                   "map_url": braintree_zoning.MAP, "code_url": braintree_zoning.CODE},
@@ -753,6 +758,9 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "HAVERHILL": (42.72, 42.88, -71.19, -70.97),
+    "LAWRENCE": (42.67, 42.74, -71.20, -71.10),
+    "ANDOVER": (42.59, 42.72, -71.28, -71.09),
     "QUINCY": (42.19, 42.34, -71.10, -70.91),
     "PLYMOUTH": (41.75, 42.03, -70.90, -70.49),
     "WESTON": (42.30, 42.43, -71.36, -71.24),
@@ -788,6 +796,14 @@ def _massgis_civic_street(address, city):
 
 def wellesley_street(address):
     return _massgis_civic_street(address, "WELLESLEY")
+
+
+def mvpc_fallbacks():
+    from functools import partial
+    return tuple((city.title(), partial(_massgis_civic_street, city=city),
+                  partial(_massgis_civic_parcel, city=city),
+                  "MassGIS address-verified parcel record; not a legal survey", MASSGIS_EXACT_ADDRESS)
+                 for city in mvpc_zoning.TOWNS)
 
 
 async def wellesley_parcel(client, address):
@@ -1037,7 +1053,7 @@ async def _massgis_civic_parcel(client, address, city):
                    and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     else:
         matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
-    if city in {"CANTON", "GRAFTON", "NORWOOD", "WEYMOUTH"}:
+    if city in ({"CANTON", "GRAFTON", "NORWOOD", "WEYMOUTH"} | mvpc_zoning.TOWNS.keys()):
         matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     if city == "PLYMOUTH":
         matches = [f for f in matches if plymouth_zoning.civic(line)
@@ -1133,6 +1149,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "MARLBOROUGH":
         if not marlborough_zoning.parcel_ids({"parcel_number": lot, "loc_id": loc}):
+            return None
+    elif city in mvpc_zoning.TOWNS:
+        if not mvpc_zoning.parcel_ids(city, lot, loc):
             return None
     elif (not re.fullmatch(r"\d{1,3}-\d{1,3}-\d{1,5}[A-Z]?", str(lot or ""))
             or not re.fullmatch(r"F_\d{6}_\d{7}", str(loc or ""))):
@@ -2024,10 +2043,40 @@ async def wellesley_lookup(client, selected, latitude, parcel):
     return report
 
 
+async def mvpc_lookup(client, city, parcel, latitude, identity):
+    result = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
+              "status": "Dated regional zoning is unavailable or not uniquely matched"}
+    if not mvpc_zoning.exact_fee(city, identity) or not parcel.is_valid or parcel.is_empty or not 0 < parcel.area:
+        return result
+    factor = 3.280839895 * math.cos(math.radians(latitude))
+    envelope = ",".join(f"{x / factor:.3f}" for x in parcel.buffer(1).bounds)
+    where = f"(UPPER(TOWN) = '{city}' OR TOWNNUM = {mvpc_zoning.TOWNS[city]})"
+    base, overlay = await asyncio.gather(
+        fetch_layer(client, mvpc_zoning.BASE, envelope, "OBJECTID,TOWN,TOWNNUM,TOWNZONE,ZONE_NAME,CURR_AS_OF",
+                    where=where, timeout=8, envelope=True, require_3857=True, server_limit=False),
+        fetch_layer(client, mvpc_zoning.OVERLAYS, envelope, "TOWN,TOWNNUM,OVCODE",
+                    where=where, timeout=8, envelope=True, require_3857=True, server_limit=False))
+    bounds = tuple(x / factor for x in parcel.buffer(1).bounds)
+    def ground(raw, attrs):
+        repair = (city, attrs.get("OBJECTID"), attrs.get("TOWNZONE")) in mvpc_zoning.BASE_RING_REPAIR
+        return to_ground(esri_polygon(raw, repair_ring=repair, bounds=bounds), latitude)
+    result["mvpc_layer"] = mvpc_zoning.overlay_layer(city, parcel, overlay[0], ground, unavailable=bool(overlay[1]))
+    if not base[1]:
+        try:
+            result["zoning"] = mvpc_zoning.base_match(city, parcel, base[0], ground)
+        except (GEOSException, TypeError, ValueError, KeyError, AttributeError):
+            pass
+    if result["zoning"]:
+        result["status"] = "Dated regional base-map match; current zoning unverified"
+    return result
+
+
 async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city in mvpc_zoning.TOWNS:
+        return await mvpc_lookup(client, city, parcel_geometry, latitude, parcel)
     if city == "WEYMOUTH":
         zone, status, layers = await asyncio.to_thread(weymouth_zoning.lookup_reference, parcel_geometry, latitude, parcel)
         return {"zoning": zone, "status": status, "constraints": [], "review": None, "weymouth_layers": layers}
@@ -2348,7 +2397,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in {"CONCORD", "GRAFTON", "PLYMOUTH", "QUINCY"} and not include_model
+    envelope = city in ({"CONCORD", "GRAFTON", "PLYMOUTH", "QUINCY"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)

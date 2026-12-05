@@ -5,6 +5,7 @@ which report sections have evidence, and flags internal inconsistencies so the
 UI and tests can make unsupported conclusions visible.
 """
 from math import isfinite
+import re
 from urllib.parse import urlparse
 
 from developer_comparison import publish_comparison
@@ -32,6 +33,7 @@ import norwood_zoning
 import barnstable_zoning
 import plymouth_zoning
 import quincy_zoning
+import mvpc_zoning
 import weston_zoning
 import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
@@ -312,6 +314,18 @@ def public_report(report):
                                 and marlborough_map.get("state") == "matched"
                                 and marlborough_map.get("district") == zoning.get("district")
                                 and url.geturl() == marlborough_zoning.SOURCE)
+        mvpc_exact = (verified and municipality in mvpc_zoning.TOWNS
+                      and match == "MassGIS address-verified parcel record; not a legal survey"
+                      and mvpc_zoning.exact_fee(municipality, parcel))
+        mvpc_layer = report.get("mvpc_layer") if mvpc_exact else None
+        if mvpc_exact and url.geturl() == mvpc_zoning.BASE and zoning.get("historical_reference") is True \
+                and zoning.get("map_feed") == "dated_regional_polygon":
+            dated = zoning.get("source_updated_at")
+            if isinstance(dated, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", dated):
+                result["historical_zoning_reference"] = {
+                    "district_name": f"{zoning['district']} ({zoning['district_description']})",
+                    "map_date": dated, "source_url": mvpc_zoning.BASE, "source_kind": "regional",
+                }
         plymouth_map = (report.get("plymouth_map") if verified and municipality == "PLYMOUTH"
                         and match == "MassGIS address-verified parcel record; not a legal survey"
                         and plymouth_zoning.parcel_ids(parcel) else None)
@@ -395,6 +409,7 @@ def public_report(report):
                 and (municipality != "NORWOOD" or norwood_verified)
                 and (municipality != "CANTON" or canton_verified)
                 and (municipality != "BRAINTREE" or braintree_verified)
+                and municipality not in mvpc_zoning.TOWNS
                 and municipality not in {"QUINCY", "PLYMOUTH", "CONCORD", "DARTMOUTH", "DEDHAM", "GRAFTON", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON", "WEYMOUTH"}
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
@@ -611,7 +626,7 @@ def public_report(report):
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
-                                              quincy_exact=quincy_exact, plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
+                                              quincy_exact=quincy_exact, mvpc_layer=mvpc_layer, plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
                                               weymouth_exact=weymouth_exact, weymouth_layers=report.get("weymouth_layers"),
                                               dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,
