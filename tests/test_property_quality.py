@@ -129,8 +129,10 @@ async def test_polygon_sales_candidates_use_same_area_and_property_type():
     rows = [feature({}), feature({'LOC_ID': 'multifamily', 'USE_DESC': 'Two Family Residential'}), feature({'LOC_ID': 'future', 'LS_DATE': (date.today()+timedelta(days=1)).strftime('%Y%m%d')}), feature({'LOC_ID': 'missing', 'RES_AREA': None}), feature({'LOC_ID': 'subject'})]
     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json={'features': rows}))) as client:
         result = await search(client, -72.6, 42.15, 'CHICOPEE', {'loc_id': 'subject'}, {'residential_area_sqft': 1204, 'building_area_sqft': 2412, 'use_description': 'Single Family Residential'})
-    assert len(result['candidates']) == 2
+    assert len(result['candidates']) == 1
     candidate = result['candidates'][0]
+    assert candidate['property_type_group'] == 'single family'
+    assert candidate['bedrooms_reported'] is candidate['bathrooms_reported'] is None
     assert candidate['comparison_area_sqft'] == 1200
     assert candidate['comparison_area_basis'] == 'residential living area'
     assert candidate['gross_area_sqft'] == 2400
@@ -140,7 +142,7 @@ async def test_polygon_sales_candidates_use_same_area_and_property_type():
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("mode, expected_radii", [
-    ("tight", [.5]), ("expand", [.5, 1]), ("partial", [.5]),
+    ("tight", [.25]), ("expand", [.25, .5]), ("partial", [.25]), ("truncated", [.25, .5]),
 ])
 async def test_sales_queries_tightest_ring_first_and_preserves_close_matches(mode, expected_radii):
     sold = (date.today() - timedelta(days=90)).strftime('%Y%m%d')
@@ -148,8 +150,8 @@ async def test_sales_queries_tightest_ring_first_and_preserves_close_matches(mod
     attrs = {"CITY": "CAMBRIDGE", "LS_DATE": sold, "LS_PRICE": 500000, "RES_AREA": 900,
              "USE_DESC": "Condominium", "LOT_SIZE": 4000, "LOT_UNITS": "SF"}
 
-    def feature(identifier, lat):
-        return {"attributes": dict(attrs, LOC_ID=identifier, MAP_PAR_ID=identifier, SITE_ADDR=identifier),
+    def feature(identifier, lat, **fields):
+        return {"attributes": dict(attrs, LOC_ID=identifier, MAP_PAR_ID=identifier, SITE_ADDR=identifier, **fields),
                 "centroid": {"x": -71.1, "y": lat}}
 
     def handler(request):
@@ -159,27 +161,32 @@ async def test_sales_queries_tightest_ring_first_and_preserves_close_matches(mod
         _, ymin, _, ymax = map(float, params["geometry"].split(","))
         radius = round(math.radians((ymax - ymin) / 2) * 3958.8, 2)
         asked.append(radius)
-        if radius == .5:
+        assert "USE_CODE" in params["outFields"] and "BEDROOMS" not in params["outFields"]
+        if radius == .25:
             rows = [feature("close-one", 42.370), feature("close-two", 42.371),
-                    feature("outside-first-ring", 42.378)]
-            if mode == "tight":
+                    feature("outside-first-ring", 42.376),
+                    feature("not-a-condo", 42.3701, USE_DESC="Single Family Residential"),
+                    feature("ambiguous-use", 42.3702, USE_DESC="Residential"),
+                    feature("conflicting-use", 42.3703, USE_CODE="101")]
+            if mode in {"tight", "truncated"}:
                 rows.append(feature("close-three", 42.372))
-            return httpx.Response(200, json={"features": rows})
+            return httpx.Response(200, json={"features": rows, "exceededTransferLimit": mode == "truncated"})
         if mode == "partial":
             return httpx.Response(503)
-        assert radius == 1
-        # Report a cap without including the two closer matches.
-        return httpx.Response(200, json={"features": [feature("outside-first-ring", 42.378)],
-                                         "exceededTransferLimit": True})
+        assert radius == .5
+        # A capped tighter ring still expands. Wider snapshots cannot erase close matches.
+        return httpx.Response(200, json={"features": [feature("outside-first-ring", 42.376),
+                                                       feature("another-within-half", 42.374)]})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         result = await search(client, -71.1, 42.37, "CAMBRIDGE", {"loc_id": "subject", "gis_area_sqft_approx": 4000},
                               {"residential_area_sqft": 900, "use_description": "Condominium"})
     assert result["searched_radii_miles"] == expected_radii
-    assert asked == (expected_radii + [1] if mode == "partial" else expected_radii)
+    assert asked == (expected_radii + [.5] if mode == "partial" else expected_radii)
     assert [row["address"] for row in result["candidates"][:2]] == ["close-one", "close-two"]
-    assert result["truncated"] is (mode != "tight")
-    assert (result["median_sale_price"] is None) is (mode != "tight")
+    assert result["truncated"] is (mode in {"partial", "truncated"})
+    assert "median_sale_price" not in result
+    assert all(row["property_type_group"] == "condominium" for row in result["candidates"])
     assert all("_distance" not in row for row in result["candidates"])
 
 

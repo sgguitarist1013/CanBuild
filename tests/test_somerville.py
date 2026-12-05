@@ -48,22 +48,27 @@ def test_comp_match_preserves_size_rooms_and_distinguishes_assessor_class():
 @pytest.mark.parametrize("verified_close,expected_queries", [(3, 1), (2, 2), (1, 3)])
 async def test_sales_expand_only_until_three_deed_verified_matches(verified_close, expected_queries, monkeypatch):
     close = [feature(str(i), .001 * i, AddNum=str(i)) for i in range(1, 5)]
+    close.append(feature("wrong-class", .0005, AddNum="90", PCC="1050"))
     middle = feature("mid", .008, AddNum="10")
     farther = feature("far", .015, AddNum="11")
-    confirmed = {str(i) for i in range(1, verified_close+1)} | {"10", "11"}
+    confirmed = {str(i) for i in range(1, verified_close+1)} | {"10", "11", "90"}
     monkeypatch.setattr("somerville.registry.check",
         lambda municipality, address, reference, price: {"status": "verified" if address.split()[0] in confirmed else "pending"})
     queries = []
     def handler(request):
         queries.append(request.url)
+        assert "PCC = '1040'" in request.url.params["where"]
         rows = [close, [*close, middle], [*close, middle, farther]][len(queries)-1]
         return httpx.Response(200, json={"features": rows})
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        result = await sales(client, -71.125, 42.4, PARCEL, SUBJECT)
+        result = await sales(client, -71.125, 42.4, PARCEL, {**SUBJECT, "use_description": "Two-family"})
+        multi = await sales(client, -71.125, 42.4, PARCEL, SUBJECT)
+    assert multi["candidates"] == [] and "all buildings" in multi["status"]
     assert len(queries) == expected_queries
     assert sum(r["address"].split()[0] in confirmed for r in result["candidates"]) == 3
     assert len(result["candidates"]) >= 4  # Verified rows plus leads for follow-up.
+    assert all(r["property_type_group"] == "two family" for r in result["candidates"])
     assert result["expanded"] == (expected_queries > 1)
     assert (result["radius_miles"] > .25) == (expected_queries > 1)
 

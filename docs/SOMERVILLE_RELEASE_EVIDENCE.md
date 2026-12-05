@@ -595,3 +595,22 @@ was tabled on the check date.
 The public [archived 9 Gorham broker listing](https://jmulkerinrealty.com/listing/72983492/9-gorham-street-somerville-ma-02144/) for the 2022 transfer described two main-house units and one rear carriage-house unit. This is a dated marketing description of configuration, distinct from the assessor's building attributes, mapped civic labels and the City's legal-use evidence. Matching the listing to the parcel does not establish a current or lawful dwelling count, nor does it validate the advertised extent or date of the rear remodel. The prior exact Registry reference documents the historical transfer, not legal occupancy. Exact City index searches did not find a matching approval. Neither that negative search nor the listing can fill in the lawful-use gate.
 
 The [stamped 24 Berkeley decision, ZP26-000037](https://s3.amazonaws.com/somervillema-live/s3fs-public/2026-08/BerkeleySt24_ZP26-000037_AppealDecisionStamped_20260701.pdf#page=5), issued July 1, 2026 after a June 17 vote, upheld the Building Official's issuance of B25-001643 and B25-001644 and denied the administrative appeal 5–0. It did not deny the cottage. This is a parcel-specific finding on the approved plans, not a universal separation rule. The City permit index provides the accurate issuance dates of December 15 and December 17, 2025; a year reported during the proceedings is inconsistent with those dates. The official permit declarations ($381,000 cottage and site work, $40,000 separate foundation) are not summed or substituted for actual costs. No exact issued occupancy certificate or subsequent appeal outcome was verified. Use this decision for the named property only and do not transfer its conclusion to 9 Gorham or infer a sale, approval date for another project, or lawful dwelling count.
+
+### Comparable-sale selection guard (December 4, 2026, Eastern)
+
+The standard Somerville sale search now starts at 0.25 mile and counts only
+the same city assessor use class when deciding whether to expand. A qualifying
+city sale flag and a matching recorded consideration are separate tests.
+Different use classes cannot become valuation evidence even if price, area,
+beds, and baths match. Multiple houses on one parcel are sent to the separate
+whole-parcel screen: primary-building measurements must not stand in for
+all structures. This does not certify 9 Gorham's legal occupancy, pricing, or
+a redevelopment recommendation.
+
+The statewide MassGIS search likewise starts at 0.25 mile and counts only
+same-type assessor leads. Known three-digit [DOR property codes](https://www.mass.gov/info-details/property-coding-and-sales-reporting)
+or unambiguous local descriptions may establish an assessor group, but that
+does not establish legal use. A generic or conflicting description is not a
+match. The public MassGIS parcel feed does not include bedrooms or bathrooms;
+its leads alone do not establish a market estimate. The search does not compute
+a median from incomplete, unqualified leads.

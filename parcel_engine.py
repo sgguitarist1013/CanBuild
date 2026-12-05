@@ -272,7 +272,7 @@ async def resolve_parcel(client, lon, lat, components, warnings, requested_addre
         building={"building_area_sqft":x.get("BLD_AREA"),
                   "residential_area_sqft":x.get("RES_AREA"),
                   "units":x.get("UNITS"),"year_built":x.get("YEAR_BUILT"),
-                  "stories":x.get("STORIES"),"use_description":x.get("USE_DESC"),
+                  "stories":x.get("STORIES"),"use_description":x.get("USE_DESC"),"use_code":x.get("USE_CODE"),
                   "assessed_value":x.get("TOTAL_VAL"),"assessor_zoning":x.get("ZONING")}
     else:
         warnings.append("Multiple tax accounts share a parcel; building area and unit totals withheld.")

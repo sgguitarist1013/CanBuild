@@ -4,6 +4,7 @@ from datetime import date, datetime, timezone, timedelta
 import math
 import httpx
 from municipal_zoning import esri_polygon
+from sale_property_type import specific_group
 
 SERVICE = "https://services1.arcgis.com/hGdibHYSPO59RG1h/ArcGIS/rest/services/Massachusetts_Property_Tax_Parcels/FeatureServer/0/query"
 SOURCE = "https://www.mass.gov/info-details/massgis-data-property-tax-parcels"
@@ -35,7 +36,9 @@ def candidate_point(feature):
 
 def sift_rows(features, lon, lat, city, parcel, building, area, sold_today, radius):
     subject_lot = parcel.get("gis_area_sqft_approx")
-    subject_use = (building or {}).get("use_description")
+    subject_use = specific_group((building or {}).get("use_description"), (building or {}).get("use_code"), municipality=city)
+    if not subject_use or subject_use == "multiple houses":
+        return []
     subject_ids = {str(id_) for id_ in (parcel.get("loc_id"), parcel.get("parcel_number")) if id_}
     candidates=[]; seen=set()
     for feature in features:
@@ -57,7 +60,8 @@ def sift_rows(features, lon, lat, city, parcel, building, area, sold_today, radi
         size=a.get('RES_AREA') if living else a.get('BLD_AREA')
         if not isinstance(area,(int,float)) or area<=0 or not isinstance(size,(int,float)) or not math.isfinite(size) or size<=0 or abs(size-area) > .15*area: continue
         use=a.get("USE_DESC")
-        if not residential(subject_use) or not residential(use): continue
+        group = specific_group(use, a.get("USE_CODE"), municipality=city)
+        if group != subject_use: continue
         lot_size=a.get("LOT_SIZE")
         lot_units=str(a.get("LOT_UNITS") or "").strip().upper()
         if isinstance(lot_size,(int,float)) and math.isfinite(lot_size) and lot_size>0:
@@ -81,7 +85,8 @@ def sift_rows(features, lon, lat, city, parcel, building, area, sold_today, radi
             "comparison_area_sqft":size,"comparison_area_basis":"residential living area" if living else "assessor building area",
             "price_per_comparison_sqft":round(price/size),"arm_length_status":"Not verified; assessor last-sale record only",
             "units":a.get("UNITS"),"use_description":use,"parcel_number":a.get("MAP_PAR_ID"),
-            "lot_area_sqft":lot_area_sqft,"bedrooms_reported":a.get("BEDROOMS"),"bathrooms_reported":a.get("FULL_BATHS"),
+            "lot_area_sqft":lot_area_sqft,"bedrooms_reported":None,"bathrooms_reported":None,
+            "property_type_group":group,"comparison_label":"Same assessor property type",
             "record_reference":("Book "+str(a.get("LS_BOOK"))+" page "+str(a.get("LS_PAGE"))) if a.get("LS_BOOK") and a.get("LS_PAGE") else None,
             "distance_miles":round(distance,2),"source_url":SOURCE,"source_name":"MassGIS assessor-reported last sale",
             "_distance":distance, "_parcel_id":identifier})
@@ -97,8 +102,11 @@ async def search(client, lon, lat, city, parcel, building, limit=5):
     if not isinstance(area, (int, float)) or not math.isfinite(area) or not 0 < area <= 10_000_000:
         return {"status": "A supported building area is required to find similar sales",
                 "candidates": [], "source_url": SOURCE}
-    if not residential((building or {}).get("use_description")):
-        return {"status": "The residential property use is not established", "candidates": [], "source_url": SOURCE}
+    group = specific_group((building or {}).get("use_description"), (building or {}).get("use_code"), municipality=city)
+    if not group or group == "multiple houses":
+        status = ("Whole-parcel comparison requires the combined measurements and use of every building"
+                  if group == "multiple houses" else "The specific assessor residential property type is not established")
+        return {"status": status, "candidates": [], "source_url": SOURCE}
     sold_today = date.today()
     since = (sold_today - timedelta(days=1096)).strftime("%Y%m%d")
     city_clause = str(city).replace(chr(39), chr(39) * 2)
@@ -108,7 +116,7 @@ async def search(client, lon, lat, city, parcel, building, limit=5):
     low, high = math.floor(area * .85), math.ceil(area * 1.15)
     params = {"f": "json", "where": f"CITY = '{city_clause}' AND LS_PRICE > 0 AND LS_DATE >= '{since}' AND {area_field} >= {low} AND {area_field} <= {high}",
               "geometryType": "esriGeometryEnvelope", "inSR": 4326, "spatialRel": "esriSpatialRelIntersects",
-              "outFields": "OBJECTID,MAP_PAR_ID,LOC_ID,SITE_ADDR,CITY,LS_DATE,LS_PRICE,LS_BOOK,LS_PAGE,BLD_AREA,RES_AREA,UNITS,YEAR_BUILT,USE_DESC,LOT_SIZE,LOT_UNITS",
+              "outFields": "OBJECTID,MAP_PAR_ID,LOC_ID,SITE_ADDR,CITY,LS_DATE,LS_PRICE,LS_BOOK,LS_PAGE,BLD_AREA,RES_AREA,UNITS,YEAR_BUILT,USE_DESC,USE_CODE,LOT_SIZE,LOT_UNITS",
               # The public parcel service returns separate centroids without large parcel rings.
               "returnGeometry": "false", "returnCentroid": "true", "outSR": 4326,
               "resultRecordCount": 500, "orderByFields": "LS_DATE DESC,OBJECTID ASC"}
@@ -117,7 +125,7 @@ async def search(client, lon, lat, city, parcel, building, limit=5):
     incomplete = False
     try:
         async with asyncio.timeout(24):
-            for radius in (.5, 1, 3):
+            for radius in (.25, .5, 1, 3):
                 angle = radius / EARTH_RADIUS_MILES
                 dy = math.degrees(angle)
                 dx = math.degrees(math.asin(math.sin(angle) / math.cos(math.radians(lat))))
@@ -135,7 +143,7 @@ async def search(client, lon, lat, city, parcel, building, limit=5):
                     # Keep a near match already seen even when the wider service
                     # result reaches its recency-sorted row limit.
                     candidates.setdefault(key, sale)
-                if len(candidates) >= 3:
+                if not data.get("exceededTransferLimit") and len(candidates) >= 3:
                     break
     except (httpx.HTTPError, ValueError, TimeoutError):
         incomplete = True
@@ -143,15 +151,13 @@ async def search(client, lon, lat, city, parcel, building, limit=5):
     selected = sorted(candidates.values(), key=lambda c: (c["_distance"], -int(c["sale_date"].replace("-", ""))))[:max(3, limit)]
     for sale in selected:
         sale.pop("_distance")
-    prices = sorted(x["sale_price"] for x in selected)
-    median = (prices[len(prices)//2] if len(prices)%2 else round((prices[len(prices)//2-1]+prices[len(prices)//2])/2)) if len(prices) >= 3 and not incomplete else None
     status = f"{len(selected)} local assessor-reported sale candidate(s)" if selected else "No sufficiently similar recent local sale records found"
     if incomplete:
         status = (f"{len(selected)} local assessor-reported candidate(s); search was incomplete"
                   if selected else "MassGIS sale records could not be fully checked")
-    return {"status": status, "candidates": selected, "median_sale_price": median, "count": len(selected),
+    return {"status": status, "candidates": selected, "count": len(selected),
             "source_url": SOURCE, "checked_at": datetime.now(timezone.utc).isoformat(),
             "expanded": len(checked_radii) > 1, "searched_radii_miles": checked_radii,
             "radius_miles": checked_radii[-1] if checked_radii else None, "truncated": incomplete,
-            "method": "Same municipality; search 0.5 mile first, then 1 and at most 3 only if fewer than three candidates qualify. Require comparable area within 15% and similar lot area when a subject lot size is available. Bedroom and bathroom data remain required for qualified valuation.",
+            "method": "Same municipality and assessor property type. Start at 0.25 mile, then check 0.5, 1 and at most 3 miles when there are fewer than three leads in a complete search. Require comparable area within 15% and similar lot area when a subject lot size is available. MassGIS does not report bedrooms or bathrooms.",
             "limitations": "MassGIS assessor-reported last sales are leads, not verified sales comps. Verify deed, transaction terms, condition, units, measurements and adjustments before relying on them. This is not an appraisal."}

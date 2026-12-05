@@ -7,6 +7,7 @@ import httpx
 import boston
 import registry
 from ma_sales import candidate_point, use_group
+from sale_property_type import specific_group
 from municipal_zoning import SOMERVILLE
 
 GIS = SOMERVILLE + "/ZoningByParcel/MapServer/0"
@@ -194,7 +195,7 @@ async def subject_building(client, parcel_number):
         return None
     row = rows[0]
     return {"residential_area_sqft": row.get("LIVING_AREA"), "building_area_sqft": row.get("GROSS_AREA"),
-            "use_description": CLASSES.get(row.get("PCC")), "year_built": row.get("YEAR"), "stories": row.get("STORIES"),
+            "use_description": CLASSES.get(row.get("PCC")), "use_code": row.get("PCC"), "year_built": row.get("YEAR"), "stories": row.get("STORIES"),
             "bedrooms_reported": row.get("BEDROOM"), "bathrooms_reported": row.get("BATH"),
             "demolition_map_flag": row.get("DEMOREVEXMPT"), "card_pid": row.get("AV_PID"),
             "affordable_overlay_map_flag": row.get("AHOVERLAY"),
@@ -261,7 +262,8 @@ def sale_candidates(features, lon, lat, parcel, building, today):
             if not isinstance(lot_area, (int, float)) or abs(lot_area-subject_lot) > .30*subject_lot:
                 continue
         record = {"address": f"{row['AddNum']} {row['Street']}", "sale_date": sold.isoformat(), "sale_price": price,
-            "parcel_number": pid, "use_description": CLASSES[code], "comparison_area_sqft": size,
+            "parcel_number": pid, "use_description": CLASSES[code],
+            "property_type_group": specific_group(CLASSES[code], code, municipality="Somerville"), "comparison_area_sqft": size,
             "comparison_area_basis": area_basis, "price_per_comparison_sqft": round(price / size),
             "distance_miles": distance, "size_difference_pct": round((size - subject_area) / subject_area * 100),
             "bedrooms_reported": beds, "bathrooms_reported": baths,
@@ -279,16 +281,17 @@ async def sales(client, lon, lat, parcel, building):
     living = building.get("residential_area_sqft")
     area = living or building.get("building_area_sqft")
     beds, baths = building.get("bedrooms_reported"), building.get("bathrooms_reported")
+    if code == "1090":
+        return {"status": "Whole-parcel comparison requires all buildings", "candidates": [], "source_url": GIS}
     if not code or any(not isinstance(value, (int, float)) or value <= 0 for value in (area, beds, baths)):
         return {"status": "Size-matched sales require reported area, bedrooms and bathrooms", "candidates": [], "source_url": GIS}
     today = date.today()
     cutoff = (today - timedelta(days=1096)).isoformat()
-    codes = "'1010','1040','1050','1090'"
     area_field = "LIVING_AREA" if living else "GROSS_AREA"
     low, high = ceil(area * (1 - SIZE_TOLERANCE)), floor(area * (1 + SIZE_TOLERANCE))
     params = {
         "where": (f"SALE_VALID = 'Q' AND SALE_PRICE >= 10000 AND SALE_DATE >= timestamp '{cutoff} 00:00:00'"
-                  f" AND PCC IN ({codes}) AND {area_field} BETWEEN {low} AND {high}"
+                  f" AND PCC = '{code}' AND {area_field} BETWEEN {low} AND {high}"
                   f" AND BEDROOM BETWEEN {max(1, beds-1)} AND {beds+1} AND BATH BETWEEN {max(1, baths-1)} AND {baths+1}"),
         "outSR": 4326,
         "outFields": "MBL,TaxParMBL,AddNum,Street,PCC,SALE_VALID,SALE_PRICE,SALE_DATE,LIVING_AREA,GROSS_AREA,BEDROOM,BATH,BOOK_PAGE",
@@ -313,7 +316,8 @@ async def sales(client, lon, lat, parcel, building):
     selected_radius = INITIAL_RADIUS
     for radius in (INITIAL_RADIUS, .5, None):
         data = await query(client, local_query(radius) if radius is not None else params)
-        records = sale_candidates(data["features"], lon, lat, parcel, building, today)
+        records = [row for row in sale_candidates(data["features"], lon, lat, parcel, building, today)
+                   if row["comparison_label"] == "Same assessor class"]
         matches = [row for row in records if radius is None or row["distance_miles"] <= radius]
         selected_radius = radius or (matches[-1]["distance_miles"] if matches else .5)
         if not data.get("exceededTransferLimit") and verified_count(matches) >= MINIMUM_COMPS:
@@ -333,7 +337,7 @@ async def sales(client, lon, lat, parcel, building):
             "candidates": matches, "count": len(matches), "same_class_count": exact_count, "source_url": GIS,
             "expanded": radius != INITIAL_RADIUS, "radius_miles": round(selected_radius, 3),
             "truncated": bool(data.get("exceededTransferLimit")),
-            "method": "Somerville only. Within 15% of subject living or gross area using the same measurement, within one bedroom and one bathroom, lot within 30% when parcel geometry is available, and city sale flag Q in the last three years. Start at a quarter mile. Expand to a half mile, then the rest of the municipality only if fewer than three deed-verified matches are present.",
+            "method": "Somerville and the same assessor property type only. Within 15% of subject living or gross area using the same measurement, within one bedroom and one bathroom, lot within 30% when parcel geometry is available, and city sale flag Q in the last three years. Start at a quarter mile. Expand to a half mile, then the rest of the municipality only if fewer than three deed-verified matches are present.",
             "limitations": "Assessor counts, recorded sales and building areas require verification. These references do not establish market value or completed-project sellout."}
 
 

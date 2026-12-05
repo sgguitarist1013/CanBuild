@@ -2,6 +2,8 @@
 from datetime import date
 from math import ceil, floor, isfinite
 
+from sale_property_type import specific_group
+
 
 MAX_SALE_AGE_DAYS = 1096
 
@@ -22,7 +24,12 @@ def current_valuation(parcel, building, sales):
     living_area_subject = bool(building.get("residential_area_sqft"))
     beds = building.get("bedrooms_reported")
     baths = building.get("bathrooms_reported")
-    if sales.get("truncated") or not all(positive_number(n) for n in (area, beds, baths)):
+    subject_lot = parcel.get("gis_area_sqft_approx")
+    subject_type = specific_group(building.get("use_description"), building.get("use_code"),
+                                  municipality=parcel.get("municipality"))
+    if (not subject_type or subject_type == "multiple houses" or sales.get("truncated")):
+        return result
+    if not all(positive_number(n) for n in (area, beds, baths)):
         return result
 
     eligible = []
@@ -40,10 +47,13 @@ def current_valuation(parcel, building, sales):
         distance = sale.get("distance_miles")
         price = deed.get("consideration")
         lot_area = sale.get("lot_area_sqft")
-        subject_lot = (parcel or {}).get("gis_area_sqft_approx")
         lot_match = (not positive_number(subject_lot) or
                      (positive_number(lot_area) and abs(lot_area-subject_lot) <= .30*subject_lot))
-        if (deed.get("status") == "verified" and price == sale.get("sale_price")
+        sale_type = sale.get("property_type_group")
+        comparable_transfer = (sale.get("arm_length_status") == "City sale flag Q"
+                               or deed.get("arm_length_verified") is True)
+        if (sale_type == subject_type and comparable_transfer
+                and deed.get("status") == "verified" and price == sale.get("sale_price")
                 and _same_area_basis(sale.get("comparison_area_basis"), living_area_subject)
                 and sale.get("parcel_number") and sale["parcel_number"] != parcel.get("parcel_number")
                 and all(positive_number(n) for n in (size, sale_beds, sale_baths, price))
@@ -58,7 +68,6 @@ def current_valuation(parcel, building, sales):
         lot_delta = (abs(sale["lot_area_sqft"] - subject_lot) / subject_lot
                      if positive_number(subject_lot) and positive_number(sale.get("lot_area_sqft")) else 0)
         return (
-            sale.get("comparison_label") != "Same assessor class",
             abs(sale["comparison_area_sqft"] - area) / area
             + .08 * (abs(sale["bedrooms_reported"] - beds) + abs(sale["bathrooms_reported"] - baths))
             + .25 * lot_delta,
