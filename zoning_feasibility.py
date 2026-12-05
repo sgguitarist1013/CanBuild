@@ -30,6 +30,7 @@ import stoneham_zoning
 import saugus_zoning
 import lynn_zoning
 import lynnfield_zoning
+import peabody_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -297,6 +298,13 @@ def state_3a_geography(atlas, municipality=None):
                 intersection = "boundary_or_sliver"
             effect = "State compliance geography only. Compare the exact Town Article XXIII parcel schedule before applying this subdistrict's rules."
             rule_url = saugus_zoning.CODE + "#page=146"
+        elif municipality == "PEABODY":
+            if not (district_key := peabody_zoning.atlas_key(code, name)):
+                return out
+            if share < 2:
+                intersection = "boundary_or_sliver"
+            effect = "State compliance geography only. The parcel must separately match the exact adopted City schedule; no eligibility from this layer alone."
+            rule_url = peabody_zoning.SCHEDULE
         elif municipality == "LYNNFIELD":
             if not (district_key := lynnfield_zoning.atlas_key(code, name)):
                 return out
@@ -381,7 +389,7 @@ def state_3a_geography(atlas, municipality=None):
             effect = ("The State atlas shows the Neighborhood Residence district used for Section 3A compliance. "
                       "It is not the separate Affordable Housing Overlay or a parcel-wide dwelling limit.")
         hits.append({"name": label, "intersection": intersection, "effect": effect, "rule_url": rule_url})
-        if municipality in {"SAUGUS", "LYNNFIELD"}:
+        if municipality in {"SAUGUS", "LYNNFIELD", "PEABODY"}:
             hits[-1]["district_key"] = district_key
     out.update(status="mapped_intersections", mapped_overlays=hits)
     return out
@@ -414,6 +422,8 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         mapped=(wakefield_map if isinstance(wakefield_map,dict) and
                 wakefield_map.get("source_url")==wakefield_zoning.MAP else None)
         return wakefield_zoning.first_pass(mapped,state_layer)
+    if municipality == "PEABODY":
+        return peabody_zoning.first_pass(premise or {}, state_layer)
     if municipality == "LYNNFIELD":
         if not lynnfield_zoning.exact_fee(premise or {}):
             return None

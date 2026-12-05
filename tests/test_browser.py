@@ -2346,3 +2346,23 @@ def test_lynnfield_disagreeing_town_and_state_boundaries_withhold_site_standards
     expect(panel).to_contain_text("Whole-parcel subdistrict standards are withheld.")
     expect(panel).not_to_contain_text("16 dwellings per acre")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_peabody_exact_parcel_and_state_geography_show_standards_not_yield(page, app_url):
+    import peabody_zoning as city
+    p={"type":"FEE","parcel_number":"078-019","full_number":"078-019",
+       "loc_id":"F_793070_3016663","assessor_site_address":"7 DEARBORN RD"}
+    layer={"name":"State Section 3A multifamily map","source_url":city.STATE,"status":"mapped_intersections",
+           "mapped_overlays":[{"name":"Dearborn","district_key":"229DDD","intersection":"most_or_all","effect":"State geography."}]}
+    result={"ready":False,"parcel_record":{**p,"match":"verified_address","source":"MassGIS"},
+            "zoning_feasibility":city.first_pass(p,layer)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=result))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("7 Dearborn Rd, Peabody, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Conditional standards: Dearborn")
+    expect(panel).to_contain_text("23 dwellings per acre")
+    expect(panel).to_contain_text("No buildable unit count is calculated")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

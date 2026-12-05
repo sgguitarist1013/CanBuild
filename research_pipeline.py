@@ -467,7 +467,7 @@ def public_report(report):
                 and (municipality != "CANTON" or canton_verified)
                 and (municipality != "BRAINTREE" or braintree_verified)
                 and municipality not in mvpc_zoning.TOWNS
-                and municipality not in {"LYNNFIELD", "STONEHAM", "MELROSE", "WAKEFIELD", "QUINCY", "PLYMOUTH", "CONCORD", "DARTMOUTH", "DEDHAM", "GRAFTON", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON", "WEYMOUTH"}
+                and municipality not in {"PEABODY", "LYNNFIELD", "STONEHAM", "MELROSE", "WAKEFIELD", "QUINCY", "PLYMOUTH", "CONCORD", "DARTMOUTH", "DEDHAM", "GRAFTON", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON", "WEYMOUTH"}
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
                 and not (local_amendment and zoning["district"] != local_amendment["adopted_district"])
