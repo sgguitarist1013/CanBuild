@@ -2122,3 +2122,28 @@ def test_salem_split_base_separates_signed_case_and_coastal_projection(page, app
     expect(z).to_contain_text("City projected water elevation viewer")
     expect(z).to_contain_text("City FEMA flood hazard layer")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_danvers_character_district_rules_do_not_relabel_conventional_map(page, app_url):
+    import danvers_zoning as town
+    from municipal_zoning import ATLAS_SOURCE
+    from zoning_feasibility import state_3a_geography
+
+    atlas = {"source_url": ATLAS_SOURCE, "status": "Mapped Section 3A district intersection",
+             "districts": [{"code": "71DTC-C", "name": "DTC-C", "parcel_overlap_pct": 3},
+                           {"code": "71DTC-LW", "name": "DTC-LW", "parcel_overlap_pct": 94}]}
+    review = {"state": "historical_match", "district": "C1A", "district_description": "Commercial IA"}
+    r = {"ready": False, "parcel_record": {"match": "verified_address", "source": "MassGIS",
+         "parcel_number": "043 398", "assessor_site_address": "5 CHERRY ST"},
+         "zoning_feasibility": town.first_pass(review, state_3a_geography(atlas, "DANVERS"), atlas)}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=r))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("5 Cherry St, Danvers, MA")
+    page.get_by_role("button", name="Explore property").click()
+    z = page.locator("#partialZoningFeasibility")
+    expect(z).to_contain_text("Base district: Not verified")
+    expect(z).to_contain_text("Undated Town conventional map reference: C1A")
+    expect(z).to_contain_text("More than one State district intersects")
+    expect(z).to_contain_text("mixed-use building type by special permit")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

@@ -39,7 +39,7 @@ import permit_research
 configure_monitoring()
 
 ROOT=Path(__file__).parent
-VERSION = "0.16.33"
+VERSION = "0.16.34"
 PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
 PROPERTY_ASSESSOR_SALES_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
@@ -334,6 +334,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
         municipal_fallback = next(((name, lookup, verification, source)
             for name, street, lookup, verification, source in (
                 *municipal_zoning.mvpc_fallbacks(),
+                ("Danvers", municipal_zoning.danvers_street, municipal_zoning.danvers_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Salem", municipal_zoning.salem_street, municipal_zoning.salem_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Watertown", municipal_zoning.watertown_street, municipal_zoning.watertown_parcel,
@@ -418,7 +420,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             matches = []
             # A unique civic MassGIS fee match, not a road geocoder that may
             # substitute a different municipality, governs these explicitly supported towns.
-            exact_first_request = (fallback_town or "").upper() in ({"SALEM"} | municipal_zoning.mvpc_zoning.TOWNS.keys())
+            exact_first_request = (fallback_town or "").upper() in ({"DANVERS", "SALEM"} | municipal_zoning.mvpc_zoning.TOWNS.keys())
             if not exact_first_request:
                 try:
                     resp=await client.get(CENSUS,params={"address":address,"benchmark":"Public_AR_Current","vintage":"Current_Current","format":"json","layers":"County Subdivisions"})
@@ -474,7 +476,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             try:
                 # These municipality-specific checks require one exact FEE address;
                 # the general geocoded resolver can choose between duplicate parcels.
-                strict_civic = {"QUINCY", "PLYMOUTH", "SALEM"} | municipal_zoning.mvpc_zoning.TOWNS.keys()
+                strict_civic = {"DANVERS", "QUINCY", "PLYMOUTH", "SALEM"} | municipal_zoning.mvpc_zoning.TOWNS.keys()
                 if (not geocoded or (fallback_town or "").upper() in strict_civic
                         or parts.get("city", "").upper() in (strict_civic | {"BARNSTABLE", "BOSTON",
                             "BRAINTREE", "CANTON", "DARTMOUTH", "DEDHAM", "FALL RIVER", "GRAFTON",
@@ -657,6 +659,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                 result['weymouth_layers'] = local['weymouth_layers']
             if local.get('dartmouth_layers'):
                 result['dartmouth_layers'] = local['dartmouth_layers']
+            if local.get('danvers_map'):
+                result['danvers_map'] = local['danvers_map']
             if local.get('salem_map'):
                 result['salem_map'] = local['salem_map']
             if local.get('mvpc_layer'):

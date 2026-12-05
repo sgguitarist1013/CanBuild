@@ -35,6 +35,7 @@ import plymouth_zoning
 import quincy_zoning
 import mvpc_zoning
 import salem_zoning
+import danvers_zoning
 import weston_zoning
 import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
@@ -315,6 +316,9 @@ def public_report(report):
                                 and marlborough_map.get("state") == "matched"
                                 and marlborough_map.get("district") == zoning.get("district")
                                 and url.geturl() == marlborough_zoning.SOURCE)
+        danvers_map = (report.get("danvers_map") if verified and municipality == "DANVERS"
+                       and match == "MassGIS address-verified parcel record; not a legal survey"
+                       and danvers_zoning.exact_fee(parcel) else None)
         salem_map = (report.get("salem_map") if verified and municipality == "SALEM"
                      and match == "MassGIS address-verified parcel record; not a legal survey"
                      and salem_zoning.exact_fee(parcel) else None)
@@ -634,7 +638,7 @@ def public_report(report):
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
-                                              quincy_exact=quincy_exact, mvpc_layer=mvpc_layer, salem_map=salem_map, plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
+                                              quincy_exact=quincy_exact, mvpc_layer=mvpc_layer, salem_map=salem_map, danvers_map=danvers_map, plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
                                               weymouth_exact=weymouth_exact, weymouth_layers=report.get("weymouth_layers"),
                                               dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,

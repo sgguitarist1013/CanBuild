@@ -33,6 +33,7 @@ import plymouth_zoning
 import quincy_zoning
 import mvpc_zoning
 import salem_zoning
+import danvers_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -300,8 +301,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
+LOCAL_CONNECTORS = {"DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "DANVERS": {"priority": 2, "reason": "Town Center, High Street and Maple Street redevelopment",
+                "status": "Undated Town conventional map reference and separate State and flood geography; current base and local overlays unverified",
+                "map_url": danvers_zoning.BASE, "code_url": danvers_zoning.CODE, "historical_zoning_only": True},
     **{city: {"priority": 2, "reason": "Merrimack Valley multifamily and mixed-use redevelopment",
               "status": "Dated regional base map and separate regional and State geography; current zoning unverified",
               "map_url": mvpc_zoning.BASE, "code_url": mvpc_zoning.CODES[city], "historical_zoning_only": True}
@@ -759,6 +763,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "DANVERS": (42.53, 42.62, -71.01, -70.87),
     "SALEM": (42.47, 42.56, -70.98, -70.82),
     "HAVERHILL": (42.72, 42.88, -71.19, -70.97),
     "LAWRENCE": (42.67, 42.74, -71.20, -71.10),
@@ -798,6 +803,14 @@ def _massgis_civic_street(address, city):
 
 def wellesley_street(address):
     return _massgis_civic_street(address, "WELLESLEY")
+
+
+def danvers_street(address):
+    return _massgis_civic_street(address, "DANVERS")
+
+
+async def danvers_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "DANVERS")
 
 
 def salem_street(address):
@@ -1063,7 +1076,7 @@ async def _massgis_civic_parcel(client, address, city):
                    and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     else:
         matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
-    if city in ({"CANTON", "GRAFTON", "NORWOOD", "WEYMOUTH", "SALEM"} | mvpc_zoning.TOWNS.keys()):
+    if city in ({"CANTON", "DANVERS", "GRAFTON", "NORWOOD", "WEYMOUTH", "SALEM"} | mvpc_zoning.TOWNS.keys()):
         matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     if city == "PLYMOUTH":
         matches = [f for f in matches if plymouth_zoning.civic(line)
@@ -1159,6 +1172,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "MARLBOROUGH":
         if not marlborough_zoning.parcel_ids({"parcel_number": lot, "loc_id": loc}):
+            return None
+    elif city == "DANVERS":
+        if not danvers_zoning.parcel_ids(lot, loc):
             return None
     elif city == "SALEM":
         if not salem_zoning.parcel_ids(lot, loc):
@@ -2056,6 +2072,30 @@ async def wellesley_lookup(client, selected, latitude, parcel):
     return report
 
 
+async def danvers_lookup(client, lot, latitude, parcel):
+    town = danvers_zoning
+    result = {"coverage": coverage("DANVERS"), "zoning": None, "constraints": [], "review": None,
+              "status": "Danvers current base and local overlays unverified"}
+    if not town.exact_fee(parcel) or not lot.is_valid or lot.is_empty or not lot.area > 0:
+        return result
+    factor = 3.280839895 * math.cos(math.radians(latitude))
+    envelope = ",".join(f"{v/factor:.3f}" for v in lot.buffer(1).bounds)
+    async def query(url, fields, where):
+        rows, error = await fetch_layer(client, url, envelope, fields, where=where,
+            timeout=9, envelope=True, require_3857=True, server_limit=False)
+        if error or any(not f.get("geometry", {}).get("rings") for f in rows):
+            return None
+        try:
+            return await asyncio.to_thread(overlap_features, rows, lot, latitude, local_rings_only=True)
+        except (GEOSException, ValueError, TypeError, KeyError, AttributeError):
+            return None
+    base, flood = await asyncio.gather(query(town.BASE, "TYPE,DESCRIPT", "OBJECTID > 0"),
+                                       query(town.FLOOD, "FLD_ZONE,SFHA_TF", "FID >= 0"))
+    mapped = town.conventional(base, lot)
+    result["danvers_map"] = {**mapped, "source_url": town.BASE, "flood": town.flood_layer(flood, lot)}
+    return result
+
+
 async def salem_lookup(client, lot, latitude, parcel):
     city = salem_zoning
     result = {"coverage": coverage("SALEM"), "zoning": None, "constraints": [], "review": None,
@@ -2121,6 +2161,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "DANVERS":
+        return await danvers_lookup(client, parcel_geometry, latitude, parcel)
     if city == "SALEM":
         return await salem_lookup(client, parcel_geometry, latitude, parcel)
     if city in mvpc_zoning.TOWNS:
@@ -2445,7 +2487,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"CONCORD", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
