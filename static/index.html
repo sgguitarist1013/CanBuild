@@ -1049,14 +1049,22 @@ function renderPartial(report) {
       zoningItem('Adopted change','The City Council adopted a '+amendment.adopted_district+' district extension for this parcel on '+amendment.adoption_date+'.',amendment.ordinance_url);
       zoningItem('City Council record','See item '+amendment.council_item+' in the meeting minutes.',amendment.council_vote_url);
     }else zoningItem('Base district','Not verified. Overlay maps do not identify the base district.');
+    const framinghamOrder=zoningScreen.framingham_amendment;
+    if(framinghamOrder){
+      zoningItem(framinghamOrder.title,framinghamOrder.summary,framinghamOrder.source_url);
+      if(framinghamOrder.review_reference)zoningItem('Review before design',
+        framinghamOrder.review_reference.summary,framinghamOrder.review_reference.source_url);
+    }
     if(historical)zoningItem('Historical map',historicalLabel,historical.source_url);
     const maldenOverlay=zoningScreen.malden_overlay_evidence;
     if(maldenOverlay){
       zoningItem(maldenOverlay.title,maldenOverlay.summary,maldenOverlay.source_url);
       if(maldenOverlay.development_reference)zoningItem('Overlay rules to verify',
         maldenOverlay.development_reference.summary,maldenOverlay.development_reference.source_url);
-      if(maldenOverlay.inclusionary_update)zoningItem('Inclusionary update',
+      if(maldenOverlay.inclusionary_update)zoningItem('Inclusionary zoning',
         maldenOverlay.inclusionary_update.summary,maldenOverlay.inclusionary_update.source_url);
+      if(maldenOverlay.incentive_reference)zoningItem('Separate incentive rules',
+        maldenOverlay.incentive_reference.summary,maldenOverlay.incentive_reference.source_url);
     }
     if(zoningScreen.base_concept)zoningItem('What base zoning allows',
       zoningScreen.base_concept.summary,zoningScreen.base_concept.source_url);

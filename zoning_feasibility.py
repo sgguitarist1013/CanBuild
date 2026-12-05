@@ -269,12 +269,15 @@ def state_3a_geography(atlas, municipality=None):
     return out
 
 
-def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None, malden_overlay=None):
+def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None,
+               malden_overlay=None, framingham_amendment=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality != "FRAMINGHAM":
+        framingham_amendment = None
     if municipality != "MALDEN":
         malden_overlay = None
     if municipality == "WRENTHAM" and state_layer:
@@ -293,13 +296,15 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
             checks = []
         if state_layer:
             checks.append(state_layer)
-        if not checks and malden_overlay:
+        if not checks and (malden_overlay or framingham_amendment):
             checks.append({"status": "not_checked", "mapped_overlays": []})
         if not checks:
             return None
         screen = {"status": "overlay_geography_only", "base_district": None,
                   "map_url": None, "base_concept": None, "conditional_paths": state_paths,
                   "geographic_overlay_check": checks[0], "geographic_layer_checks": checks}
+        if framingham_amendment:
+            screen.update(status="adopted_parcel_map_reference", framingham_amendment=framingham_amendment)
         if malden_overlay:
             screen.update(status="adopted_local_overlay_reference", malden_overlay_evidence=malden_overlay)
         if municipality == "LOWELL" and local_amendment:

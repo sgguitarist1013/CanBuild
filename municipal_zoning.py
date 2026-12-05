@@ -652,18 +652,42 @@ def somerville_street(address):
     return re.split(r"\s+(?:#|unit\s+|apt\.?\s+)|,", match[1], maxsplit=1, flags=re.I)[0].strip()
 
 
-MALDEN_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property-tax-parcels"
+MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property-tax-parcels"
 
 
-def malden_street(address):
-    match = re.fullmatch(r"(.+?)(?:,\s*|\s+)Malden(?:,\s*|\s+)(?:MA|Massachusetts)(?:(?:,\s*|\s+)\d{5}(?:-\d{4})?)?",
+_EXACT_CIVIC_BOUNDS = {
+    "MALDEN": (42.40, 42.46, -71.10, -71.00),
+    "FRAMINGHAM": (42.22, 42.40, -71.55, -71.33),
+}
+
+
+def _massgis_civic_street(address, city):
+    match = re.fullmatch(rf"(.+?)(?:,\s*|\s+){re.escape(city)}(?:,\s*|\s+)(?:MA|Massachusetts)(?:(?:,\s*|\s+)\d{{5}}(?:-\d{{4}})?)?",
                          address.strip(), re.I)
     return match[1] if match else None
 
 
+def malden_street(address):
+    return _massgis_civic_street(address, "MALDEN")
+
+
+def framingham_street(address):
+    return _massgis_civic_street(address, "FRAMINGHAM")
+
+
 async def malden_parcel(client, address):
-    """Return an exact FEE civic parcel if the Census street match did not resolve it."""
-    line = malden_street(address)
+    return await _massgis_civic_parcel(client, address, "MALDEN")
+
+
+async def framingham_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "FRAMINGHAM")
+
+
+async def _massgis_civic_parcel(client, address, city):
+    """Return a unique exact FEE parcel in a reviewed municipality, not a geocoder point."""
+    if city not in _EXACT_CIVIC_BOUNDS:
+        return None
+    line = _massgis_civic_street(address, city)
     number = requested_house_number(line)
     if not number or not re.fullmatch(r"[1-9]\d{0,5}[A-Z]?", number):
         return None
@@ -677,7 +701,7 @@ async def malden_parcel(client, address):
     if not street_filter:
         return None
     response = await client.get(SERVICE, params={
-        "f": "json", "where": (f"ADDR_NUM = '{number}' AND CITY = 'MALDEN' AND POLY_TYPE = 'FEE' "
+        "f": "json", "where": (f"ADDR_NUM = '{number}' AND CITY = '{city}' AND POLY_TYPE = 'FEE' "
                                f"AND FULL_STR IN ({street_filter})"),
         "outFields": "MAP_PAR_ID,LOC_ID,POLY_TYPE,ADDR_NUM,FULL_STR,SITE_ADDR,CITY,FY,LOT_SIZE,LOT_UNITS",
         "outSR": 3857, "returnGeometry": "true", "resultRecordCount": 100,
@@ -690,7 +714,7 @@ async def malden_parcel(client, address):
             or any(not isinstance(f, dict) or not isinstance(f.get("attributes"), dict) for f in features)):
         return None
     matches = [f for f in features if f["attributes"].get("POLY_TYPE") == "FEE"
-               and exact_address_match(f["attributes"], number, street, "MALDEN")]
+               and exact_address_match(f["attributes"], number, street, city)]
     if len(matches) != 1:
         return None
     feature = matches[0]
@@ -706,9 +730,10 @@ async def malden_parcel(client, address):
     if geometry.is_empty or not geometry.is_valid or geometry.geom_type not in {"Polygon", "MultiPolygon"}:
         return None
     min_x, min_y, max_x, max_y = geometry.bounds
+    south, north, west, east = _EXACT_CIVIC_BOUNDS[city]
     if not all(math.isfinite(v) for v in geometry.bounds) or not all(
-            42.40 < math.degrees(math.atan(math.sinh(y / 6378137))) < 42.46
-            and -71.10 < math.degrees(x / 6378137) < -71.00
+            south < math.degrees(math.atan(math.sinh(y / 6378137))) < north
+            and west < math.degrees(x / 6378137) < east
             for x,y in ((min_x,min_y), (max_x,max_y))):
         return None
     point = geometry.representative_point()
@@ -721,7 +746,7 @@ async def malden_parcel(client, address):
               "assessor_site_address": civic, "fiscal_year": a.get("FY"), "recorded_owners": [],
               "polygon_area_sqft_unrounded": polygon.area, "polygon_area_sqft_approx": round(polygon.area),
               "gis_area_sqft_approx": round(polygon.area), "area_source": "MassGIS polygon, approximate"}
-    return parcel, polygon, f"{' '.join(civic.title().split())}, Malden, MA", lon, lat
+    return parcel, polygon, f"{' '.join(civic.title().split())}, {city.title()}, MA", lon, lat
 
 
 def watertown_street(address):

@@ -151,3 +151,15 @@ def test_malden_fallback_requires_one_exact_fee_record_and_valid_geometry():
     assert asyncio.run(lookup([feature], exceededTransferLimit=True)) is None
     assert asyncio.run(lookup([feature], address="18 Rock Lane, Revere, MA")) is None
     assert asyncio.run(lookup([feature], address="18 Rock Street, Malden, MA")) is None
+
+
+def test_malden_links_signed_citywide_inclusionary_basis_without_automatic_incentive_yield():
+    public = _exact_malden_public("51-275-510", "F_771529_2980965", "190 PLEASANT ST")
+    row = public["zoning_feasibility"]["malden_overlay_evidence"]
+    assert row["inclusionary_update"]["source_url"] == malden_zoning.SIGNED_335
+    assert row["incentive_reference"]["source_url"] == malden_zoning.SIGNED_335A
+    assert row["inclusionary_update"]["mayor_approval_date"] == "2026-11-12"
+    assert "net increase of 8" in row["inclusionary_update"]["summary"]
+    assert "10% of total dwellings excluding incentive units" in row["inclusionary_update"]["summary"]
+    assert "all-affordable projects by special permit" in row["incentive_reference"]["summary"]
+    assert public["ready"] is False and "base_zoning_unit_rule" not in public

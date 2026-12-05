@@ -1476,3 +1476,25 @@ def test_malden_adopted_overlay_stays_separate_from_historical_base_and_atlas_sl
     expect(panel).to_contain_text("Malden Center: Boundary touch or small overlap only.")
     expect(panel.locator(f'a[href="{SIGNED_418}#page=15"]')).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_framingham_signed_partial_rezoning_never_displays_whole_lot_base(page, app_url):
+    from framingham_zoning import EAGLE_ORDER
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "31 VALENTINE RD", "municipality_match": {"municipality": "Framingham"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": "103-22-1218", "full_number": "103-22-1218", "type": "FEE",
+                   "loc_id": "F_682115_2932285", "assessor_site_address": "31 VALENTINE RD"},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("31 Valentine Rd, Framingham, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("Business (B) into only part of this lot")
+    expect(panel.locator(f'a[href="{EAGLE_ORDER}"]')).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

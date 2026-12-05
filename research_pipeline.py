@@ -11,6 +11,7 @@ from developer_comparison import publish_comparison
 import cambridge_condo_leads
 import cambridge_parcels
 import malden_zoning
+import framingham_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
 from permit_research import coverage as permit_coverage
 from construction_references import (
@@ -435,9 +436,12 @@ def public_report(report):
         malden_overlay = (malden_zoning.local_overlay_evidence(parcel)
                           if municipality == "MALDEN" and match == "MassGIS address-verified parcel record; not a legal survey"
                           else None)
+        framingham_amendment = (framingham_zoning.adopted_map_evidence(parcel)
+                                if municipality == "FRAMINGHAM" and match == "MassGIS address-verified parcel record; not a legal survey"
+                                else None)
         if zoning_screen := zoning_first_pass(municipality, result, report.get("constraints") or [],
                                               report.get("multifamily_screen"), local_amendment=local_amendment,
-                                              malden_overlay=malden_overlay):
+                                              malden_overlay=malden_overlay, framingham_amendment=framingham_amendment):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:

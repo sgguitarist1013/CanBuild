@@ -87,7 +87,26 @@ def lookup_snapshot(parcel_geometry, latitude):
 
 SIGNED_418 = "https://www.cityofmalden.org/DocumentCenter/View/7847/CCP-418-23-MBTA-Zoning-Ordinance-FINAL"
 SIGNED_171 = "https://www.cityofmalden.org/DocumentCenter/View/11093/CCP-171-25-MBTA-CZ-Ord-Amendments-ORD"
-INCLUSIONARY_VOTE = "https://cityofmalden.legistar.com/MeetingDetail.aspx?GUID=46E70697-C031-4208-87C3-0A9AF359F486&ID=1460173&Options=info%7C&Search="
+SIGNED_335 = "https://s3-us-west-2.amazonaws.com/municipalcodeonline.com-new/malden/ordinances/documents/1795555150_335-26%20Inclusionary%20Zoning%20Ordinance%2012.12.300.pdf"
+SIGNED_335A = "https://s3-us-west-2.amazonaws.com/municipalcodeonline.com-new/malden/ordinances/documents/1795555176_335A-26%20Section%20F%20of%20Inclusionary%20Zoning%20Ordinance%2012.12.300.pdf"
+
+
+def inclusionary_references():
+    return {
+        "inclusionary_update": {
+            "summary": ("Citywide §12.12.300 generally applies at a net increase of 8 dwellings or 8 dwelling lots, "
+                        "including phased work over five years. The minimum is 10% of total dwellings excluding incentive units, "
+                        "not 10% of net additions. Confirm lawful existing use, exceptions and project-specific compliance before underwriting."),
+            "mayor_approval_date": "2026-11-12", "source_url": SIGNED_335,
+        },
+        "incentive_reference": {
+            "summary": ("The separate §12.12.300.F amendment permits two bonus dwellings per required affordable dwelling on qualifying projects, "
+                        "with affordable-project limitations and separate parking adjustments. "
+                        "The one-story height incentive is for eligible all-affordable projects by special permit, not an automatic market-rate bonus."),
+            "mayor_approval_date": "2026-11-12", "source_url": SIGNED_335A,
+        },
+    }
+
 _MD1_CHANGES = {
     "151-627-770": ("F_781652_2985202", "474 488 BROADWAY", "removed"),
     "185-575-508": ("F_783935_2986426", "22 GRANITE LN", "added"),
@@ -126,10 +145,7 @@ def local_overlay_evidence(parcel):
                             "No unit count: confirm the qualifying development lot, boundary, parking, current affordability rules and site fit."),
                 "source_url": SIGNED_418 + "#page=4",
             },
-            "inclusionary_update": {
-                "summary": "The Council ordained 335-26 and 335A-26 on November 10, 2026. Confirm the effective text and applicable requirements before modeling restricted units or incentives.",
-                "source_url": INCLUSIONARY_VOTE,
-            },
+            **inclusionary_references(),
         }
     row = _MD1_CHANGES.get(lot)
     if row is None or (loc, civic) != row[:2]:
@@ -144,6 +160,7 @@ def local_overlay_evidence(parcel):
                     "Use the adopted map to resolve any difference with the State GIS layer."),
         "source_url": SIGNED_171 + "#page=1",
     }
+    out.update(inclusionary_references())
     if action != "removed":
         out["development_reference"] = {
             "min_lot_sqft": 18750, "min_lot_sqft_per_dwelling": 1200,
