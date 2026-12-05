@@ -26,6 +26,7 @@ import dedham_zoning
 import fall_river_zoning
 import woburn_zoning
 import braintree_zoning
+import canton_zoning
 import weston_zoning
 import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
@@ -306,6 +307,14 @@ def public_report(report):
                                 and marlborough_map.get("state") == "matched"
                                 and marlborough_map.get("district") == zoning.get("district")
                                 and url.geturl() == marlborough_zoning.SOURCE)
+        canton_map = (report.get("canton_map") if verified and municipality == "CANTON"
+                      and match == "MassGIS address-verified parcel record; not a legal survey"
+                      and canton_zoning.parcel_ids(parcel) else None)
+        canton_verified = (isinstance(canton_map, dict) and canton_map.get("fee_matched") is True
+                           and canton_map.get("source_url") == url.geturl() == canton_zoning.SOURCE
+                           and canton_map.get("state") == "matched"
+                           and canton_map.get("district") in canton_zoning.BASE_CODES
+                           and canton_map.get("district") == zoning.get("district"))
         braintree_map = (report.get("braintree_map") if verified and municipality == "BRAINTREE"
                          and match == "MassGIS address-verified parcel record; not a legal survey"
                          and braintree_zoning.parcel_ids(parcel) else None)
@@ -351,6 +360,7 @@ def public_report(report):
                 and (municipality != "BEVERLY" or beverly_verified)
                 and (municipality != "FALL RIVER" or fall_river_verified)
                 and (municipality != "WOBURN" or woburn_verified)
+                and (municipality != "CANTON" or canton_verified)
                 and (municipality != "BRAINTREE" or braintree_verified)
                 and municipality not in {"CONCORD", "DARTMOUTH", "DEDHAM", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON", "WEYMOUTH"}
                 and (municipality != "LOWELL" or lowell_map)
@@ -561,6 +571,7 @@ def public_report(report):
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
+                                              canton_map=canton_map,
                                               weymouth_exact=weymouth_exact, weymouth_layers=report.get("weymouth_layers"),
                                               dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,

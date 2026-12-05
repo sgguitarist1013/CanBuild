@@ -1954,3 +1954,27 @@ def test_braintree_split_mall_shows_three_parcel_decision_without_yield(page, ap
     expect(panel).to_contain_text("Covers part of the mapped lot")
     expect(panel.locator(f'a[href="{b.PROJECT}"]').first).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_canton_partial_overlay_keeps_parcel_wide_rules_withheld(page, app_url):
+    import canton_zoning as town
+    r = {"ready":False,"parcel_record":{"match":"verified_address","parcel_number":"15_76_0",
+                                       "assessor_site_address":"39 VAN BUREN ST","source":"MassGIS"},
+         "mapped_zoning":{"district":"I","source_url":town.SOURCE},
+         "zoning_feasibility":town.first_pass(
+             {"district":"I","source_url":town.SOURCE},
+             {"source_url":town.SOURCE,"state":"matched","district":"I","fee_matched":True,
+              "overlays":{town.JUNCTION:.9603}},
+             {"name":"State Section 3A multifamily map","status":"mapped_intersections",
+              "mapped_overlays":[],"scope_note":"Separate geography."},
+             {"districts":[{"code":"50-CJOD2","parcel_overlap_pct":99.974}]},15765)}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=r))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("39 Van Buren St, Canton, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Town overlap: 96.03%. State atlas: 50-CJOD2 99.97%")
+    expect(panel).to_contain_text("Do not assume the full parcel qualifies")
+    expect(panel).not_to_contain_text("Canton Junction multifamily screen")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
