@@ -1764,3 +1764,28 @@ def test_beverly_rmd_overlay_reports_ordinance_cap_not_yield(page, app_url):
     expect(panel).to_contain_text("Fish Flake Hill (National Register)")
     expect(panel.locator(f'a[href="{ARTICLE_XX}"]').first).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_needham_signed_map_changes_are_not_active_zoning_or_unit_capacity(page, app_url):
+    from needham_zoning import AG_APPROVAL, TOWN_RESULTS
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "888 GREAT PLAIN AVE", "municipality_match": {"municipality": "Needham"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": "1990470000100000", "full_number": "1990470000100000", "type": "FEE",
+                   "loc_id": "F_728106_2927152", "assessor_site_address": "888 GREAT PLAIN AVE"},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("888 Great Plain Avenue, Needham, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("Center Business")
+    expect(panel).to_contain_text("posting or publication was not independently verified")
+    expect(panel).to_contain_text("20 feet")
+    expect(panel.locator(f'a[href="{AG_APPROVAL}"]')).to_be_visible()
+    expect(panel.locator(f'a[href="{TOWN_RESULTS}"]')).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

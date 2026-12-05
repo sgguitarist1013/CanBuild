@@ -14,6 +14,7 @@ import cambridge_parcels
 import hingham_zoning
 import beverly_zoning
 import natick_zoning
+import needham_zoning
 import malden_zoning
 import framingham_zoning
 import marlborough_zoning
@@ -317,7 +318,7 @@ def public_report(report):
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
                 and (municipality != "WELLESLEY" or wellesley_verified)
                 and (municipality != "BEVERLY" or beverly_verified)
-                and municipality not in {"CONCORD", "HINGHAM", "MEDFORD", "NATICK", "WESTON"}
+                and municipality not in {"CONCORD", "HINGHAM", "MEDFORD", "NATICK", "NEEDHAM", "WESTON"}
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
                 and not (local_amendment and zoning["district"] != local_amendment["adopted_district"])
@@ -498,6 +499,10 @@ def public_report(report):
         natick_amendment = (natick_zoning.adopted_map_evidence(parcel)
                             if municipality == "NATICK" and match == "MassGIS address-verified parcel record; not a legal survey"
                             else None)
+        needham_exact = (verified and municipality == "NEEDHAM" and parcel.get("type") == "FEE"
+                         and parcel.get("parcel_number") == parcel.get("full_number")
+                         and match == "MassGIS address-verified parcel record; not a legal survey"
+                         and needham_zoning.parcel_ids(parcel.get("parcel_number"), parcel.get("loc_id")))
         if zoning_screen := zoning_first_pass(municipality, result, report.get("constraints") or [],
                                               report.get("multifamily_screen"), local_amendment=local_amendment,
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
@@ -505,7 +510,7 @@ def public_report(report):
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
                                               medford_exact=medford_exact, weston_exact=weston_exact,
                                               natick_amendment=natick_amendment, beverly_map=beverly_map,
-                                              concord_exact=(match == "MassGIS address-verified parcel record; not a legal survey")):
+                                              needham_exact=needham_exact, concord_exact=(match == "MassGIS address-verified parcel record; not a legal survey")):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:

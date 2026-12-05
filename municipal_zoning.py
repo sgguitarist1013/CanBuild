@@ -13,6 +13,7 @@ import httpx
 import beverly_zoning
 import hingham_zoning
 import natick_zoning
+import needham_zoning
 import concord_zoning
 import malden_zoning
 import marlborough_zoning
@@ -307,6 +308,9 @@ REGISTRY = {
     "CONCORD": {"priority": 2, "reason": "Town center and mapped multifamily redevelopment",
                 "status": "Posted Article 33 overlay evidence at Concord Greene; current Town base map not connected",
                 "parcel_amendment_url": concord_zoning.NOTICE_URL},
+    "NEEDHAM": {"priority": 2, "reason": "Village center mixed-use redevelopment",
+                "status": "Signed parcel map changes at 888 Great Plain; current Town base map not connected",
+                "parcel_amendment_url": needham_zoning.TOWN_RESULTS},
     "NATICK": {"priority": 2, "reason": "West Central Corridor and residential redevelopment",
                "status": "Five exact parcels have partial Article 24 amendment references; current townwide base map not connected",
                "parcel_amendment_url": natick_zoning.NOTICE_URL},
@@ -694,6 +698,7 @@ _EXACT_CIVIC_BOUNDS = {
     "HINGHAM": (42.15, 42.34, -70.99, -70.78),
     "MALDEN": (42.40, 42.46, -71.10, -71.00),
     "FRAMINGHAM": (42.22, 42.40, -71.55, -71.33),
+    "NEEDHAM": (42.23, 42.34, -71.29, -71.18),
     "NATICK": (42.23, 42.36, -71.44, -71.26),
     "CONCORD": (42.39, 42.52, -71.47, -71.27),
     "BEVERLY": (42.53, 42.62, -70.95, -70.78),
@@ -757,6 +762,14 @@ def concord_street(address):
 
 async def concord_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "CONCORD")
+
+
+def needham_street(address):
+    return _massgis_civic_street(address, "NEEDHAM")
+
+
+async def needham_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "NEEDHAM")
 
 
 def natick_street(address):
@@ -836,6 +849,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "CONCORD":
         if not concord_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "NEEDHAM":
+        if not needham_zoning.parcel_ids(lot, loc):
             return None
     elif city == "NATICK":
         if not natick_zoning.parcel_ids(lot, loc):

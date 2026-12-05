@@ -1085,6 +1085,15 @@ function renderPartial(report) {
       zoningItem('Site plan review',concordOrder.review_reference.summary,concordOrder.review_reference.source_url);
       zoningItem('Affordability to verify',concordOrder.affordability_reference.summary,concordOrder.affordability_reference.source_url);
     }
+    const needhamOrder=zoningScreen.needham_amendment;
+    if(needhamOrder){
+      zoningItem(needhamOrder.title,needhamOrder.summary,needhamOrder.source_url);
+      zoningItem('Town Meeting results','The Town adopted Articles 38, 39 and 40.',needhamOrder.vote_url);
+      zoningItem('Signed state approval',needhamOrder.approval_summary,needhamOrder.approval_url);
+      zoningItem('State decision index','Needham case 12390, October 21, 2026.',needhamOrder.approval_lookup_url);
+      const rule=needhamOrder.review_reference;
+      if(rule)zoningItem(rule.title,rule.summary,rule.source_url);
+    }
     const natickOrder=zoningScreen.natick_amendment;
     if(natickOrder){
       zoningItem(natickOrder.title,natickOrder.summary,natickOrder.source_url);

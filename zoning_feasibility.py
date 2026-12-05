@@ -1,6 +1,7 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
 import hingham_zoning
+import needham_zoning
 import concord_zoning
 import beverly_zoning
 import marlborough_zoning
@@ -281,7 +282,7 @@ def state_3a_geography(atlas, municipality=None):
 def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None,
                malden_overlay=None, framingham_amendment=None, marlborough_map=None,
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
-               weston_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None):
+               weston_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -299,6 +300,8 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         if approved := concord_zoning.overlay_evidence(atlas, state_layer, premise or {}):
             screen["concord_overlay_approval"] = approved
         return screen
+    if municipality == "NEEDHAM" and needham_exact:
+        return needham_zoning.first_pass(premise or {}, state_layer)
     if municipality == "NATICK" and natick_amendment:
         local = {"name": "Natick local zoning overlays", "status": "unavailable",
                  "mapped_overlays": [], "source_url": natick_amendment["notice_url"],
