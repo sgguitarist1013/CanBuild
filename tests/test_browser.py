@@ -2197,3 +2197,23 @@ def test_winchester_vote_conflict_and_distinct_local_routes_do_not_show_finance(
     expect(z).to_contain_text("Separate Town §8.12")
     expect(z).not_to_contain_text("Town §8.11 MBTA Overlay District")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_burlington_source_conflict_withholds_base_and_finance(page, app_url):
+    import burlington_zoning as town
+    p={"type":"FEE","parcel_number":"56-63-0","full_number":"56-63-0","loc_id":"M_223712_913599",
+       "assessor_site_address":"49 MIDDLESEX TPK"}
+    mapped={"layers":{},"base_shares":[{"district":"IG","approximate_pct":100}]}
+    r={"ready":False,"parcel_record":{"match":"verified_address","source":"MassGIS","parcel_number":"56-63-0"},
+       "zoning_feasibility":town.first_pass({},mapped,None,p)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=r))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("49 Middlesex Turnpike, Burlington, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("General Industrial (IG)")
+    expect(panel).to_contain_text("General Business (BG)")
+    expect(panel).to_contain_text("Neither district is applied")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

@@ -24,6 +24,7 @@ import salem_zoning
 import danvers_zoning
 import waltham_zoning
 import winchester_zoning
+import burlington_zoning
 import weston_zoning
 import wellesley_zoning
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
@@ -288,6 +289,14 @@ def state_3a_geography(atlas, municipality=None):
                       + ("This partial State map overlap does not establish that the entire lot qualifies."
                          if intersection == "part" else "The State map does not establish the local boundary or subdistrict class."))
             rule_url = LEXINGTON_BYLAW
+        elif municipality == "BURLINGTON":
+            if code not in {"48A","48B"} or name != ("Subdistrict " + code[-1]):
+                return out
+            if share < 2:
+                intersection = "boundary_or_sliver"
+            effect = ("State §3A map geography only. Verify local §8.6 boundaries, frontage, access and current project standards. "
+                      "A mapped overlap does not establish unit rights or capacity.")
+            rule_url = burlington_zoning.LETTER
         elif municipality == "WINCHESTER":
             if share < 2:
                 intersection = "boundary_or_sliver"
@@ -326,12 +335,16 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
                dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None,
-               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None):
+               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality == "BURLINGTON":
+        if not isinstance(burlington_map, dict) or burlington_map.get("source_url") != burlington_zoning.SOURCE:
+            return None
+        return burlington_zoning.first_pass(zone,burlington_map,state_layer,premise or {})
     if municipality == "WINCHESTER":
         if not winchester_zoning.exact_fee(premise or {}):
             return None

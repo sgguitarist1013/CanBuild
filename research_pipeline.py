@@ -37,6 +37,7 @@ import mvpc_zoning
 import salem_zoning
 import danvers_zoning
 import waltham_zoning
+import burlington_zoning
 import weston_zoning
 import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
@@ -323,6 +324,14 @@ def public_report(report):
         danvers_map = (report.get("danvers_map") if verified and municipality == "DANVERS"
                        and match == "MassGIS address-verified parcel record; not a legal survey"
                        and danvers_zoning.exact_fee(parcel) else None)
+        burlington_map = (report.get("burlington_map") if verified and municipality == "BURLINGTON"
+                           and match == "MassGIS address-verified parcel record; not a legal survey"
+                           and burlington_zoning.exact_fee(parcel) else None)
+        burlington_verified = (isinstance(burlington_map, dict)
+            and burlington_map.get("source_url") == url.geturl() == burlington_zoning.SOURCE
+            and burlington_map.get("state") == "matched" and burlington_map.get("fee_matched") is True
+            and burlington_map.get("district") == zoning.get("district")
+            and not burlington_zoning.disputed(parcel))
         salem_map = (report.get("salem_map") if verified and municipality == "SALEM"
                      and match == "MassGIS address-verified parcel record; not a legal survey"
                      and salem_zoning.exact_fee(parcel) else None)
@@ -422,6 +431,7 @@ def public_report(report):
                 and (municipality != "WOBURN" or woburn_verified)
                 and (municipality != "BARNSTABLE" or barnstable_verified)
                 and (municipality != "SALEM" or salem_verified)
+                and (municipality != "BURLINGTON" or burlington_verified)
                 and (municipality != "NORWOOD" or norwood_verified)
                 and (municipality != "CANTON" or canton_verified)
                 and (municipality != "BRAINTREE" or braintree_verified)
@@ -642,7 +652,7 @@ def public_report(report):
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
-                                              quincy_exact=quincy_exact, mvpc_layer=mvpc_layer, salem_map=salem_map, danvers_map=danvers_map, waltham_map=waltham_map, plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
+                                              quincy_exact=quincy_exact, mvpc_layer=mvpc_layer, burlington_map=burlington_map, salem_map=salem_map, danvers_map=danvers_map, waltham_map=waltham_map, plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
                                               weymouth_exact=weymouth_exact, weymouth_layers=report.get("weymouth_layers"),
                                               dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,

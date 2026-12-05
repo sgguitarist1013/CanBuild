@@ -36,6 +36,7 @@ import salem_zoning
 import danvers_zoning
 import waltham_zoning
 import winchester_zoning
+import burlington_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -303,8 +304,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
+LOCAL_CONNECTORS = {"BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "BURLINGTON": {"priority":2,"reason":"Middlesex Turnpike and mixed-use development",
+                   "status":"Town GIS base snapshot and separate Civic Center, Central Business, Wireless and State multifamily layers",
+                   "map_url":burlington_zoning.MAP,"code_url":burlington_zoning.CODE},
     "WINCHESTER": {"priority": 2, "reason": "Commuter rail and mixed-use corridor redevelopment",
                    "status": "Current Town base map not connected; dated reference link, exact Town votes and State overlays",
                    "map_url": winchester_zoning.MAP, "code_url": winchester_zoning.CODE},
@@ -771,6 +775,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "BURLINGTON": (42.457, 42.546, -71.26, -71.16),
     "WINCHESTER": (42.435, 42.485, -71.19, -71.10),
     "WALTHAM": (42.333, 42.443, -71.31, -71.15),
     "DANVERS": (42.53, 42.62, -71.01, -70.87),
@@ -813,6 +818,14 @@ def _massgis_civic_street(address, city):
 
 def wellesley_street(address):
     return _massgis_civic_street(address, "WELLESLEY")
+
+
+def burlington_street(address):
+    return _massgis_civic_street(address, "BURLINGTON")
+
+
+async def burlington_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "BURLINGTON")
 
 
 def winchester_street(address):
@@ -1063,6 +1076,13 @@ async def _massgis_civic_parcel(client, address, city):
         return None
     variants = {" ".join(tokens), clean(street)}
     variants.update(" ".join([*tokens[:-1], short]) for short, long in STREET_TYPES.items() if tokens[-1] == long)
+    if city == "BURLINGTON":
+        if not (key := burlington_zoning.civic_key(line)):
+            return None
+        canonical = key[1]
+        variants.add(" ".join(canonical))
+        variants.update(" ".join((*canonical[:-1], short)) for short, long in burlington_zoning.ALIASES.items()
+                        if canonical[-1] == long)
     if city == "QUINCY" and len(tokens) >= 3 and tokens[-1] in {"EXT", "EXTENSION"}:
         long = STREET_TYPES.get(tokens[-2], tokens[-2])
         for short in {long} | {s for s, t in STREET_TYPES.items() if long == t}:
@@ -1091,6 +1111,10 @@ async def _massgis_civic_parcel(client, address, city):
     fee = [f for f in features if f["attributes"].get("POLY_TYPE") == "FEE"]
     if city == "BARNSTABLE":
         matches = [f for f in fee if barnstable_zoning.state_match(f["attributes"], address)]
+    elif city == "BURLINGTON":
+        matches = [f for f in fee if f["attributes"].get("CITY") == city
+                   and str(f["attributes"].get("ADDR_NUM")) == number
+                   and burlington_zoning.civic_key(f["attributes"].get("SITE_ADDR")) == key]
     elif city == "QUINCY":
         key = quincy_zoning.civic(line)
         matches = [f for f in fee if key and f["attributes"].get("CITY") == city
@@ -1198,6 +1222,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "MARLBOROUGH":
         if not marlborough_zoning.parcel_ids({"parcel_number": lot, "loc_id": loc}):
+            return None
+    elif city == "BURLINGTON":
+        if not burlington_zoning.parcel_ids(lot, loc):
             return None
     elif city == "WINCHESTER":
         if not winchester_zoning.parcel_ids(lot, loc):
@@ -2128,6 +2155,40 @@ async def danvers_lookup(client, lot, latitude, parcel):
     return result
 
 
+async def burlington_lookup(client, lot, latitude, parcel):
+    town = burlington_zoning
+    result = {"coverage":coverage("BURLINGTON"),"zoning":None,"constraints":[],"review":None,
+              "status":"No unique Burlington Town base zoning polygon verified"}
+    if not town.exact_fee(parcel) or not lot.is_valid or lot.is_empty or lot.area<=0:
+        return result
+    factor=3.280839895*math.cos(math.radians(latitude))
+    envelope=",".join(f"{v/factor:.3f}" for v in lot.buffer(1).bounds)
+
+    async def query(url,fields):
+        rows,error=await fetch_layer(client,url,envelope,fields,timeout=8,envelope=True,
+                                     require_3857=True,server_limit=False)
+        if error or any(not f.get("geometry",{}).get("rings") for f in rows):
+            return None
+        try:
+            return await asyncio.to_thread(overlap_features,rows,lot,latitude,local_rings_only=True)
+        except (GEOSException,ValueError,TypeError,KeyError,AttributeError):
+            return None
+
+    base,*overlay=await asyncio.gather(query(town.SOURCE,"OBJECTID,zoning,Zoning_Des,PDName,pdNumb"),
+        *(query(url,"OBJECTID,ZONEDESC,MAP_PAR_ID,LOC_ID") for _,url,_ in town.LAYERS.values()))
+    view=town.map_review(base,dict(zip(town.LAYERS,overlay)),lot,parcel)
+    result["burlington_map"]=view
+    if district:=view["district"]:
+        result["status"]="Burlington Town base polygon snapshot matched"
+        result["zoning"]={"district":district,"source_url":town.SOURCE,"map_feed":"town_base_polygon",
+            "source_updated_at":"2026-10-05","match_method":"At least 98% selected-parcel polygon coverage",
+            "current_amendments_verified":False,
+            "snapshot_note":"Town GIS layer edit date only; current legal effect and later amendments are not established."}
+    elif view["state"]=="source_conflict":
+        result["status"]="Town map and parcel-specific rezoning record need reconciliation"
+    return result
+
+
 async def salem_lookup(client, lot, latitude, parcel):
     city = salem_zoning
     result = {"coverage": coverage("SALEM"), "zoning": None, "constraints": [], "review": None,
@@ -2209,6 +2270,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
                     "current_amendments_verified":False, "match_method":"At least 98% selected-parcel coverage",
                     "snapshot_note":"Dated Waltham City reference only. Current base zoning, active overlays and local amendments remain unverified."}
         return r
+    if city == "BURLINGTON":
+        return await burlington_lookup(client, parcel_geometry, latitude, parcel)
     if city == "DANVERS":
         return await danvers_lookup(client, parcel_geometry, latitude, parcel)
     if city == "SALEM":
@@ -2535,7 +2598,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
