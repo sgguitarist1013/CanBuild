@@ -2217,3 +2217,25 @@ def test_burlington_source_conflict_withholds_base_and_finance(page, app_url):
     expect(panel).to_contain_text("General Business (BG)")
     expect(panel).to_contain_text("Neither district is applied")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_wakefield_dated_base_and_two_overlays_do_not_publish_finance(page, app_url):
+    import wakefield_zoning as town
+
+    layer={"name":"October 2024 Town MBTA Communities Overlay reference","source_url":town.MAP+"#page=9",
+           "status":"mapped_intersections","mapped_overlays":[{"name":town.MOD["NMU"][0],
+            "intersection":"most_or_all","effect":"Dated Town exhibit.","rule_url":town.CODE}]}
+    state={**layer,"name":"State Section 3A multifamily map","source_url":town.STATE}
+    r={"ready":False,"parcel_record":{"match":"verified_address","source":"MassGIS","parcel_number":"11-176-64B"},
+       "zoning_feasibility":town.first_pass({"district":"B","town_mod":layer},state)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=r))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("345 North Ave, Wakefield, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("dated Town exhibit shows B")
+    expect(panel).to_contain_text("does not allow MOD apartments alone")
+    expect(panel).to_contain_text("Separate affordability tests")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
