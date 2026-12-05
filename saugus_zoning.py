@@ -13,7 +13,7 @@ SERVICE = "https://services8.arcgis.com/w4w12uRF9ARwSdqM/arcgis/rest/services/Ax
 SOURCE = SERVICE + "/88"
 MAP = "https://axisgis.com/saugusma/"
 CODE = "https://www.saugus-ma.gov/DocumentCenter/View/1494/Saugus-Zoning-Bylaws-Updated-2026-PDF"
-STATE = "https://www.mass.gov/doc/mbta-communities-district-compliance-letters/download#page=345"
+STATE = "https://www.mass.gov/doc/mbta-communities-district-compliance-letters/download#page=369"
 FILE = Path(__file__).parent / "static_data/saugus_town_zoning.json.gz"
 VINTAGE = "2026-11-22"
 DIGESTS = {

@@ -18,7 +18,7 @@ SITE = "https://www.lynnma.gov/cms/One.aspx?pageId=136758&portalId=109810"
 FILES = "https://www.lynnma.gov/UserFiles/Servers/Server_109726/File/CityGovernment/Departments/Inspectional%20Services/Zoning/"
 MAP = FILES + "Lynn%20Zoning%20Map%20-%2024x36.pdf"
 CODE = FILES + "Lynn%20Zoning%20Ordinance%20v2025-12-09%20as%20adopted.pdf"
-STATE = "https://www.mass.gov/doc/mbta-communities-district-compliance-letters/download#page=203"
+STATE = "https://www.mass.gov/doc/mbta-communities-district-compliance-letters/download#page=218"
 VINTAGE = "2025-12-09"
 FILE = Path(__file__).parent / "static_data/lynn_frontage.json.gz"
 CROSSWALK = {"CB": "BC", "LI": "IL", "HI": "IH", "RTOD": "RT"}

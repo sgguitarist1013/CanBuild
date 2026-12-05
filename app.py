@@ -39,7 +39,7 @@ import permit_research
 configure_monitoring()
 
 ROOT=Path(__file__).parent
-VERSION = "0.16.42"
+VERSION = "0.16.43"
 PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
 PROPERTY_ASSESSOR_SALES_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
