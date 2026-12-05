@@ -17,6 +17,7 @@ import braintree_zoning
 import canton_zoning
 import norwood_zoning
 import barnstable_zoning
+import plymouth_zoning
 import weston_zoning
 import wellesley_zoning
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
@@ -264,7 +265,7 @@ def state_3a_geography(atlas, municipality=None):
         code, name, share = row.get("code"), row.get("name"), row.get("parcel_overlap_pct")
         if (not isinstance(code, str) or not re.fullmatch(r"[A-Za-z0-9._:/() -]{1,80}", code)
                 or code in seen or not isinstance(name, str)
-                or not re.fullmatch(r"[\w .()'’&,/–-]{1,120}", name)
+                or not re.fullmatch(r"[\w .()'’&,:/–-]{1,120}", name)
                 or type(share) not in (int, float) or not 0 < share <= 100):
             return out
         seen.add(code)
@@ -282,6 +283,15 @@ def state_3a_geography(atlas, municipality=None):
             intersection = "boundary_or_sliver"
             effect = ("A small State map overlap does not establish the governing local district or site eligibility. "
                       "Check the signed City parcel schedule and any later map amendments.")
+        elif municipality == "PLYMOUTH" and {"239Plaza": "Subdistrict 3: Pinehills", "239PH": "Subdistrict 4: Plaza Way"}.get(code, "").casefold() == name.casefold():
+            town_name = "Subdistrict 3: Plaza Way" if code == "239Plaza" else "Subdistrict 4: Pinehills"
+            effect = (f"State atlas label: {name}. Town amendment maps identify this geography as {town_name}. "
+                      "Do not apply parcel-wide dimensions or unit counts from the State label.")
+            rule_url = plymouth_zoning.MOD
+        elif municipality == "PLYMOUTH":
+            effect = ("Section 206-6 is an elective Town route with development plan approval. Water and wastewater service, "
+                      "flood review and other project-specific rules require separate verification. No unit count is established.")
+            rule_url = plymouth_zoning.MOD
         elif municipality == "SOMERVILLE" and code == "274NR":
             effect = ("The State atlas shows the Neighborhood Residence district used for Section 3A compliance. "
                       "It is not the separate Affordable Housing Overlay or a parcel-wide dwelling limit.")
@@ -295,12 +305,14 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
                dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None,
-               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None):
+               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality == "PLYMOUTH":
+        return plymouth_zoning.first_pass(plymouth_map or {}, state_layer)
     if municipality == "BARNSTABLE" and isinstance(barnstable_map, dict):
         return barnstable_zoning.first_pass(zone, barnstable_map, state_layer)
     if municipality == "NORWOOD" and isinstance(norwood_map, dict):

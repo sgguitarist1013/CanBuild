@@ -30,6 +30,7 @@ import braintree_zoning
 import canton_zoning
 import norwood_zoning
 import barnstable_zoning
+import plymouth_zoning
 import weston_zoning
 import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
@@ -310,6 +311,16 @@ def public_report(report):
                                 and marlborough_map.get("state") == "matched"
                                 and marlborough_map.get("district") == zoning.get("district")
                                 and url.geturl() == marlborough_zoning.SOURCE)
+        plymouth_map = (report.get("plymouth_map") if verified and municipality == "PLYMOUTH"
+                        and match == "MassGIS address-verified parcel record; not a legal survey"
+                        and plymouth_zoning.parcel_ids(parcel) else None)
+        if (isinstance(plymouth_map, dict) and plymouth_map.get("fee_matched") is True
+                and plymouth_map.get("source_url") == url.geturl() == plymouth_zoning.SOURCE
+                and plymouth_map.get("state") == "dated_match" and zoning.get("historical_reference") is True
+                and zoning.get("district") == plymouth_map.get("district") and zoning.get("district") in plymouth_zoning.BASE):
+            result["historical_zoning_reference"] = {
+                "district_name": zoning["district"], "map_date": "October 31, 2023", "source_url": plymouth_zoning.SOURCE,
+            }
         barnstable_map = (report.get("barnstable_map") if verified and municipality == "BARNSTABLE"
                            and match == "MassGIS address-verified parcel record; not a legal survey"
                            and barnstable_zoning.parcel_ids(parcel) else None)
@@ -383,7 +394,7 @@ def public_report(report):
                 and (municipality != "NORWOOD" or norwood_verified)
                 and (municipality != "CANTON" or canton_verified)
                 and (municipality != "BRAINTREE" or braintree_verified)
-                and municipality not in {"CONCORD", "DARTMOUTH", "DEDHAM", "GRAFTON", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON", "WEYMOUTH"}
+                and municipality not in {"PLYMOUTH", "CONCORD", "DARTMOUTH", "DEDHAM", "GRAFTON", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON", "WEYMOUTH"}
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
                 and not (local_amendment and zoning["district"] != local_amendment["adopted_district"])
@@ -596,7 +607,7 @@ def public_report(report):
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
-                                              barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
+                                              plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
                                               weymouth_exact=weymouth_exact, weymouth_layers=report.get("weymouth_layers"),
                                               dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,

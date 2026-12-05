@@ -29,6 +29,7 @@ import braintree_zoning
 import canton_zoning
 import norwood_zoning
 import barnstable_zoning
+import plymouth_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -296,7 +297,7 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
     "BRAINTREE": {"priority": 2, "reason": "Red Line, Greenbush and village redevelopment",
                   "status": "Town base map and separate multifamily, village, planned development, watershed and billboard layers",
@@ -317,6 +318,10 @@ REGISTRY = {
     "WEYMOUTH": {"priority": 2, "reason": "Jackson Square and Southfield development",
                  "status": "Dated March 2022 official Town map; separate State and exact-case evidence",
                  "map_url": weymouth_zoning.MAP_URL, "code_url": weymouth_zoning.CODE_URL,
+                 "historical_zoning_only": True},
+    "PLYMOUTH": {"priority": 2, "reason": "Coastal, transit and mixed-use districts",
+                 "status": "October 2023 official inspectional base-map reference; named Town and separate State overlays",
+                 "map_url": plymouth_zoning.MAP, "code_url": plymouth_zoning.CODE,
                  "historical_zoning_only": True},
     "BARNSTABLE": {"priority": 2, "reason": "Downtown Hyannis redevelopment and coastal villages",
                    "status": "Town base zoning and separate resource, well and groundwater overlays",
@@ -743,6 +748,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "PLYMOUTH": (41.75, 42.03, -70.90, -70.49),
     "WESTON": (42.30, 42.43, -71.36, -71.24),
     "BRAINTREE": (42.16, 42.25, -71.055, -70.955),
     "WOBURN": (42.44, 42.54, -71.20, -71.10),
@@ -788,6 +794,14 @@ def weston_street(address):
 
 async def weston_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WESTON")
+
+
+def plymouth_street(address):
+    return _massgis_civic_street(address, "PLYMOUTH")
+
+
+async def plymouth_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "PLYMOUTH")
 
 
 def barnstable_street(address):
@@ -1002,6 +1016,9 @@ async def _massgis_civic_parcel(client, address, city):
         matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
     if city in {"CANTON", "GRAFTON", "NORWOOD", "WEYMOUTH"}:
         matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
+    if city == "PLYMOUTH":
+        matches = [f for f in matches if plymouth_zoning.civic(line)
+                   and plymouth_zoning.civic(f["attributes"].get("SITE_ADDR")) == plymouth_zoning.civic(line)]
     if city == "BEVERLY":
         # The state's separate 28 R Bartlett parcel shares the plain-house
         # ADDR_NUM and FULL_STR fields; don't let it become 28 Bartlett.
@@ -1033,6 +1050,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BEVERLY":
         if not beverly_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
+            return None
+    elif city == "PLYMOUTH":
+        if not plymouth_zoning.parcel_ids({"type":"FEE","parcel_number":lot,"full_number":lot,"loc_id":loc}):
             return None
     elif city == "BARNSTABLE":
         if not barnstable_zoning.parcel_ids({"type":"FEE","parcel_number":lot,"full_number":lot,"loc_id":loc}):
@@ -1352,6 +1372,64 @@ def lowell_adopted_map_change(parcel):
         return None
     return {"adopted_district": district, "adoption_date": "2025-08-12", "council_item": item,
             "ordinance_url": ordinance, "council_vote_url": vote, "map_url": LOWELL + "/7"}
+
+
+async def plymouth_lookup(client, selected, latitude, parcel):
+    town = plymouth_zoning
+    report = {"coverage":coverage("PLYMOUTH"),"zoning":None,"constraints":[],"review":None,
+              "plymouth_map":town.empty_review(),"status":"Exact Plymouth Town parcel or map unavailable"}
+    if not (ids := town.parcel_ids(parcel)):
+        return report
+    lot,_=ids
+    try:
+        response=await client.get(town.PARCEL+"/query",params={
+            "f":"json","where":f"parcels_polygon_MAP_PAR_ID = '{lot}'","outSR":3857,"returnGeometry":"true",
+            "outFields":"parcels_polygon_MAP_PAR_ID,parcels_polygon_POLY_TYPE,CAMA_Street,CAMA_StreetName,CAMA_CondoUnit",
+        },timeout=httpx.Timeout(9,connect=4))
+        response.raise_for_status()
+        data=response.json()
+        rows,sr=data.get("features"),data.get("spatialReference") or {}
+        if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(rows,list)
+                or len(rows)!=1 or sr.get("latestWkid",sr.get("wkid")) not in {3857,102100}):
+            return report
+        attrs=rows[0]["attributes"]
+        if not town.town_match(attrs,parcel):
+            return report
+        local=to_ground(esri_polygon(rows[0]["geometry"]),latitude)
+        if not (selected.is_valid and selected.area>0 and local.is_valid and local.area>0
+                and local.intersection(selected).area>=.98*max(local.area,selected.area)):
+            report["status"]="Plymouth and MassGIS fee parcel boundaries do not reconcile"
+            return report
+        factor=3.280839895*math.cos(math.radians(latitude))
+        envelope=",".join(f"{v/factor:.3f}" for v in selected.buffer(2).bounds)
+        async def query(url,field):
+            features,error=await fetch_layer(client,url,envelope,f"{field},OBJECTID" if field else "OBJECTID",timeout=10,
+                                             envelope=True,require_3857=True,server_limit=False)
+            if error or any(not f.get("geometry",{}).get("rings") for f in features):
+                return None
+            try:
+                return await asyncio.to_thread(overlap_features,features,selected,latitude,
+                                               local_rings_only=True,repair_ring=True)
+            except (GEOSException,ValueError,TypeError,KeyError,AttributeError):
+                return None
+        base,*checks=await asyncio.gather(query(town.SOURCE,"CODE"),
+            *(query(url,"SubDistrict_Name" if key=="smart_growth_subdistricts" else None)
+              for key,(url,_,_) in town.LAYERS.items()))
+        mapped=town.map_review(base,dict(zip(town.LAYERS,checks)),selected)
+    except (httpx.HTTPError,GEOSException,ValueError,TypeError,KeyError,AttributeError):
+        return report
+    report["plymouth_map"]=mapped
+    if district := mapped["district"]:
+        report["status"]="Exact parcel matched a dated Plymouth Town base map"
+        report["zoning"]={"district":district,"source_url":town.SOURCE,"map_feed":"historical_town_polygon",
+            "source_checked_at":datetime.now(timezone.utc).isoformat(),"source_updated_at":town.MAP_DATE,
+            "historical_reference":True,"match_method":"At least 98% selected-parcel polygon coverage",
+            "current_amendments_verified":False,
+            "regulatory_links":[{"name":"Plymouth zoning bylaw","url":town.CODE},{"name":"Town Inspectional map","url":town.MAP}],
+            "snapshot_note":"October 2023 GIS reference only. Current base rules, later map amendments and legal capacity are not verified."}
+    elif mapped["state"]=="split_or_unmatched":
+        report["status"]="A unique district could not be established from the dated Plymouth Town polygons"
+    return report
 
 
 async def barnstable_lookup(client, selected, latitude, parcel):
@@ -1930,6 +2008,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     if city == "DARTMOUTH":
         zone, status, layers = await asyncio.to_thread(dartmouth_zoning.lookup_reference, parcel_geometry, latitude, parcel)
         return {"zoning": zone, "status": status, "constraints": [], "review": None, "dartmouth_layers": layers}
+    if city == "PLYMOUTH":
+        return await plymouth_lookup(client, parcel_geometry, latitude, parcel)
     if city == "BARNSTABLE":
         return await barnstable_lookup(client, parcel_geometry, latitude, parcel)
     if city == "NORWOOD":
@@ -2239,7 +2319,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in {"CONCORD", "GRAFTON"} and not include_model
+    envelope = city in {"CONCORD", "GRAFTON", "PLYMOUTH"} and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)

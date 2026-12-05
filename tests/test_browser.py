@@ -2031,3 +2031,29 @@ def test_barnstable_parcel_flag_conflict_does_not_publish_base(page, app_url):
     expect(z).to_contain_text("The zoning polygon shows DMS; the separate parcel flag is HVB")
     expect(z).not_to_contain_text("Downtown Hyannis adopted rules")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_plymouth_swapped_atlas_label_never_becomes_base_or_yield(page, app_url):
+    import plymouth_zoning as town
+    from municipal_zoning import ATLAS_SOURCE
+    from zoning_feasibility import state_3a_geography
+    state = state_3a_geography({
+        "status": "Mapped Section 3A district intersection", "source_url": ATLAS_SOURCE,
+        "districts": [{"code": "239PH", "name": "Subdistrict 4: Plaza Way", "parcel_overlap_pct": 100}],
+    }, "PLYMOUTH")
+    r = {"ready": False, "parcel_record": {"match": "verified_address", "source": "MassGIS",
+        "parcel_number": "077D-000-010-415", "assessor_site_address": "4 MERCHANTS ROW"},
+        "historical_zoning_reference": {"district_name": "RR", "map_date": "October 31, 2023", "source_url": town.SOURCE},
+        "zoning_feasibility": town.first_pass(town.empty_review(), state)}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=r))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("4 Merchants Row, Plymouth, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("RR on the October 31, 2023 municipal map")
+    expect(panel).to_contain_text("Plymouth Section 3A labels need reconciliation")
+    expect(panel).to_contain_text("Subdistrict 4: Plaza Way")
+    expect(panel).to_contain_text("Subdistrict 4: Pinehills")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
