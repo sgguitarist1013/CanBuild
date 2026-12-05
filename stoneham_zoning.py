@@ -43,7 +43,7 @@ def first_pass(parcel, state):
     if key == ("284_26_2", "F_760887_2995636", "200 FALLON RD"):
         refs.append({
             "title": "200 Fallon Road: earlier overlay and later district are not the same rule",
-            "summary": "The October 2012 signed minutes identify land at this address in the former Fallon residential overlay article. The Town subsequently removed that overlay and created the Fallon Road Mixed Use District in 2022. This history is not proof of the current parcel boundary or approval.",
+            "summary": "The October 2012 published minutes identify land at this address in the former Fallon residential overlay article. The Town subsequently removed that overlay and created the Fallon Road Mixed Use District in 2022. This history is not proof of the current parcel boundary or approval.",
             "source_url": FALLON_HISTORY,
             "links": [{"name": "Town’s State filing describing the 2022 change", "url": ACTION_PLAN}],
         })

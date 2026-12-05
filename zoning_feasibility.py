@@ -27,6 +27,7 @@ import winchester_zoning
 import wakefield_zoning
 import melrose_zoning
 import stoneham_zoning
+import saugus_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -287,7 +288,14 @@ def state_3a_geography(atlas, municipality=None):
         effect = ("The State map records a compliant district. Check the local bylaw and map for permitted uses, "
                   "project standards, and review. This does not establish base zoning or a unit count.")
         rule_url = ATLAS_SOURCE
-        if municipality == "LEXINGTON":
+        if municipality == "SAUGUS":
+            if not (district_key := saugus_zoning.atlas_subdistrict(code, name)):
+                return out
+            if share < 2:
+                intersection = "boundary_or_sliver"
+            effect = "State compliance geography only. Compare the exact Town Article XXIII parcel schedule before applying this subdistrict's rules."
+            rule_url = saugus_zoning.CODE + "#page=146"
+        elif municipality == "LEXINGTON":
             effect = ("Current §7.5 requires the entire lot to be inside the Town overlay, an election to use it, and Planning Board site plan review. "
                       + ("This partial State map overlap does not establish that the entire lot qualifies."
                          if intersection == "part" else "The State map does not establish the local boundary or subdistrict class."))
@@ -356,6 +364,8 @@ def state_3a_geography(atlas, municipality=None):
             effect = ("The State atlas shows the Neighborhood Residence district used for Section 3A compliance. "
                       "It is not the separate Affordable Housing Overlay or a parcel-wide dwelling limit.")
         hits.append({"name": label, "intersection": intersection, "effect": effect, "rule_url": rule_url})
+        if municipality == "SAUGUS":
+            hits[-1]["district_key"] = district_key
     out.update(status="mapped_intersections", mapped_overlays=hits)
     return out
 
@@ -365,7 +375,7 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
                dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None,
-               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None, wakefield_map=None, melrose_map=None):
+               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None, wakefield_map=None, melrose_map=None, saugus_map=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -387,6 +397,13 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         mapped=(wakefield_map if isinstance(wakefield_map,dict) and
                 wakefield_map.get("source_url")==wakefield_zoning.MAP else None)
         return wakefield_zoning.first_pass(mapped,state_layer)
+    if municipality == "SAUGUS":
+        p = premise or {}
+        if not saugus_zoning.exact_fee(p):
+            return None
+        local = (saugus_map if isinstance(saugus_map, dict)
+                 and saugus_map.get("source_url") == saugus_zoning.SOURCE else None)
+        return saugus_zoning.first_pass(zone, local, state_layer, p)
     if municipality == "STONEHAM":
         p = premise or {}
         if not stoneham_zoning.exact_fee(p):

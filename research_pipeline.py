@@ -40,6 +40,7 @@ import waltham_zoning
 import burlington_zoning
 import wakefield_zoning
 import melrose_zoning
+import saugus_zoning
 import weston_zoning
 import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
@@ -320,6 +321,14 @@ def public_report(report):
                                 and marlborough_map.get("state") == "matched"
                                 and marlborough_map.get("district") == zoning.get("district")
                                 and url.geturl() == marlborough_zoning.SOURCE)
+        saugus_map = (report.get("saugus_map") if verified and municipality == "SAUGUS"
+                       and match == "MassGIS address-verified parcel record; not a legal survey"
+                       and saugus_zoning.exact_fee(parcel) else None)
+        saugus_verified = (isinstance(saugus_map, dict)
+                           and saugus_map.get("source_url") == url.geturl() == saugus_zoning.SOURCE
+                           and saugus_map.get("state") == "matched"
+                           and saugus_map.get("district") == zoning.get("district")
+                           and zoning.get("district") in saugus_zoning.NAMES)
         melrose_map = (report.get("melrose_map") if verified and municipality == "MELROSE"
                        and match == "MassGIS address-verified parcel record; not a legal survey"
                        and melrose_zoning.exact_fee(parcel) else None)
@@ -433,6 +442,7 @@ def public_report(report):
                               and wellesley_map.get("district") == zoning.get("district")
                               and url.geturl() == wellesley_zoning.SOURCE)
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
+                and (municipality != "SAUGUS" or saugus_verified)
                 and (municipality != "WELLESLEY" or wellesley_verified)
                 and (municipality != "BEVERLY" or beverly_verified)
                 and (municipality != "FALL RIVER" or fall_river_verified)
@@ -660,7 +670,7 @@ def public_report(report):
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
-                                              quincy_exact=quincy_exact, mvpc_layer=mvpc_layer, burlington_map=burlington_map, salem_map=salem_map, danvers_map=danvers_map, waltham_map=waltham_map, wakefield_map=wakefield_map, melrose_map=melrose_map, plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
+                                              quincy_exact=quincy_exact, mvpc_layer=mvpc_layer, burlington_map=burlington_map, salem_map=salem_map, danvers_map=danvers_map, waltham_map=waltham_map, wakefield_map=wakefield_map, melrose_map=melrose_map, saugus_map=saugus_map, plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
                                               weymouth_exact=weymouth_exact, weymouth_layers=report.get("weymouth_layers"),
                                               dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,

@@ -39,6 +39,7 @@ import winchester_zoning
 import wakefield_zoning
 import melrose_zoning
 import stoneham_zoning
+import saugus_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -307,8 +308,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
+LOCAL_CONNECTORS = {"SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "SAUGUS": {"priority": 2, "reason": "Route 1 business and exact multifamily parcels",
+               "status": "Town parcel-level zoning snapshot; separate Route 1, solar, and State multifamily checks",
+               "map_url": saugus_zoning.MAP, "code_url": saugus_zoning.CODE},
     "STONEHAM": {"priority": 2, "reason": "Fallon Road and North Main multifamily routes",
                  "status": "Exact civic parcels and two State geographies; dated Town PDF link only",
                  "map_url": stoneham_zoning.MAP, "code_url": stoneham_zoning.CODE},
@@ -787,6 +791,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "SAUGUS": (42.425, 42.512, -71.060, -70.970),
     "STONEHAM": (42.445, 42.512, -71.125, -71.055),
     "MELROSE": (42.425, 42.480, -71.095, -71.02),
     "WAKEFIELD": (42.450, 42.555, -71.115, -71.015),
@@ -857,6 +862,14 @@ def wakefield_street(address):
 
 async def wakefield_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WAKEFIELD")
+
+
+def saugus_street(address):
+    return _massgis_civic_street(address, "SAUGUS")
+
+
+async def saugus_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "SAUGUS")
 
 
 def stoneham_street(address):
@@ -1115,6 +1128,11 @@ async def _massgis_civic_parcel(client, address, city):
         return None
     variants = {" ".join(tokens), clean(street)}
     variants.update(" ".join([*tokens[:-1], short]) for short, long in STREET_TYPES.items() if tokens[-1] == long)
+    if city == "SAUGUS" and tokens[0] == "R" and len(tokens) >= 3:
+        # MassGIS uses ADDR_NUM=39, FULL_STR=FOREST ST but SITE_ADDR=39 R FOREST ST.
+        # The narrower exact SITE_ADDR check below still requires the R when requested.
+        variants.add(" ".join(tokens[1:]))
+        variants.update(" ".join([*tokens[1:-1], short]) for short, long in STREET_TYPES.items() if tokens[-1] == long)
     if city == "BURLINGTON":
         if not (key := burlington_zoning.civic_key(line)):
             return None
@@ -1159,6 +1177,10 @@ async def _massgis_civic_parcel(client, address, city):
         matches = [f for f in fee if key and f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and quincy_zoning.civic(f["attributes"].get("SITE_ADDR")) == key]
+    elif city == "SAUGUS":
+        matches = [f for f in fee if f["attributes"].get("CITY") == city
+                   and str(f["attributes"].get("ADDR_NUM")) == number
+                   and braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     elif city == "MEDWAY":
         matches = [f for f in fee if f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
@@ -1264,6 +1286,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BURLINGTON":
         if not burlington_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "SAUGUS":
+        if not saugus_zoning.parcel_ids(lot, loc):
             return None
     elif city == "MELROSE":
         if not melrose_zoning.parcel_ids(lot, loc):
@@ -2302,6 +2327,20 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "SAUGUS":
+        r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
+             "status": "No unique Town zoning polygon supported"}
+        if saugus_zoning.exact_fee(parcel):
+            try:
+                r["saugus_map"] = await asyncio.to_thread(saugus_zoning.screen, parcel_geometry, latitude)
+            except (OSError, GEOSException, ValueError, TypeError, KeyError):
+                return r
+            if district := r["saugus_map"]["district"]:
+                r["zoning"] = {"district": district, "source_url": saugus_zoning.SOURCE,
+                               "map_feed": "town_axisgis_snapshot", "source_updated_at": saugus_zoning.VINTAGE,
+                               "match_method": "At least 98% selected-parcel polygon coverage",
+                               "snapshot_note": "Town GIS snapshot; adopted boundaries, later amendments and project approval are not established."}
+        return r
     if city == "MELROSE":
         r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
              "status": "Current Melrose base district unverified"}
@@ -2686,7 +2725,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
@@ -2713,7 +2752,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
         date = attrs.get("DATE_")
         result["districts"].append({
             "code": code, "name": " ".join((attrs.get("ZONENAM") or code).split()),
-            "parcel_overlap_pct": round(100 * share, 1),
+            "parcel_overlap_pct": round(min(100, 100 * share), 4) if city == "SAUGUS" else round(100 * share, 1),
             "municipal_submission_date": datetime.fromtimestamp(date / 1000, timezone.utc).date().isoformat() if date else None,
         })
         if include_model:

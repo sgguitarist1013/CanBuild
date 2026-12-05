@@ -2284,3 +2284,23 @@ def test_stoneham_state_route_does_not_publish_proposed_base_or_finance(page, ap
     expect(panel).to_contain_text("North Main checks before underwriting")
     expect(panel).to_contain_text("eight or more dwellings")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_saugus_does_not_promote_state_only_overlay_to_entitlement(page, app_url):
+    import saugus_zoning as town
+    state = {"name":"State Section 3A multifamily map","source_url":town.STATE,
+             "status":"mapped_intersections","mapped_overlays":[
+                 {"name":"MBTA Communities Multi-family Overlay District - C",
+                  "district_key":"C","intersection":"most_or_all","effect":"State geography only."}]}
+    r = {"ready":False,"parcel_record":{"match":"verified_address","source":"MassGIS",
+                                        "parcel_number":"010.D-0002-0016.0"},
+         "zoning_feasibility":town.first_pass({},None,state,{"parcel_number":"010.D-0002-0016.0"})}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=r))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("834 Broadway, Saugus, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("not in the published parcel schedule")
+    expect(panel).to_contain_text("Whole-site dimensions are withheld")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
