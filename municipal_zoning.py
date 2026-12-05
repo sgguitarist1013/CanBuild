@@ -30,6 +30,7 @@ import canton_zoning
 import norwood_zoning
 import barnstable_zoning
 import plymouth_zoning
+import quincy_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -297,7 +298,7 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
     "BRAINTREE": {"priority": 2, "reason": "Red Line, Greenbush and village redevelopment",
                   "status": "Town base map and separate multifamily, village, planned development, watershed and billboard layers",
@@ -319,6 +320,10 @@ REGISTRY = {
                  "status": "Dated March 2022 official Town map; separate State and exact-case evidence",
                  "map_url": weymouth_zoning.MAP_URL, "code_url": weymouth_zoning.CODE_URL,
                  "historical_zoning_only": True},
+    "QUINCY": {"priority": 2, "reason": "Rapid-transit infill and mixed-use redevelopment",
+               "status": "June 2014 City base-map reference; separate City amendment and State multifamily evidence",
+               "map_url": quincy_zoning.MAP_URL, "code_url": quincy_zoning.CODE_URL,
+               "historical_zoning_only": True},
     "PLYMOUTH": {"priority": 2, "reason": "Coastal, transit and mixed-use districts",
                  "status": "October 2023 official inspectional base-map reference; named Town and separate State overlays",
                  "map_url": plymouth_zoning.MAP, "code_url": plymouth_zoning.CODE,
@@ -748,6 +753,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "QUINCY": (42.19, 42.34, -71.10, -70.91),
     "PLYMOUTH": (41.75, 42.03, -70.90, -70.49),
     "WESTON": (42.30, 42.43, -71.36, -71.24),
     "BRAINTREE": (42.16, 42.25, -71.055, -70.955),
@@ -794,6 +800,14 @@ def weston_street(address):
 
 async def weston_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WESTON")
+
+
+def quincy_street(address):
+    return _massgis_civic_street(address, "QUINCY")
+
+
+async def quincy_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "QUINCY")
 
 
 def plymouth_street(address):
@@ -984,6 +998,10 @@ async def _massgis_civic_parcel(client, address, city):
         return None
     variants = {" ".join(tokens), clean(street)}
     variants.update(" ".join([*tokens[:-1], short]) for short, long in STREET_TYPES.items() if tokens[-1] == long)
+    if city == "QUINCY" and len(tokens) >= 3 and tokens[-1] in {"EXT", "EXTENSION"}:
+        long = STREET_TYPES.get(tokens[-2], tokens[-2])
+        for short in {long} | {s for s, t in STREET_TYPES.items() if long == t}:
+            variants.update(" ".join([*tokens[:-2], short, tail]) for tail in ("EXT", "EXTENSION"))
     if city == "FALL RIVER" and tokens == ["NORTH", "EASTERN", "AVENUE"]:
         variants.add("NO EASTERN AVE")
     if city == "BARNSTABLE":
@@ -1008,6 +1026,11 @@ async def _massgis_civic_parcel(client, address, city):
     fee = [f for f in features if f["attributes"].get("POLY_TYPE") == "FEE"]
     if city == "BARNSTABLE":
         matches = [f for f in fee if barnstable_zoning.state_match(f["attributes"], address)]
+    elif city == "QUINCY":
+        key = quincy_zoning.civic(line)
+        matches = [f for f in fee if key and f["attributes"].get("CITY") == city
+                   and str(f["attributes"].get("ADDR_NUM")) == number
+                   and quincy_zoning.civic(f["attributes"].get("SITE_ADDR")) == key]
     elif city == "MEDWAY":
         matches = [f for f in fee if f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
@@ -1050,6 +1073,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BEVERLY":
         if not beverly_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
+            return None
+    elif city == "QUINCY":
+        if not quincy_zoning.parcel_ids(lot, loc):
             return None
     elif city == "PLYMOUTH":
         if not plymouth_zoning.parcel_ids({"type":"FEE","parcel_number":lot,"full_number":lot,"loc_id":loc}):
@@ -2008,6 +2034,9 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     if city == "DARTMOUTH":
         zone, status, layers = await asyncio.to_thread(dartmouth_zoning.lookup_reference, parcel_geometry, latitude, parcel)
         return {"zoning": zone, "status": status, "constraints": [], "review": None, "dartmouth_layers": layers}
+    if city == "QUINCY":
+        zone, status, layers = await asyncio.to_thread(quincy_zoning.lookup_snapshot, parcel_geometry, latitude, parcel)
+        return {"coverage": coverage(city), "zoning": zone, "status": status, "constraints": layers, "review": None}
     if city == "PLYMOUTH":
         return await plymouth_lookup(client, parcel_geometry, latitude, parcel)
     if city == "BARNSTABLE":
@@ -2286,8 +2315,8 @@ def atlas_intersections(rows, parcel, latitude, city, *, envelope=False):
                 or not isinstance(attrs.get("ZONENAM"), (str, type(None)))):
             raise ValueError("Unexpected State district attributes")
         geometry = row.get("geometry")
-        if (city, code) == ("SOMERVILLE", "274NR"):
-            # This published dissolved NR feature contains a self-touching ring.
+        if (city, code) in {("SOMERVILLE", "274NR"), ("QUINCY", "243WQZD")}:
+            # The reviewed dissolved NR and West Quincy features have self-touching rings.
             # Limit reconstruction to parcel-relevant rings, and use the existing
             # area-preserving Polygon-only repair. Do not repair unknown districts.
             scale = 3.280839895 * math.cos(math.radians(latitude))
@@ -2319,7 +2348,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in {"CONCORD", "GRAFTON", "PLYMOUTH"} and not include_model
+    envelope = city in {"CONCORD", "GRAFTON", "PLYMOUTH", "QUINCY"} and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)

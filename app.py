@@ -39,7 +39,7 @@ import permit_research
 configure_monitoring()
 
 ROOT=Path(__file__).parent
-VERSION = "0.16.30"
+VERSION = "0.16.31"
 PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
 PROPERTY_ASSESSOR_SALES_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
@@ -341,6 +341,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Weston", municipal_zoning.weston_street, municipal_zoning.weston_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Quincy", municipal_zoning.quincy_street, municipal_zoning.quincy_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Plymouth", municipal_zoning.plymouth_street, municipal_zoning.plymouth_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Barnstable", municipal_zoning.barnstable_street, municipal_zoning.barnstable_parcel,
@@ -465,7 +467,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             try:
                 # These municipality-specific checks require one exact FEE address;
                 # the general geocoded resolver can choose between duplicate parcels.
-                if not geocoded or fallback_town == "Plymouth" or parts.get("city","").upper() in {"PLYMOUTH", "BARNSTABLE", "BOSTON", "BRAINTREE", "CANTON", "DARTMOUTH", "DEDHAM", "FALL RIVER", "GRAFTON", "NORWOOD", "WEYMOUTH", "WOBURN"}:
+                if not geocoded or fallback_town in {"Plymouth", "Quincy"} or parts.get("city","").upper() in {"QUINCY", "PLYMOUTH", "BARNSTABLE", "BOSTON", "BRAINTREE", "CANTON", "DARTMOUTH", "DEDHAM", "FALL RIVER", "GRAFTON", "NORWOOD", "WEYMOUTH", "WOBURN"}:
                     parcel, building, polygon = None, None, None
                 else:
                     parcel, building, polygon = await resolve_parcel(client,lon,lat,parts,result["warnings"],address)

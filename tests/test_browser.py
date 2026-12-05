@@ -2057,3 +2057,21 @@ def test_plymouth_swapped_atlas_label_never_becomes_base_or_yield(page, app_url)
     expect(panel).to_contain_text("Subdistrict 4: Plaza Way")
     expect(panel).to_contain_text("Subdistrict 4: Pinehills")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_quincy_shows_exact_later_vote_without_current_zoning(page, app_url):
+    import quincy_zoning as town
+    parcel = {"match": "verified_address", "source": "MassGIS", "type": "FEE", "parcel_number": "5077-6-",
+              "full_number": "5077-6-", "loc_id": "F_789017_2920164", "assessor_site_address": "954 HANCOCK ST"}
+    data = {"ready": False, "parcel_record": parcel,
+            "zoning_feasibility": town.first_pass(parcel, None, None, None)}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=data))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("954 Hancock St, Quincy, MA")
+    page.get_by_role("button", name="Explore property").click()
+    z = page.locator("#partialZoningFeasibility")
+    expect(z).to_contain_text("Council Order 2024-041")
+    expect(z).to_contain_text("move it to Open Space")
+    expect(z).to_contain_text("Base district: Not verified")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
