@@ -2456,3 +2456,30 @@ def test_nahant_partial_atlas_keeps_district_standards_separate(page, app_url):
     expect(panel).to_contain_text("84-unit district-wide total")
     expect(panel).to_contain_text("FEMA special flood hazard areas")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_ipswich_estes_model_exclusion_is_not_removed_from_local_overlay(page, app_url):
+    import essex_flood
+    import ipswich_zoning as t
+    import zoning_feasibility as z
+    from shapely.geometry import box
+    p={"type":"FEE","parcel_number":"42A 186 0","full_number":"42A 186 0",
+       "loc_id":"F_834028_3072629","assessor_site_address":"6 ESTES ST"}
+    s=z.state_3a_geography({"source_url":z.ATLAS_SOURCE,"status":"Mapped Section 3A district intersection",
+                            "districts":[{"code":"144MOD1","name":"MOD-1","parcel_overlap_pct":99.1481}]},"IPSWICH")
+    flood=essex_flood.flood_result(box(0,0,10,10),
+        [{"geometry":box(0,0,6.4,10),"attributes":{"DFIRM_ID":"25009C","SFHA_TF":"T","FLD_ZONE":"AE"}}],
+        False,lambda x:x,scope=t.FLOOD_SCOPE,rule_url=t.FLOOD+"#page=3")
+    result={"ready":False,"parcel_record":{**p,"match":"verified_address","source":"MassGIS"},
+            "zoning_feasibility":t.first_pass(p,s,flood)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=result))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("6 Estes St, Ipswich, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("6 Estes: excluded from the State capacity model")
+    expect(panel).to_contain_text("neither a local rezoning nor a permit decision")
+    expect(panel).to_contain_text("FEMA Zone AE")
+    expect(panel).to_contain_text("Affordability: verify the seven-unit boundary")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

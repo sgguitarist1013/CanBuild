@@ -41,6 +41,7 @@ import burlington_zoning
 import wakefield_zoning
 import middleton_zoning
 import nahant_zoning
+import ipswich_zoning
 import melrose_zoning
 import saugus_zoning
 import lynn_zoning
@@ -354,6 +355,8 @@ def public_report(report):
         melrose_map = (report.get("melrose_map") if verified and municipality == "MELROSE"
                        and match == "MassGIS address-verified parcel record; not a legal survey"
                        and melrose_zoning.exact_fee(parcel) else None)
+        ipswich_coastal = (report.get("ipswich_coastal") if verified and municipality == "IPSWICH"
+                           and ipswich_zoning.exact_fee(parcel) else None)
         nahant_coastal = (report.get("nahant_coastal") if verified and municipality == "NAHANT"
                           and nahant_zoning.exact_fee(parcel) else None)
         middleton_map = (report.get("middleton_map") if verified and municipality == "MIDDLETON"
@@ -483,7 +486,7 @@ def public_report(report):
                 and (municipality != "CANTON" or canton_verified)
                 and (municipality != "BRAINTREE" or braintree_verified)
                 and municipality not in mvpc_zoning.TOWNS
-                and municipality not in {"NAHANT", "MIDDLETON", "MARBLEHEAD", "PEABODY", "LYNNFIELD", "STONEHAM", "MELROSE", "WAKEFIELD", "QUINCY", "PLYMOUTH", "CONCORD", "DARTMOUTH", "DEDHAM", "GRAFTON", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON", "WEYMOUTH"}
+                and municipality not in {"IPSWICH", "NAHANT", "MIDDLETON", "MARBLEHEAD", "PEABODY", "LYNNFIELD", "STONEHAM", "MELROSE", "WAKEFIELD", "QUINCY", "PLYMOUTH", "CONCORD", "DARTMOUTH", "DEDHAM", "GRAFTON", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON", "WEYMOUTH"}
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
                 and not (local_amendment and zoning["district"] != local_amendment["adopted_district"])
@@ -699,7 +702,7 @@ def public_report(report):
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
-                                              quincy_exact=quincy_exact, mvpc_layer=mvpc_layer, burlington_map=burlington_map, salem_map=salem_map, danvers_map=danvers_map, waltham_map=waltham_map, wakefield_map=wakefield_map, melrose_map=melrose_map, saugus_map=saugus_map, lynn_map=lynn_map, lynnfield_map=lynnfield_map, swampscott_map=swampscott_map, middleton_map=middleton_map, nahant_coastal=nahant_coastal, plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
+                                              quincy_exact=quincy_exact, mvpc_layer=mvpc_layer, burlington_map=burlington_map, salem_map=salem_map, danvers_map=danvers_map, waltham_map=waltham_map, wakefield_map=wakefield_map, melrose_map=melrose_map, saugus_map=saugus_map, lynn_map=lynn_map, lynnfield_map=lynnfield_map, swampscott_map=swampscott_map, middleton_map=middleton_map, nahant_coastal=nahant_coastal, ipswich_coastal=ipswich_coastal, plymouth_map=plymouth_map, barnstable_map=barnstable_map, norwood_map=norwood_map, canton_map=canton_map,
                                               weymouth_exact=weymouth_exact, weymouth_layers=report.get("weymouth_layers"),
                                               dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,
