@@ -1901,3 +1901,30 @@ def test_dedham_town_case_does_not_disappear_after_state_atlas_miss(page, app_ur
     expect(panel).to_contain_text("No State match does not override the Town record")
     expect(panel.locator(f'a[href="{d.QUABISH_ZBA}"]').first).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_woburn_shows_proposal_separate_from_six_acre_compliance_scope(page, app_url):
+    import woburn_zoning as w
+    from research_pipeline import public_report
+
+    payload = public_report({
+        "address": "100 ATLANTIC AVE", "municipality_match": {"municipality": "Woburn"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"type": "FEE", "parcel_number": "100107", "full_number": "100107",
+                   "loc_id": "F_752185_3013960", "assessor_site_address": "100 ATLANTIC AVE"},
+        "zoning": {"district": "I-P2", "source_url": w.SOURCE, "match_method": "At least 98% selected-parcel polygon coverage"},
+        "woburn_map": {"source_url": w.SOURCE, "state": "matched", "district": "I-P2", "fee_matched": True,
+                       "overlays": {"MBTAOD": .9982, "CWCOD": 1}, "groundwater": {}},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("100 Atlantic Ave, Woburn, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: I-P2")
+    expect(panel).to_contain_text("State model limited to six acres")
+    expect(panel).to_contain_text("The 595 rentals and about 10,000 sq ft of retail are the developer's proposal")
+    expect(panel).to_contain_text("15% deed-restricted affordable units")
+    expect(panel.locator(f'a[href="{w.ATLANTIC_PROJECT}"]').first).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
