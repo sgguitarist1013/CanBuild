@@ -20,6 +20,7 @@ import marlborough_zoning
 import medford_zoning
 import medway_zoning
 import dartmouth_zoning
+import weymouth_zoning
 import dedham_zoning
 import fall_river_zoning
 import woburn_zoning
@@ -291,7 +292,7 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
     "BRAINTREE": {"priority": 2, "reason": "Red Line, Greenbush and village redevelopment",
                   "status": "Town base map and separate multifamily, village, planned development, watershed and billboard layers",
@@ -309,6 +310,10 @@ REGISTRY = {
                "status": "Town base-map reference through October 15, 2026; later changes and local overlays unverified",
                "map_url": weston_zoning.MAP_URL, "code_url": weston_zoning.CODE_URL,
                "historical_zoning_only": True},
+    "WEYMOUTH": {"priority": 2, "reason": "Jackson Square and Southfield development",
+                 "status": "Dated March 2022 official Town map; separate State and exact-case evidence",
+                 "map_url": weymouth_zoning.MAP_URL, "code_url": weymouth_zoning.CODE_URL,
+                 "historical_zoning_only": True},
     "DARTMOUTH": {"priority": 2, "reason": "40R, waterfront and mixed-use corridor development",
                  "status": "Dated June 2023 official Town map corroborated by MassGIS; four State overlay references",
                  "map_url": dartmouth_zoning.MAP_URL, "code_url": dartmouth_zoning.CODE_URL,
@@ -726,6 +731,7 @@ _EXACT_CIVIC_BOUNDS = {
     "WOBURN": (42.44, 42.54, -71.20, -71.10),
     "FALL RIVER": (41.63, 41.86, -71.23, -71.00),
     "DEDHAM": (42.20, 42.31, -71.22, -71.13),
+    "WEYMOUTH": (42.13, 42.265, -70.99, -70.91),
     "DARTMOUTH": (41.49, 41.75, -71.11, -70.88),
     "MEDWAY": (42.10, 42.22, -71.51, -71.34),
     "MEDFORD": (42.38, 42.45, -71.18, -71.06),
@@ -785,6 +791,14 @@ def fall_river_street(address):
 
 async def fall_river_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "FALL RIVER")
+
+
+def weymouth_street(address):
+    return _massgis_civic_street(address, "WEYMOUTH")
+
+
+async def weymouth_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "WEYMOUTH")
 
 
 def dartmouth_street(address):
@@ -927,6 +941,8 @@ async def _massgis_civic_parcel(client, address, city):
                    and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     else:
         matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
+    if city == "WEYMOUTH":
+        matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     if city == "BEVERLY":
         # The state's separate 28 R Bartlett parcel shares the plain-house
         # ADDR_NUM and FULL_STR fields; don't let it become 28 Bartlett.
@@ -979,6 +995,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "NATICK":
         if not natick_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "WEYMOUTH":
+        if not weymouth_zoning.parcel_ids(lot, loc):
             return None
     elif city == "DARTMOUTH":
         if not dartmouth_zoning.parcel_ids(lot, loc):
@@ -1645,6 +1664,9 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "WEYMOUTH":
+        zone, status, layers = await asyncio.to_thread(weymouth_zoning.lookup_reference, parcel_geometry, latitude, parcel)
+        return {"zoning": zone, "status": status, "constraints": [], "review": None, "weymouth_layers": layers}
     if city == "DARTMOUTH":
         zone, status, layers = await asyncio.to_thread(dartmouth_zoning.lookup_reference, parcel_geometry, latitude, parcel)
         return {"zoning": zone, "status": status, "constraints": [], "review": None, "dartmouth_layers": layers}

@@ -8,6 +8,7 @@ import marlborough_zoning
 import medford_zoning
 import medway_zoning
 import dartmouth_zoning
+import weymouth_zoning
 import dedham_zoning
 import fall_river_zoning
 import woburn_zoning
@@ -289,7 +290,8 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                malden_overlay=None, framingham_amendment=None, marlborough_map=None,
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
-               dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None):
+               dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None,
+               weymouth_exact=False, weymouth_layers=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -335,6 +337,8 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         if approved := weston_zoning.overlay_evidence(atlas, state_layer, premise or {}):
             screen["weston_overlay_approval"] = approved
         return screen
+    if municipality == "WEYMOUTH" and weymouth_exact:
+        return weymouth_zoning.first_pass(state_layer, atlas, weymouth_layers, premise or {})
     if municipality == "DARTMOUTH" and dartmouth_exact:
         return dartmouth_zoning.first_pass(state_layer, dartmouth_layers, premise or {})
     if municipality == "MEDWAY" and medway_exact:

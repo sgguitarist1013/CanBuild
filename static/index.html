@@ -1070,6 +1070,10 @@ function renderPartial(report) {
       zoningItem('Adopted change','The City Council adopted a '+amendment.adopted_district+' district extension for this parcel on '+amendment.adoption_date+'.',amendment.ordinance_url);
       zoningItem('City Council record','See item '+amendment.council_item+' in the meeting minutes.',amendment.council_vote_url);
     }else zoningItem('Base district','Not verified. Overlay maps do not identify the base district.');
+    for(const ref of zoningScreen.weymouth_references||[]){
+      zoningItem(ref.title,ref.summary,ref.source_url);
+      for(const link of ref.links||[])zoningItem(link.name,'Read the official source.',link.url);
+    }
     const dartmouthAgenda=zoningScreen.dartmouth_agenda_reference;
     if(dartmouthAgenda){
       zoningItem(dartmouthAgenda.title,dartmouthAgenda.summary,dartmouthAgenda.source_url);

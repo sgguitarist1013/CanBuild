@@ -39,7 +39,7 @@ import permit_research
 configure_monitoring()
 
 ROOT=Path(__file__).parent
-VERSION = "0.16.24"
+VERSION = "0.16.25"
 PROPERTY_ZONING_RESEARCH_WAIT_SECONDS = 2.5
 PROPERTY_ASSESSOR_SALES_WAIT_SECONDS = 2.5
 app=FastAPI(title="PlotDocket Massachusetts",version=VERSION)
@@ -347,6 +347,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Fall River", municipal_zoning.fall_river_street, municipal_zoning.fall_river_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
+                ("Weymouth", municipal_zoning.weymouth_street, municipal_zoning.weymouth_parcel,
+                 "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Dartmouth", municipal_zoning.dartmouth_street, municipal_zoning.dartmouth_parcel,
                  "MassGIS address-verified parcel record; not a legal survey", municipal_zoning.MASSGIS_EXACT_ADDRESS),
                 ("Medway", municipal_zoning.medway_street, municipal_zoning.medway_parcel,
@@ -453,7 +455,7 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             try:
                 # These municipality-specific checks require one exact FEE address;
                 # the general geocoded resolver can choose between duplicate parcels.
-                if not geocoded or parts.get("city","").upper() in {"BOSTON", "BRAINTREE", "DARTMOUTH", "DEDHAM", "FALL RIVER", "WOBURN"}:
+                if not geocoded or parts.get("city","").upper() in {"BOSTON", "BRAINTREE", "DARTMOUTH", "DEDHAM", "FALL RIVER", "WEYMOUTH", "WOBURN"}:
                     parcel, building, polygon = None, None, None
                 else:
                     parcel, building, polygon = await resolve_parcel(client,lon,lat,parts,result["warnings"],address)
@@ -626,6 +628,8 @@ async def property_lookup(address:str=Query(min_length=5,max_length=240), boston
             except (httpx.HTTPError,ValueError,TypeError):
                 local={'zoning':None,'constraints':[],'review':None,'status':'Municipal spatial response could not be validated'}
             result['zoning']=local['zoning'];result['constraints']=local['constraints'];result['zoning_review']=local['review']
+            if local.get('weymouth_layers'):
+                result['weymouth_layers'] = local['weymouth_layers']
             if local.get('dartmouth_layers'):
                 result['dartmouth_layers'] = local['dartmouth_layers']
             if local.get('braintree_map'):
