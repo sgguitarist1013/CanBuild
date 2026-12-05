@@ -26,6 +26,7 @@ import fall_river_zoning
 import woburn_zoning
 import braintree_zoning
 import canton_zoning
+import norwood_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -293,7 +294,7 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
     "BRAINTREE": {"priority": 2, "reason": "Red Line, Greenbush and village redevelopment",
                   "status": "Town base map and separate multifamily, village, planned development, watershed and billboard layers",
@@ -315,6 +316,9 @@ REGISTRY = {
                  "status": "Dated March 2022 official Town map; separate State and exact-case evidence",
                  "map_url": weymouth_zoning.MAP_URL, "code_url": weymouth_zoning.CODE_URL,
                  "historical_zoning_only": True},
+    "NORWOOD": {"priority": 2, "reason": "Three commuter-rail districts, 40R and industrial reuse",
+                "status": "Town base maps, named overlays and separate State geography",
+                "map_url": norwood_zoning.MAP, "code_url": norwood_zoning.CODE},
     "CANTON": {"priority": 2, "reason": "Canton Junction transit and historic industrial redevelopment",
                "status": "Town base zoning and four named Town overlays; separate State geography",
                "map_url": canton_zoning.MAP, "code_url": canton_zoning.CODE},
@@ -735,6 +739,7 @@ _EXACT_CIVIC_BOUNDS = {
     "WOBURN": (42.44, 42.54, -71.20, -71.10),
     "FALL RIVER": (41.63, 41.86, -71.23, -71.00),
     "DEDHAM": (42.20, 42.31, -71.22, -71.13),
+    "NORWOOD": (42.12, 42.24, -71.25, -71.15),
     "CANTON": (42.10, 42.24, -71.18, -71.05),
     "WEYMOUTH": (42.13, 42.265, -70.99, -70.91),
     "DARTMOUTH": (41.49, 41.75, -71.11, -70.88),
@@ -772,6 +777,14 @@ def weston_street(address):
 
 async def weston_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WESTON")
+
+
+def norwood_street(address):
+    return _massgis_civic_street(address, "NORWOOD")
+
+
+async def norwood_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "NORWOOD")
 
 
 def canton_street(address):
@@ -954,7 +967,7 @@ async def _massgis_civic_parcel(client, address, city):
                    and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     else:
         matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
-    if city in {"CANTON", "WEYMOUTH"}:
+    if city in {"CANTON", "NORWOOD", "WEYMOUTH"}:
         matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     if city == "BEVERLY":
         # The state's separate 28 R Bartlett parcel shares the plain-house
@@ -987,6 +1000,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BEVERLY":
         if not beverly_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
+            return None
+    elif city == "NORWOOD":
+        if not norwood_zoning.parcel_ids({"type":"FEE","parcel_number":lot,"full_number":lot,"loc_id":loc}):
             return None
     elif city == "CANTON":
         if not canton_zoning.parcel_ids({"type": "FEE", "parcel_number": lot, "full_number": lot, "loc_id": loc}):
@@ -1294,6 +1310,73 @@ def lowell_adopted_map_change(parcel):
         return None
     return {"adopted_district": district, "adoption_date": "2025-08-12", "council_item": item,
             "ordinance_url": ordinance, "council_vote_url": vote, "map_url": LOWELL + "/7"}
+
+
+async def norwood_lookup(client, selected, latitude, parcel):
+    """Cross-check the official civic record and both Town fee-geometry sources."""
+    town = norwood_zoning
+    report = {"coverage": coverage("NORWOOD"), "zoning": None, "constraints": [], "review": None,
+              "norwood_map": town.empty_review(), "status": "Exact Norwood Town parcel or map unavailable"}
+    if not (ids := town.parcel_ids(parcel)):
+        return report
+    lot, loc = ids
+
+    async def row(url, where, fields):
+        response = await client.get(url + "/query", params={
+            "f": "json", "where": where, "outFields": fields, "returnGeometry": "true", "outSR": 3857,
+        }, timeout=httpx.Timeout(9, connect=4))
+        response.raise_for_status()
+        data = response.json()
+        rows, sr = data.get("features"), data.get("spatialReference") or {}
+        if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(rows, list)
+                or len(rows) != 1 or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}):
+            return None
+        return rows[0]
+
+    try:
+        fee_row, address_row = await asyncio.gather(
+            row(town.PARCEL, f"MA_Loc_ID = '{loc}' AND Type = 'PARCEL'",
+                "MA_Map_Par_ID,MA_Loc_ID,Full_Num,Parcel_Num,Type"),
+            row(town.ADDRESS, f"GisFullNumber = '{loc}'", "PropertyAddress,GisFullNumber,ParcelNumber"),
+        )
+        if fee_row is None or address_row is None:
+            return report
+        f,a = fee_row["attributes"],address_row["attributes"]
+        parcel_label = f.get("Parcel_Num")
+        if ((f.get("MA_Loc_ID"),f.get("Full_Num"),f.get("Type"),a.get("GisFullNumber")) != (loc,loc,"PARCEL",loc)
+                or town.town_id(f.get("MA_Map_Par_ID")) != lot or not parcel_label
+                or a.get("ParcelNumber") != parcel_label
+                or not town.same_civic(a.get("PropertyAddress"),parcel.get("assessor_site_address"))):
+            return report
+        if not selected.is_valid or selected.area <= 0:
+            return report
+        for r in (fee_row,address_row):
+            town_geom = to_ground(esri_polygon(r["geometry"]),latitude)
+            if not (town_geom.is_valid and town_geom.area > 0
+                    and town_geom.intersection(selected).area >= .98 * max(town_geom.area,selected.area)):
+                report["status"] = "Norwood and MassGIS fee parcel boundaries do not reconcile"
+                return report
+        factor = 3.280839895 * math.cos(math.radians(latitude))
+        envelope = ",".join(f"{v / factor:.3f}" for v in selected.buffer(2).bounds)
+        features,error = await fetch_layer(client,town.SOURCE,envelope,"Name,Type,OBJECTID",timeout=9,
+                                           envelope=True,require_3857=True)
+        rows = None if error or any(not f.get("geometry",{}).get("rings") for f in features) else await asyncio.to_thread(
+            overlap_features,features,selected,latitude,local_rings_only=True,repair_ring=True)
+        mapped = town.map_review(rows,selected)
+    except (httpx.HTTPError,GEOSException,ValueError,TypeError,KeyError,AttributeError):
+        return report
+    report["norwood_map"] = mapped
+    if district := mapped["district"]:
+        report["status"] = "Norwood Town base zoning polygon matches the selected parcel"
+        report["zoning"] = {"district":district,"source_url":town.SOURCE,
+            "source_checked_at":datetime.now(timezone.utc).isoformat(),
+            "match_method":"At least 98% selected-parcel polygon coverage", "map_feed":"town_base_polygon",
+            "current_amendments_verified":False,
+            "regulatory_links":[{"name":"Norwood zoning districts","url":town.CODE}],
+            "snapshot_note":"Town GIS topology shows a single base code. Adopted amendments and exact project rules remain separate."}
+    elif mapped["state"] == "split_or_unmatched":
+        report["status"] = "A unique base district could not be established from Norwood Town polygons"
+    return report
 
 
 async def canton_lookup(client, selected, latitude, parcel):
@@ -1747,6 +1830,8 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     if city == "DARTMOUTH":
         zone, status, layers = await asyncio.to_thread(dartmouth_zoning.lookup_reference, parcel_geometry, latitude, parcel)
         return {"zoning": zone, "status": status, "constraints": [], "review": None, "dartmouth_layers": layers}
+    if city == "NORWOOD":
+        return await norwood_lookup(client, parcel_geometry, latitude, parcel)
     if city == "CANTON":
         return await canton_lookup(client, parcel_geometry, latitude, parcel)
     if city == "BRAINTREE":

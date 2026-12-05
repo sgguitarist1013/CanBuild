@@ -1978,3 +1978,21 @@ def test_canton_partial_overlay_keeps_parcel_wide_rules_withheld(page, app_url):
     expect(panel).to_contain_text("Do not assume the full parcel qualifies")
     expect(panel).not_to_contain_text("Canton Junction multifamily screen")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_norwood_space_center_overlay_does_not_fill_base_district(page, app_url):
+    import norwood_zoning as town
+    r = {"ready":False,"parcel_record":{"match":"verified_address","parcel_number":"10_4G_32",
+            "assessor_site_address":"83 MORSE STREET","source":"MassGIS"},
+         "zoning_feasibility":town.first_pass({},{"source_url":town.SOURCE,"state":"split_or_unmatched",
+             "district":None,"fee_matched":True,"overlays":{"SPCO":.98727}},None,None)}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=r))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("83 Morse St, Norwood, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("Space Center overlay is not underlying zoning")
+    expect(panel).not_to_contain_text("multifamily screen")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
