@@ -32,6 +32,7 @@ import lynn_zoning
 import lynnfield_zoning
 import peabody_zoning
 import marblehead_zoning
+import middleton_zoning
 import swampscott_zoning
 import burlington_zoning
 import weston_zoning
@@ -418,7 +419,7 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
                dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None,
-               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None, wakefield_map=None, melrose_map=None, saugus_map=None, lynn_map=None, lynnfield_map=None, swampscott_map=None):
+               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None, wakefield_map=None, melrose_map=None, saugus_map=None, lynn_map=None, lynnfield_map=None, swampscott_map=None, middleton_map=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -446,6 +447,8 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         local=(swampscott_map if isinstance(swampscott_map,dict)
                and swampscott_map.get("source_url")==swampscott_zoning.SOURCE else None)
         return swampscott_zoning.first_pass(zone,local,state_layer,premise)
+    if municipality == "MIDDLETON":
+        return middleton_zoning.first_pass(premise or {},middleton_map,state_layer)
     if municipality == "MARBLEHEAD":
         return marblehead_zoning.first_pass(premise or {}, state_layer)
     if municipality == "PEABODY":

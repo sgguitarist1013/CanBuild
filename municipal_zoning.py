@@ -44,6 +44,7 @@ import lynn_zoning
 import lynnfield_zoning
 import peabody_zoning
 import marblehead_zoning
+import middleton_zoning
 import swampscott_zoning
 import burlington_zoning
 import weston_zoning
@@ -300,8 +301,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"SWAMPSCOTT", "LYNNFIELD", "LYNN", "SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
+LOCAL_CONNECTORS = {"MIDDLETON", "SWAMPSCOTT", "LYNNFIELD", "LYNN", "SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "MIDDLETON": {"priority": 2, "reason": "Historical base and distinct watershed, wellhead and flood layers",
+                  "historical_zoning_only": True, "status": "Dated Town base map reference; independent live State and FEMA layers",
+                  "map_url": middleton_zoning.MAP, "code_url": middleton_zoning.CODE},
     "MARBLEHEAD": {"priority": 2, "reason": "Adopted Tedesco and Broughton Road multifamily overlay",
                    "status": "State geography and separate adopted Town overlay standards; conventional base map reference only",
                    "map_url": marblehead_zoning.BASE, "code_url": marblehead_zoning.TEXT},
@@ -807,6 +811,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "MIDDLETON": (42.565, 42.67, -71.073, -70.957),
     "MARBLEHEAD": (42.46, 42.53, -70.91, -70.78),
     "SWAMPSCOTT": (42.448, 42.503, -70.950, -70.872),
     "PEABODY": (42.482, 42.586, -71.047, -70.900),
@@ -891,6 +896,14 @@ def swampscott_street(address):
 
 async def swampscott_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "SWAMPSCOTT")
+
+
+def middleton_street(address):
+    return _massgis_civic_street(address, "MIDDLETON")
+
+
+async def middleton_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "MIDDLETON")
 
 
 def marblehead_street(address):
@@ -1244,7 +1257,7 @@ async def _massgis_civic_parcel(client, address, city):
                    and quincy_zoning.civic(f["attributes"].get("SITE_ADDR")) == key]
     elif city == "MARBLEHEAD":
         matches = [f for f in fee if marblehead_zoning.state_match(f["attributes"], parts)]
-    elif city in {"LYNN", "LYNNFIELD", "PEABODY", "SAUGUS", "SWAMPSCOTT"}:
+    elif city in {"LYNN", "LYNNFIELD", "PEABODY", "SAUGUS", "SWAMPSCOTT", "MIDDLETON"}:
         matches = [f for f in fee if f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
@@ -1356,6 +1369,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "SWAMPSCOTT":
         if not swampscott_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "MIDDLETON":
+        if not middleton_zoning.parcel_ids(lot,loc):
             return None
     elif city == "MARBLEHEAD":
         if not marblehead_zoning.exact_fee({
@@ -2411,6 +2427,16 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "MIDDLETON":
+        r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
+             "status": "Current Middleton base zoning unverified"}
+        if middleton_zoning.exact_fee(parcel):
+            try:
+                r["middleton_map"] = await middleton_zoning.screen(
+                    client, parcel_geometry, latitude, fetch_layer, esri_polygon)
+            except (OSError, GEOSException, ValueError, TypeError, KeyError):
+                pass
+        return r
     if city == "SWAMPSCOTT":
         r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
              "status": "No unique Town Planning Board base district verified"}
@@ -2859,7 +2885,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD", "PEABODY", "SWAMPSCOTT", "MARBLEHEAD", "MIDDLETON"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)

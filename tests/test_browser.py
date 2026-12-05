@@ -2408,3 +2408,27 @@ def test_marblehead_adopted_standards_are_separate_from_local_parcel_rights(page
     expect(panel).to_contain_text("19 dwellings per acre, not a buildable unit count")
     expect(panel).to_contain_text("Base zoning, other local overlays and later changes are not verified")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_middleton_zoning_reference_never_looks_like_verified_base(page, app_url):
+    import middleton_zoning as town
+    p={"parcel_number":"0033-0000-0019 D","full_number":"0033-0000-0019 D",
+       "type":"FEE","loc_id":"F_791394_3035446","assessor_site_address":"251 SOUTH MAIN ST"}
+    layers=[town.layer(name,source,"Independent scope",hits) for name,source,hits in (
+        ("Watershed",town.MAP,[]),
+        ("MassDEP approved Zone II",town.DEP_SOURCE,[town.hit("MassDEP Zone II",1,"Check local boundary.")]),
+        ("FEMA special flood hazard areas",town.FEMA_SOURCE,[town.hit("FEMA Zone AE",.45,"Check effective panel.")]),
+    )]
+    result={"ready":False,"parcel_record":{**p,"match":"verified_address","source":"MassGIS"},
+            "zoning_feasibility":town.first_pass(p,{"source_url":town.MAP,"district":"M1","layers":layers},None)}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=result))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("251 South Main St, Middleton, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Middleton historical base zoning reference")
+    expect(panel).to_contain_text("May 2016 revision and January 2023 property lines")
+    expect(panel).to_contain_text("Separate §8.7 groundwater review")
+    expect(panel).to_contain_text("Separate §8.1 floodplain permit review")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
