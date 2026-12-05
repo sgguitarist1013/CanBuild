@@ -50,7 +50,7 @@ def clean(s):
 STREET_TYPES = {
     "ST": "STREET", "RD": "ROAD", "AVE": "AVENUE", "AV": "AVENUE",
     "BLVD": "BOULEVARD", "DR": "DRIVE", "LN": "LANE", "CT": "COURT",
-    "PL": "PLACE", "TER": "TERRACE", "PKWY": "PARKWAY", "CIR": "CIRCLE",
+    "PL": "PLACE", "TER": "TERRACE", "TERR": "TERRACE", "PKWY": "PARKWAY", "CIR": "CIRCLE",
     "HWY": "HIGHWAY", "SQ": "SQUARE", "WH": "WHARF",
 }
 ORDINALS = dict(zip(

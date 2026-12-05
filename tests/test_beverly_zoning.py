@@ -54,6 +54,7 @@ def test_split_partial_unknown_and_address_conflict_never_infer_capacity():
         if ovs is None or ovs[0][0]["CATEGORY"] == "UNKNOWN":
             assert s["geographic_overlay_check"]["status"] == "unavailable"
     assert b.same_civic("28 Bartlett Street","28 BARTLETT ST")
+    assert b.same_civic("11 Fossa Terrace","11 FOSSA TERR")
     assert not b.same_civic("3 ESSEX ST","1 ESSEX ST")
     assert not b.same_civic("28 BARTLETT ST 1","28 BARTLETT ST")
     assert not b.same_civic("28 R BARTLETT ST","28 BARTLETT ST")
