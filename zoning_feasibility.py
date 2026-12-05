@@ -29,6 +29,7 @@ import melrose_zoning
 import stoneham_zoning
 import saugus_zoning
 import lynn_zoning
+import lynnfield_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -296,6 +297,13 @@ def state_3a_geography(atlas, municipality=None):
                 intersection = "boundary_or_sliver"
             effect = "State compliance geography only. Compare the exact Town Article XXIII parcel schedule before applying this subdistrict's rules."
             rule_url = saugus_zoning.CODE + "#page=146"
+        elif municipality == "LYNNFIELD":
+            if not (district_key := lynnfield_zoning.atlas_key(code, name)):
+                return out
+            if share < 2:
+                intersection = "boundary_or_sliver"
+            effect = "Separate State compliance geography only. Check the October 2024 adopted Town map and do not apply this alone across the parcel."
+            rule_url = lynnfield_zoning.MFOD
         elif municipality == "LYNN":
             if lynn_zoning.ATLAS.get(code) != name:
                 return out
@@ -373,7 +381,7 @@ def state_3a_geography(atlas, municipality=None):
             effect = ("The State atlas shows the Neighborhood Residence district used for Section 3A compliance. "
                       "It is not the separate Affordable Housing Overlay or a parcel-wide dwelling limit.")
         hits.append({"name": label, "intersection": intersection, "effect": effect, "rule_url": rule_url})
-        if municipality == "SAUGUS":
+        if municipality in {"SAUGUS", "LYNNFIELD"}:
             hits[-1]["district_key"] = district_key
     out.update(status="mapped_intersections", mapped_overlays=hits)
     return out
@@ -384,7 +392,7 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
                dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None,
-               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None, wakefield_map=None, melrose_map=None, saugus_map=None, lynn_map=None):
+               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None, wakefield_map=None, melrose_map=None, saugus_map=None, lynn_map=None, lynnfield_map=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -406,6 +414,12 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         mapped=(wakefield_map if isinstance(wakefield_map,dict) and
                 wakefield_map.get("source_url")==wakefield_zoning.MAP else None)
         return wakefield_zoning.first_pass(mapped,state_layer)
+    if municipality == "LYNNFIELD":
+        if not lynnfield_zoning.exact_fee(premise or {}):
+            return None
+        local = (lynnfield_map if isinstance(lynnfield_map, dict)
+                 and lynnfield_map.get("source_url") == lynnfield_zoning.WEBMAP else None)
+        return lynnfield_zoning.first_pass(local, state_layer, premise)
     if municipality == "LYNN":
         if not lynn_zoning.exact_fee(premise or {}):
             return None

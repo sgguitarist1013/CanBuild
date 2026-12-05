@@ -105,7 +105,7 @@ OVERLAY_RULES = (
     "Zoning-By-Law-October-25-2025with-Amendments-PDF#page=87"
 )
 OVERLAY_MAP = "https://www.westonma.gov/1884/3A-MBTA-Multifamily-Zoning"
-EOHLC = "https://www.mass.gov/doc/mbta-communities-district-compliance-letters/download#page=441"
+EOHLC = "https://www.mass.gov/doc/mbta-communities-district-compliance-letters/download#page=468"
 
 # MassGIS compliance layer names and codes are not exact local phase boundaries.
 _STATE_TO_LOCAL = {

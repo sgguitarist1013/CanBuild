@@ -41,6 +41,7 @@ import melrose_zoning
 import stoneham_zoning
 import saugus_zoning
 import lynn_zoning
+import lynnfield_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -296,8 +297,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"LYNN", "SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
+LOCAL_CONNECTORS = {"LYNNFIELD", "LYNN", "SAUGUS", "MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "LYNNFIELD": {"priority": 2, "reason": "Broadway and Planned Village multifamily screening",
+                  "status": "Historical Town base map and distinct adopted Town and State multifamily geography",
+                  "historical_zoning_only": True, "map_url": lynnfield_zoning.MAP, "code_url": lynnfield_zoning.MFOD},
     "LYNN": {"priority": 2, "reason": "Published rezoning and corridor frontage rules",
              "status": "City December 2025 base, commercial frontage and thoroughfare checks; separate State atlas",
              "map_url": lynn_zoning.MAP, "code_url": lynn_zoning.CODE},
@@ -782,6 +786,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "LYNNFIELD": (42.493, 42.584, -71.085, -70.975),
     "LYNN": (42.435, 42.521, -71.022, -70.910),
     "SAUGUS": (42.425, 42.512, -71.060, -70.970),
     "STONEHAM": (42.445, 42.512, -71.125, -71.055),
@@ -854,6 +859,14 @@ def wakefield_street(address):
 
 async def wakefield_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WAKEFIELD")
+
+
+def lynnfield_street(address):
+    return _massgis_civic_street(address, "LYNNFIELD")
+
+
+async def lynnfield_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "LYNNFIELD")
 
 
 def lynn_street(address):
@@ -1177,7 +1190,7 @@ async def _massgis_civic_parcel(client, address, city):
         matches = [f for f in fee if key and f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and quincy_zoning.civic(f["attributes"].get("SITE_ADDR")) == key]
-    elif city in {"LYNN", "SAUGUS"}:
+    elif city in {"LYNN", "LYNNFIELD", "SAUGUS"}:
         matches = [f for f in fee if f["attributes"].get("CITY") == city
                    and str(f["attributes"].get("ADDR_NUM")) == number
                    and braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
@@ -1286,6 +1299,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BURLINGTON":
         if not burlington_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "LYNNFIELD":
+        if not lynnfield_zoning.parcel_ids(lot, loc):
             return None
     elif city == "LYNN":
         if not lynn_zoning.parcel_ids(lot, loc):
@@ -2330,6 +2346,15 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "LYNNFIELD":
+        r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
+             "status": "Current Lynnfield base district unverified"}
+        if lynnfield_zoning.exact_fee(parcel):
+            try:
+                r["lynnfield_map"] = await asyncio.to_thread(lynnfield_zoning.screen, parcel_geometry, latitude)
+            except (OSError, GEOSException, ValueError, TypeError, KeyError):
+                pass
+        return r
     if city == "LYNN":
         r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
              "status": "City zoning parcel identity or geometry unverified"}
@@ -2744,7 +2769,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE", "STONEHAM", "SAUGUS", "LYNN", "LYNNFIELD"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
@@ -2771,7 +2796,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
         date = attrs.get("DATE_")
         result["districts"].append({
             "code": code, "name": " ".join((attrs.get("ZONENAM") or code).split()),
-            "parcel_overlap_pct": round(min(100, 100 * share), 4) if city == "SAUGUS" else round(100 * share, 1),
+            "parcel_overlap_pct": round(min(100, 100 * share), 4) if city in {"SAUGUS", "LYNNFIELD"} else round(100 * share, 1),
             "municipal_submission_date": datetime.fromtimestamp(date / 1000, timezone.utc).date().isoformat() if date else None,
         })
         if include_model:

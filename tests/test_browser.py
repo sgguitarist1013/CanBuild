@@ -2326,3 +2326,23 @@ def test_lynn_published_map_and_older_state_label_remain_separate(page, app_url)
     expect(panel).to_contain_text("Floodplain Overlay (O-FP)")
     expect(panel).not_to_contain_text("1,500 sq ft")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_lynnfield_disagreeing_town_and_state_boundaries_withhold_site_standards(page, app_url):
+    import lynnfield_zoning as town
+    local={"name":"Town adopted multifamily overlay map","source_url":town.LOCAL,"status":"mapped_intersections",
+           "mapped_overlays":[{"name":"Broadway North","district_key":"BN","intersection":"most_or_all","effect":"Town map."}]}
+    state={"name":"State Section 3A multifamily map","source_url":town.STATE,"status":"mapped_intersections",
+           "mapped_overlays":[{"name":"Broadway North","district_key":"BN","intersection":"part","effect":"State map."}]}
+    result={"ready":False,"parcel_record":{"match":"verified_address","source":"MassGIS","parcel_number":"0052 0000 1866"},
+            "zoning_feasibility":town.first_pass({"historical_district":"GB","local_layer":local},state,{})}
+    page.route("**/api/property?*",lambda route:route.fulfill(json=result))
+    page.route("**/api/suggest?*",lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("399 Broadway, Lynnfield, MA")
+    page.get_by_role("button",name="Explore property").click()
+    panel=page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("September 2019 map shows GB")
+    expect(panel).to_contain_text("Whole-parcel subdistrict standards are withheld.")
+    expect(panel).not_to_contain_text("16 dwellings per acre")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

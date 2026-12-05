@@ -4,7 +4,7 @@ import re
 MAP = "https://www.stoneham-ma.gov/DocumentCenter/View/2045/Official--Zoning-Map-accepted-May-1-2023"
 CODE = "https://www.stoneham-ma.gov/DocumentCenter/View/1223/Ch15-Zoning-Part-1"
 MINUTES = "https://www.stoneham-ma.gov/DocumentCenter/View/12129/May-4-2026#page=102"
-LETTER = "https://www.mass.gov/doc/mbta-communities-district-compliance-letters/download#page=375"
+LETTER = "https://www.mass.gov/doc/mbta-communities-district-compliance-letters/download#page=399"
 AFFORDABLE = "https://www.stoneham-ma.gov/DocumentCenter/View/1225/Ch15-Zoning-Part-3#page=65"
 ACTION_PLAN = "https://www.mass.gov/doc/submitted-section-3a-action-plans/download#page=710"
 FALLON_HISTORY = "https://www.stoneham-ma.gov/DocumentCenter/View/1104/October-01-2012#page=23"
