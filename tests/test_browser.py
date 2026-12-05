@@ -2147,3 +2147,29 @@ def test_danvers_character_district_rules_do_not_relabel_conventional_map(page, 
     expect(z).to_contain_text("More than one State district intersects")
     expect(z).to_contain_text("mixed-use building type by special permit")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_waltham_dated_base_riverfront_and_state_diverge_without_unit_estimate(page, app_url):
+    import waltham_zoning as city
+    from municipal_zoning import ATLAS_SOURCE
+    from zoning_feasibility import state_3a_geography
+
+    atlas={"source_url":ATLAS_SOURCE,"status":"Mapped Section 3A district intersection",
+           "districts":[{"code":"308HR1","name":"HR1","parcel_overlap_pct":3.9}]}
+    state=state_3a_geography(atlas,"WALTHAM")
+    river={"name":"August 2026 City Riverfront Overlay reference","status":"mapped_intersections",
+           "source_url":city.MAP,"mapped_overlays":[{"name":"Riverfront Overlay District","intersection":"part",
+                                                    "effect":"Separate elective special-permit route.","rule_url":city.RIVER_CODE}]}
+    r={"ready":False,"parcel_record":{"match":"verified_address","source":"MassGIS","parcel_number":"R068 014 0007"},
+       "zoning_feasibility":city.first_pass(state,atlas,{"state":"split_or_unmatched","riverfront":river})}
+    page.route("**/api/property?*", lambda route:route.fulfill(json=r))
+    page.route("**/api/suggest?*", lambda route:route.fulfill(json={"suggestions":[]}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("185 Prospect St, Waltham, MA")
+    page.get_by_role("button",name="Explore property").click()
+    z=page.locator("#partialZoningFeasibility")
+    expect(z).to_contain_text("Base district: Not verified")
+    expect(z).to_contain_text("No single district is supported by the dated map")
+    expect(z).to_contain_text("per-building cap, not a lot-wide maximum")
+    expect(z).to_contain_text("Separate elective special-permit route")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

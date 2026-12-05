@@ -22,6 +22,7 @@ import quincy_zoning
 import mvpc_zoning
 import salem_zoning
 import danvers_zoning
+import waltham_zoning
 import weston_zoning
 import wellesley_zoning
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
@@ -283,6 +284,10 @@ def state_3a_geography(atlas, municipality=None):
                       + ("This partial State map overlap does not establish that the entire lot qualifies."
                          if intersection == "part" else "The State map does not establish the local boundary or subdistrict class."))
             rule_url = LEXINGTON_BYLAW
+        elif municipality == "WALTHAM" and share < 2:
+            intersection = "boundary_or_sliver"
+            effect = ("Small State map overlap. Waltham §8.811 gives the written City boundary priority; do not apply the overlay across the site.")
+            rule_url = waltham_zoning.CODE
         elif municipality == "MALDEN" and share < 2:
             intersection = "boundary_or_sliver"
             effect = ("A small State map overlap does not establish the governing local district or site eligibility. "
@@ -309,12 +314,16 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
                dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None,
-               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None):
+               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality == "WALTHAM" and waltham_zoning.exact_fee(premise or {}):
+        mapped = (waltham_map if isinstance(waltham_map, dict)
+                  and waltham_map.get("source_url") == waltham_zoning.MAP else None)
+        return waltham_zoning.first_pass(state_layer, atlas, mapped)
     if municipality == "DANVERS" and isinstance(danvers_map, dict) and danvers_map.get("source_url") == danvers_zoning.BASE:
         return danvers_zoning.first_pass(danvers_map, state_layer, atlas, premise or {})
     if municipality == "SALEM" and isinstance(salem_map, dict) and salem_map.get("source_url") == salem_zoning.SOURCE:

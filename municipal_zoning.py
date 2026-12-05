@@ -34,6 +34,7 @@ import quincy_zoning
 import mvpc_zoning
 import salem_zoning
 import danvers_zoning
+import waltham_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -301,8 +302,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
+LOCAL_CONNECTORS = {"WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "WALTHAM": {"priority": 2, "reason": "Roberts and Waverley multifamily and corridor redevelopment",
+                "status": "Dated August 2026 City base and Riverfront map reference, with separate State multifamily geography",
+                "map_url": waltham_zoning.MAP, "code_url": waltham_zoning.CODE, "historical_zoning_only": True},
     "DANVERS": {"priority": 2, "reason": "Town Center, High Street and Maple Street redevelopment",
                 "status": "Undated Town conventional map reference and separate State and flood geography; current base and local overlays unverified",
                 "map_url": danvers_zoning.BASE, "code_url": danvers_zoning.CODE, "historical_zoning_only": True},
@@ -763,6 +767,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "WALTHAM": (42.333, 42.443, -71.31, -71.15),
     "DANVERS": (42.53, 42.62, -71.01, -70.87),
     "SALEM": (42.47, 42.56, -70.98, -70.82),
     "HAVERHILL": (42.72, 42.88, -71.19, -70.97),
@@ -803,6 +808,14 @@ def _massgis_civic_street(address, city):
 
 def wellesley_street(address):
     return _massgis_civic_street(address, "WELLESLEY")
+
+
+def waltham_street(address):
+    return _massgis_civic_street(address, "WALTHAM")
+
+
+async def waltham_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "WALTHAM")
 
 
 def danvers_street(address):
@@ -1076,7 +1089,7 @@ async def _massgis_civic_parcel(client, address, city):
                    and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     else:
         matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
-    if city in ({"CANTON", "DANVERS", "GRAFTON", "NORWOOD", "WEYMOUTH", "SALEM"} | mvpc_zoning.TOWNS.keys()):
+    if city in ({"CANTON", "DANVERS", "GRAFTON", "NORWOOD", "WALTHAM", "WEYMOUTH", "SALEM"} | mvpc_zoning.TOWNS.keys()):
         matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     if city == "PLYMOUTH":
         matches = [f for f in matches if plymouth_zoning.civic(line)
@@ -1172,6 +1185,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "MARLBOROUGH":
         if not marlborough_zoning.parcel_ids({"parcel_number": lot, "loc_id": loc}):
+            return None
+    elif city == "WALTHAM":
+        if not waltham_zoning.parcel_ids(lot, loc):
             return None
     elif city == "DANVERS":
         if not danvers_zoning.parcel_ids(lot, loc):
@@ -2161,6 +2177,22 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "WALTHAM":
+        w = waltham_zoning
+        r = {"coverage":coverage(city),"zoning":None,"constraints":[],"review":None,
+             "status":"A unique current Waltham City zoning district is not verified"}
+        if w.exact_fee(parcel):
+            try:
+                r["waltham_map"] = await asyncio.to_thread(w.screen, parcel_geometry,
+                    3.280839895*math.cos(math.radians(latitude)))
+            except (OSError, GEOSException, ValueError, TypeError, KeyError):
+                return r
+            if district := r["waltham_map"]["district"]:
+                r["zoning"] = {"district":district, "source_url":w.MAP, "source_updated_at":w.MAP_DATE,
+                    "map_feed":"historical_city_polygon", "historical_reference":True,
+                    "current_amendments_verified":False, "match_method":"At least 98% selected-parcel coverage",
+                    "snapshot_note":"Dated Waltham City reference only. Current base zoning, active overlays and local amendments remain unverified."}
+        return r
     if city == "DANVERS":
         return await danvers_lookup(client, parcel_geometry, latitude, parcel)
     if city == "SALEM":
@@ -2487,7 +2519,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
