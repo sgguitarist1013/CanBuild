@@ -79,3 +79,14 @@ def test_salem_requires_fee_identity_and_rejects_duplicate_records():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as c:
             return await municipal.salem_parcel(c,"50 Washington St, Salem, MA")
     assert asyncio.run(run()) is None
+
+
+def test_derby_december_decision_only_for_the_exact_named_fee_site():
+    fee = {"type":"FEE","parcel_number":"34-0408","full_number":"34-0408",
+           "loc_id":"M_250266_919002","assessor_site_address":"201 DERBY STREET"}
+    ref = city.case_reference(fee)
+    assert ref["source_url"].endswith("/10434")
+    assert "December 4, 2026" in ref["summary"] and "combined 57 Wharf UCB/UCC and 201 Derby" in ref["summary"]
+    assert "does not assign those dwellings to 201 Derby alone" in ref["summary"]
+    assert city.case_reference({**fee,"assessor_site_address":"57 WHARF STREET"}) is None
+    assert city.case_reference({**fee,"loc_id":"M_250266_919003"}) is None
