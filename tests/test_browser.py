@@ -2239,3 +2239,26 @@ def test_wakefield_dated_base_and_two_overlays_do_not_publish_finance(page, app_
     expect(panel).to_contain_text("does not allow MOD apartments alone")
     expect(panel).to_contain_text("Separate affordability tests")
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_melrose_historical_base_and_written_smart_growth_route_are_separate(page, app_url):
+    import melrose_zoning as town
+    parcel = {"type": "FEE", "parcel_number": "B2-0-21", "full_number": "B2-0-21",
+              "loc_id": "F_771922_2985822"}
+    growth = {"name": "City Smart Growth Overlay District map reference", "source_url": town.LAYER + "/1",
+              "status": "mapped_intersections", "mapped_overlays": [
+                  {"name": town.OVERLAYS["SGD"][0], "intersection": "most_or_all", "effect": "City map reference."}]}
+    r = {"ready": False, "parcel_record": {"match": "verified_address", "source": "MassGIS",
+                                          "parcel_number": "B2-0-21"},
+         "zoning_feasibility": town.first_pass({"district": "I-A", "city_layers": [growth]}, None, parcel)}
+    page.route("**/api/property?*", lambda route: route.fulfill(json=r))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("1 Washington St, Melrose, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("older City GIS shows I-A")
+    expect(panel).to_contain_text("Smart Growth Overlay District written parcel schedule")
+    expect(panel).to_contain_text("half-acre minimum site")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

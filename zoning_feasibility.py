@@ -25,6 +25,7 @@ import danvers_zoning
 import waltham_zoning
 import winchester_zoning
 import wakefield_zoning
+import melrose_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -290,6 +291,15 @@ def state_3a_geography(atlas, municipality=None):
                       + ("This partial State map overlap does not establish that the entire lot qualifies."
                          if intersection == "part" else "The State map does not establish the local boundary or subdistrict class."))
             rule_url = LEXINGTON_BYLAW
+        elif municipality == "MELROSE":
+            path = melrose_zoning.atlas_path(code, name)
+            if not path:
+                return out
+            label, rule = path
+            if share < 2:
+                intersection = "boundary_or_sliver"
+            effect = "State Section 3A geography only. " + rule + " An overlap does not establish project eligibility or a unit count."
+            rule_url = melrose_zoning.STATE
         elif municipality == "WAKEFIELD":
             if not (label:=wakefield_zoning.atlas_name(code,name)):
                 return out
@@ -343,7 +353,7 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
                weston_exact=False, medway_exact=False, natick_amendment=None, concord_exact=False, beverly_map=None, needham_exact=False,
                dartmouth_exact=False, dartmouth_layers=None, fall_river_map=None, dedham_exact=False, woburn_map=None, braintree_map=None,
-               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None, wakefield_map=None):
+               weymouth_exact=False, weymouth_layers=None, canton_map=None, norwood_map=None, grafton_exact=False, barnstable_map=None, plymouth_map=None, quincy_exact=False, mvpc_layer=None, salem_map=None, danvers_map=None, waltham_map=None, burlington_map=None, wakefield_map=None, melrose_map=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
@@ -353,6 +363,12 @@ def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amend
         if not isinstance(burlington_map, dict) or burlington_map.get("source_url") != burlington_zoning.SOURCE:
             return None
         return burlington_zoning.first_pass(zone,burlington_map,state_layer,premise or {})
+    if municipality == "MELROSE":
+        if not melrose_zoning.exact_fee(premise or {}):
+            return None
+        mapped = (melrose_map if isinstance(melrose_map, dict)
+                  and melrose_map.get("source_url") == melrose_zoning.MAP else None)
+        return melrose_zoning.first_pass(mapped, state_layer, premise)
     if municipality == "WAKEFIELD":
         if not wakefield_zoning.exact_fee(premise or {}):
             return None

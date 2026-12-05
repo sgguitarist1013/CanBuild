@@ -37,6 +37,7 @@ import danvers_zoning
 import waltham_zoning
 import winchester_zoning
 import wakefield_zoning
+import melrose_zoning
 import burlington_zoning
 import weston_zoning
 import wellesley_zoning
@@ -305,8 +306,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
+LOCAL_CONNECTORS = {"MELROSE", "WAKEFIELD", "BURLINGTON", "WALTHAM", "DANVERS", "QUINCY", "PLYMOUTH", "BARNSTABLE", "NORWOOD", "CANTON", "WEYMOUTH", "BRAINTREE", "WOBURN", "FALL RIVER", "DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys() | mvpc_zoning.TOWNS.keys()
 REGISTRY = {
+    "MELROSE": {"priority": 2, "reason": "Commuter rail and downtown development",
+                "status": "Older City zoning reference; Rail Corridor and Smart Growth layers with separate State geography",
+                "historical_zoning_only": True, "map_url": melrose_zoning.MAP, "code_url": melrose_zoning.CODE},
     "WAKEFIELD": {"priority":2,"reason":"Albion, Greenwood and North Avenue multifamily routes",
                   "status":"Dated Town zoning and named MOD/self-storage map exhibits; State geography separate",
                   "historical_zoning_only":True,"map_url":wakefield_zoning.MAP,"code_url":wakefield_zoning.CODE},
@@ -779,6 +783,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "MELROSE": (42.425, 42.480, -71.095, -71.02),
     "WAKEFIELD": (42.450, 42.555, -71.115, -71.015),
     "BURLINGTON": (42.457, 42.546, -71.26, -71.16),
     "WINCHESTER": (42.435, 42.485, -71.19, -71.10),
@@ -831,6 +836,14 @@ def burlington_street(address):
 
 async def burlington_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "BURLINGTON")
+
+
+def melrose_street(address):
+    return _massgis_civic_street(address, "MELROSE")
+
+
+async def melrose_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "MELROSE")
 
 
 def wakefield_street(address):
@@ -1139,7 +1152,7 @@ async def _massgis_civic_parcel(client, address, city):
                    and medway_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     else:
         matches = [f for f in fee if exact_address_match(f["attributes"], number, street, city)]
-    if city in ({"CANTON", "DANVERS", "GRAFTON", "NORWOOD", "WALTHAM", "WEYMOUTH", "SALEM", "WINCHESTER", "WAKEFIELD"} | mvpc_zoning.TOWNS.keys()):
+    if city in ({"CANTON", "DANVERS", "GRAFTON", "NORWOOD", "WALTHAM", "WEYMOUTH", "SALEM", "WINCHESTER", "WAKEFIELD", "MELROSE"} | mvpc_zoning.TOWNS.keys()):
         matches = [f for f in matches if braintree_zoning.same_civic(f["attributes"].get("SITE_ADDR"), line)]
     if city == "PLYMOUTH":
         matches = [f for f in matches if plymouth_zoning.civic(line)
@@ -1238,6 +1251,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "BURLINGTON":
         if not burlington_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "MELROSE":
+        if not melrose_zoning.parcel_ids(lot, loc):
             return None
     elif city == "WAKEFIELD":
         if not wakefield_zoning.parcel_ids(lot, loc):
@@ -2270,6 +2286,22 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "MELROSE":
+        r = {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None,
+             "status": "Current Melrose base district unverified"}
+        if melrose_zoning.exact_fee(parcel):
+            try:
+                r["melrose_map"] = await asyncio.to_thread(
+                    melrose_zoning.screen, parcel_geometry, 3.280839895 * math.cos(math.radians(latitude)))
+            except (OSError, GEOSException, ValueError, TypeError, KeyError):
+                return r
+            if district := r["melrose_map"]["district"]:
+                r["zoning"] = {"district": district, "source_url": melrose_zoning.MAP,
+                               "map_feed": "historical_city_polygon", "historical_reference": True,
+                               "current_amendments_verified": False,
+                               "match_method": "At least 98% selected-parcel polygon coverage",
+                               "snapshot_note": "Older City GIS geography, not verified current zoning."}
+        return r
     if city == "WAKEFIELD":
         w=wakefield_zoning
         r={"coverage":coverage(city),"zoning":None,"constraints":[],"review":None,
@@ -2604,6 +2636,14 @@ def atlas_intersections(rows, parcel, latitude, city, *, envelope=False):
             scale = 3.280839895 * math.cos(math.radians(latitude))
             bounds = tuple(coordinate / scale for coordinate in parcel.bounds)
             shape_ = to_ground(esri_polygon(geometry, repair_ring=True, bounds=bounds), latitude)
+        elif city == "MELROSE" and code == "178BD" and attrs.get("ZONENAM") == "BD" and envelope:
+            # A reviewed BD ring self-touches. Do not repair it into invented geometry.
+            # Only parcel-relevant rings can affect the answer; withhold if one is invalid.
+            factor = 3.280839895 * math.cos(math.radians(latitude))
+            bounds = tuple(coordinate / factor for coordinate in parcel.buffer(1).bounds)
+            shape_ = to_ground(esri_polygon(geometry, bounds=bounds), latitude)
+            if shape_.is_empty and (geometry or {}).get("rings"):
+                continue
         else:
             shape_ = to_ground(esri_polygon(geometry), latitude)
         if shape_.is_empty or not shape_.is_valid:
@@ -2630,7 +2670,7 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
     # Detailed parcel polygons can cause ArcGIS form POST timeouts. Query a
     # bounded envelope for these cases and still intersect full polygons locally.
-    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD"} | mvpc_zoning.TOWNS.keys()) and not include_model
+    envelope = city in ({"BURLINGTON", "CONCORD", "DANVERS", "GRAFTON", "PLYMOUTH", "QUINCY", "SALEM", "WALTHAM", "WINCHESTER", "WAKEFIELD", "MELROSE"} | mvpc_zoning.TOWNS.keys()) and not include_model
     if envelope:
         scale = 3.280839895 * math.cos(math.radians(latitude))
         geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
