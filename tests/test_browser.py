@@ -1584,3 +1584,31 @@ def test_hingham_vote_does_not_become_current_zoning_or_clear_local_overlays(pag
     expect(panel.locator(f'a[href="{h.VOTE_URL}"]')).to_be_visible()
     expect(panel.locator(f'a[href="{h.CODE_URL}"]')).to_be_visible()
     expect(page.locator("#partialValue")).to_be_hidden()
+
+
+def test_wellesley_split_base_does_not_hide_rio_or_convert_boundary_touch_to_rights(page, app_url):
+    from shapely.geometry import box
+    from research_pipeline import public_report
+    import wellesley_zoning as w
+
+    parcel = {"parcel_number": "15-6", "full_number": "15-6", "loc_id": "F_724956_2939827",
+              "type": "FEE", "assessor_site_address": "150 CEDAR STREET"}
+    lot = box(0, 0, 100, 100)
+    data = public_report({
+        "address": "150 CEDAR STREET", "parcel": parcel, "municipality_match": {"municipality": "Wellesley"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "wellesley_map": w.map_review([("SR15", box(0, 0, 94, 100)), ("Bus", box(94, 0, 100, 100))],
+                                      [(w.RIO, lot), (w.WATER, box(100, 0, 120, 100))], lot),
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=data))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("150 Cedar St, Wellesley, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("did not establish one district for this whole parcel")
+    expect(panel).to_contain_text("Water Supply Protection District: Boundary touch or small overlap only")
+    expect(panel).to_contain_text("does not grant a special permit")
+    expect(panel.locator(f'a[href="{w.RIO_NOTICE}"]')).to_be_visible()
+    expect(page.locator("#partialValue")).to_be_hidden()

@@ -2,6 +2,7 @@
 import re
 import hingham_zoning
 import marlborough_zoning
+import wellesley_zoning
 from municipal_zoning import (ATLAS_SOURCE, BELMONT, BELMONT_CODE, BOSTON, BROOKLINE, CAMBRIDGE_OVERLAY_SOURCE, CHELSEA, CHICOPEE,
                               LOWELL, LOWELL_CODE, MEDFIELD, NEWTON, REVERE, SNAPSHOT_CONNECTORS, SOMERVILLE_PARCEL_SCREENS,
                               WATERTOWN, WRENTHAM_FLOODPLAIN, WRENTHAM_SPECIAL_USE, WRENTHAM_WATERSHED,
@@ -275,12 +276,14 @@ def state_3a_geography(atlas, municipality=None):
 
 def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None,
                malden_overlay=None, framingham_amendment=None, marlborough_map=None,
-               premise=None, hingham_exact=False):
+               premise=None, hingham_exact=False, wellesley_map=None):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality == "WELLESLEY" and isinstance(wellesley_map, dict):
+        return wellesley_zoning.first_pass(zone, wellesley_map, premise=premise or {}, state_layer=state_layer)
     if municipality == "MARLBOROUGH" and marlborough_map:
         return marlborough_zoning.first_pass(zone, marlborough_map, premise=premise or {}, state_layer=state_layer)
     if municipality != "FRAMINGHAM":

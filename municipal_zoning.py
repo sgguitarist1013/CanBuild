@@ -13,6 +13,7 @@ import httpx
 import hingham_zoning
 import malden_zoning
 import marlborough_zoning
+import wellesley_zoning
 from shapely import make_valid
 from shapely.errors import GEOSException
 from shapely.geometry import Polygon, shape
@@ -286,8 +287,11 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
+    "WELLESLEY": {"priority": 2, "reason": "Residential incentive and village redevelopment",
+                  "status": "Town Planning base zoning and separately checked named overlay polygons",
+                  "map_url": wellesley_zoning.SOURCE, "code_url": wellesley_zoning.CODE},
     "HINGHAM": {"priority": 2, "reason": "Coastal village and transit-area redevelopment",
                 "status": "Historical April 2024 Town GeoPDF; local active base zoning and overlay applicability not confirmed",
                 "map_url": hingham_zoning.MAP_URL, "code_url": hingham_zoning.CODE_URL,
@@ -396,7 +400,7 @@ def esri_query_geometry(parcel, latitude):
     return json.dumps({"rings": rings, "spatialReference": {"wkid": 3857}})
 
 
-async def fetch_layer(client, url, geometry, fields='*', include_geometry=True, *, where='1=1', timeout=18):
+async def fetch_layer(client, url, geometry, fields='*', include_geometry=True, *, where='1=1', timeout=18, require_3857=False):
     try:
         params = {"f": "json", "where": where, "geometry": geometry, "geometryType": "esriGeometryPolygon",
                   "inSR": 3857, "outSR": 3857, "spatialRel": "esriSpatialRelIntersects", "outFields": fields,
@@ -415,6 +419,11 @@ async def fetch_layer(client, url, geometry, fields='*', include_geometry=True, 
         if not isinstance(data, dict) or not isinstance(data.get("features"), list) or data.get("error") or data.get("exceededTransferLimit"):
             raise ValueError("Incomplete municipal spatial response")
         rows = data["features"]
+        sr = data.get("spatialReference")
+        # ArcGIS Online omits spatialReference on a successful empty result.
+        if require_3857 and (rows or sr is not None) and (
+                not isinstance(sr, dict) or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}):
+            raise ValueError("Unexpected municipal map projection")
         if len(rows) >= 250 or any(not isinstance(row, dict) or not isinstance(row.get("attributes"), dict)
                                    for row in rows):
             raise ValueError("Invalid or potentially truncated municipal spatial response")
@@ -665,6 +674,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 
 _EXACT_CIVIC_BOUNDS = {
+    "WELLESLEY": (42.26, 42.35, -71.35, -71.20),
     "HINGHAM": (42.15, 42.34, -70.99, -70.78),
     "MALDEN": (42.40, 42.46, -71.10, -71.00),
     "FRAMINGHAM": (42.22, 42.40, -71.55, -71.33),
@@ -676,6 +686,14 @@ def _massgis_civic_street(address, city):
     match = re.fullmatch(rf"(.+?)(?:,\s*|\s+){re.escape(city)}(?:,\s*|\s+)(?:MA|Massachusetts)(?:(?:,\s*|\s+)\d{{5}}(?:-\d{{4}})?)?",
                          address.strip(), re.I)
     return match[1] if match else None
+
+
+def wellesley_street(address):
+    return _massgis_civic_street(address, "WELLESLEY")
+
+
+async def wellesley_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "WELLESLEY")
 
 
 def hingham_street(address):
@@ -747,7 +765,10 @@ async def _massgis_civic_parcel(client, address, city):
     feature = matches[0]
     a = feature["attributes"]
     lot, loc = a.get("MAP_PAR_ID"), a.get("LOC_ID")
-    if city == "HINGHAM":
+    if city == "WELLESLEY":
+        if not wellesley_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "HINGHAM":
         if not hingham_zoning.parcel_ids(lot, loc):
             return None
     elif city == "MARLBOROUGH":
@@ -1074,10 +1095,84 @@ async def marlborough_lookup(client, selected, latitude, parcel):
     return report
 
 
+async def wellesley_lookup(client, selected, latitude, parcel):
+    """Resolve the exact Town fee polygon, then measure separate base and overlay layers."""
+    w = wellesley_zoning
+    report = {"coverage": coverage("WELLESLEY"), "zoning": None, "constraints": [], "review": None,
+              "status": "Exact Wellesley parcel or zoning layer unavailable"}
+    lot, loc = parcel.get("parcel_number"), parcel.get("loc_id")
+    if parcel.get("type") != "FEE" or parcel.get("full_number") != lot or not w.parcel_ids(lot, loc):
+        return report
+    report["wellesley_map"] = w.map_review(None, None, selected)
+
+    def civic_key(s):
+        parts = str(s or "").strip().split(maxsplit=1)
+        if len(parts) == 2 and re.fullmatch(r"[1-9][0-9]*[A-Z]?", parts[0], re.I):
+            return parts[0].upper(), tuple(street_tokens(parts[1]))
+        return None
+
+    try:
+        response = await client.get(w.PARCEL_SOURCE + "/query", params={
+            "f": "json", "where": f"MapBlockLot = '{lot}' AND LocationID = '{loc}' AND PolyType = 'FEE'",
+            "outFields": "MapBlockLot,LocationID,PolyType,PropertyAddress", "outSR": 3857,
+            "returnGeometry": "true", "resultRecordCount": 3,
+        }, timeout=httpx.Timeout(8, connect=3))
+        response.raise_for_status()
+        data = response.json()
+        rows, sr = data.get("features"), data.get("spatialReference") or {}
+        if (data.get("error") or data.get("exceededTransferLimit") or not isinstance(rows, list)
+                or len(rows) != 1 or sr.get("latestWkid", sr.get("wkid")) not in {3857, 102100}):
+            return report
+        attr = rows[0]["attributes"]
+        address_key = civic_key(parcel.get("assessor_site_address"))
+        if ((attr.get("MapBlockLot"), attr.get("LocationID"), attr.get("PolyType")) != (lot, loc, "FEE")
+                or not address_key or civic_key(attr.get("PropertyAddress")) != address_key):
+            return report
+        local = to_ground(esri_polygon(rows[0].get("geometry")), latitude)
+        if not (local.is_valid and selected.is_valid and min(local.area, selected.area) > 0
+                and local.intersection(selected).area >= .95 * max(local.area, selected.area)):
+            report["status"] = "Town parcel polygon does not reconcile with the verified parcel"
+            return report
+        geometry = esri_query_geometry(local, latitude)
+        layers = await asyncio.gather(
+            fetch_layer(client, w.SOURCE, geometry, fields="ZoningCode", timeout=8, require_3857=True),
+            fetch_layer(client, w.OVERLAY_SOURCE, geometry, fields="DISTRICT", timeout=8, require_3857=True),
+        )
+
+        def parse_layer(layer, field):
+            try:
+                features, error = layer
+                if error or any(not row.get("geometry", {}).get("rings") for row in features):
+                    return None
+                # Use the explicit returned polygon, not the query's intersection flag.
+                return [(row["attributes"].get(field), to_ground(esri_polygon(row["geometry"]), latitude))
+                        for row in features]
+            except (GEOSException, ValueError, TypeError, KeyError, AttributeError):
+                return None
+
+        review = w.map_review(parse_layer(layers[0], "ZoningCode"), parse_layer(layers[1], "DISTRICT"), local)
+    except (httpx.HTTPError, GEOSException, ValueError, TypeError, KeyError, AttributeError):
+        return report
+    report["wellesley_map"] = review
+    if district := review["district"]:
+        report["status"] = "Town base map and selected Town parcel matched"
+        report["zoning"] = {"district": district, "source_url": w.SOURCE,
+            "source_checked_at": datetime.now(timezone.utc).isoformat(), "source_updated_at": w.MAP_EDIT_DATE,
+            "match_method": "At least 98% selected-parcel polygon coverage", "map_feed": "town_base_polygon",
+            "current_amendments_verified": False,
+            "snapshot_note": "Wellesley Town base map matched the selected parcel. Check later changes and project-specific rules.",
+            "regulatory_links": [{"name": "Wellesley zoning bylaw", "url": w.CODE}]}
+    else:
+        report["status"] = "A single Wellesley base district is unavailable or not established by the Town map"
+    return report
+
+
 async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "WELLESLEY":
+        return await wellesley_lookup(client, parcel_geometry, latitude, parcel)
     if city == "MARLBOROUGH":
         return await marlborough_lookup(client, parcel_geometry, latitude, parcel)
     if city in {"HINGHAM", "MALDEN"}:

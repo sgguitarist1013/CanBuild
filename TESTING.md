@@ -41,3 +41,14 @@ historical boundary sliver, and a wholly contained parcel too close to another
 district for the approximation. Article 37 is published only for 230 North
 Street's exact fee identity. Its Town Meeting vote is not operative-zoning
 verification. Town Parts B and C are not checked by this connector.
+
+### Wellesley Town map controls
+
+Query the exact fee parcels using Wellesley’s Town Planning layers. The
+application independently reconciles the Town fee geometry to MassGIS, then
+intersects Town base and overlay polygons. Test 525 Washington (SR10 and
+no overlay in the named Town layer), 140 Weston (GR and two full overlay
+intersections), 194 Worcester (a water overlay boundary touch only),
+150 Cedar (split base, full RIO), and 26 Washington (LFVCD, no named
+Town overlay). A published RIO amendment is not a special permit. No
+screen assigns present legal occupancy, unit yield or market value.

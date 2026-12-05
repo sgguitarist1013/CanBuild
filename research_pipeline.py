@@ -15,6 +15,7 @@ import hingham_zoning
 import malden_zoning
 import framingham_zoning
 import marlborough_zoning
+import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
 from permit_research import coverage as permit_coverage
 from construction_references import (
@@ -293,7 +294,16 @@ def public_report(report):
                                 and marlborough_map.get("state") == "matched"
                                 and marlborough_map.get("district") == zoning.get("district")
                                 and url.geturl() == marlborough_zoning.SOURCE)
+        wellesley_map = (report.get("wellesley_map") if verified and municipality == "WELLESLEY"
+                         and parcel.get("type") == "FEE" and match == "MassGIS address-verified parcel record; not a legal survey"
+                         else None)
+        wellesley_verified = (isinstance(wellesley_map, dict)
+                              and wellesley_map.get("source_url") == wellesley_zoning.SOURCE
+                              and wellesley_map.get("state") == "matched"
+                              and wellesley_map.get("district") == zoning.get("district")
+                              and url.geturl() == wellesley_zoning.SOURCE)
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
+                and (municipality != "WELLESLEY" or wellesley_verified)
                 and municipality != "HINGHAM"
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
@@ -467,7 +477,7 @@ def public_report(report):
                                               report.get("multifamily_screen"), local_amendment=local_amendment,
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
-                                              hingham_exact=hingham_exact):
+                                              hingham_exact=hingham_exact, wellesley_map=wellesley_map):
             result["zoning_feasibility"] = zoning_screen
         valuation = (report.get("current_valuation") or {}).get("market_range")
         if verified and not result.get("whole_parcel_sales_review_needed") and checks.get("as_is_comps") == "supported" and valuation:
