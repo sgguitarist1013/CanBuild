@@ -19,6 +19,7 @@ import malden_zoning
 import marlborough_zoning
 import medford_zoning
 import medway_zoning
+import dartmouth_zoning
 import weston_zoning
 import wellesley_zoning
 from shapely import make_valid
@@ -286,7 +287,7 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"DARTMOUTH", "BEVERLY", "WESTON", "MEDFORD", "MEDWAY", "WELLESLEY", "HINGHAM", "MARLBOROUGH", "MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
     "BEVERLY": {"priority": 2, "reason": "Downtown and Beverly Depot multifamily redevelopment",
                 "status": "City GIS base and overlay snapshot; later ordinance changes require review",
@@ -295,6 +296,10 @@ REGISTRY = {
                "status": "Town base-map reference through October 15, 2026; later changes and local overlays unverified",
                "map_url": weston_zoning.MAP_URL, "code_url": weston_zoning.CODE_URL,
                "historical_zoning_only": True},
+    "DARTMOUTH": {"priority": 2, "reason": "40R, waterfront and mixed-use corridor development",
+                 "status": "Dated June 2023 official Town map corroborated by MassGIS; four State overlay references",
+                 "map_url": dartmouth_zoning.MAP_URL, "code_url": dartmouth_zoning.CODE_URL,
+                 "historical_zoning_only": True},
     "MEDWAY": {"priority": 2, "reason": "Village and targeted mixed-use redevelopment",
                "status": "Dated January 8, 2026 Town GeoPDF; active local overlays not confirmed",
                "map_url": medway_zoning.MAP_URL, "code_url": medway_zoning.CODE_URL,
@@ -698,6 +703,7 @@ MASSGIS_EXACT_ADDRESS = "https://www.mass.gov/info-details/massgis-data-property
 
 _EXACT_CIVIC_BOUNDS = {
     "WESTON": (42.30, 42.43, -71.36, -71.24),
+    "DARTMOUTH": (41.49, 41.75, -71.11, -70.88),
     "MEDWAY": (42.10, 42.22, -71.51, -71.34),
     "MEDFORD": (42.38, 42.45, -71.18, -71.06),
     "WELLESLEY": (42.26, 42.35, -71.35, -71.20),
@@ -732,6 +738,14 @@ def weston_street(address):
 
 async def weston_parcel(client, address):
     return await _massgis_civic_parcel(client, address, "WESTON")
+
+
+def dartmouth_street(address):
+    return dartmouth_zoning.civic_street(address)
+
+
+async def dartmouth_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "DARTMOUTH")
 
 
 def medway_street(address):
@@ -818,7 +832,7 @@ async def _massgis_civic_parcel(client, address, city):
     """Return a unique exact FEE parcel in a reviewed municipality, not a geocoder point."""
     if city not in _EXACT_CIVIC_BOUNDS:
         return None
-    line = _massgis_civic_street(address, city)
+    line = dartmouth_street(address) if city == "DARTMOUTH" else _massgis_civic_street(address, city)
     if city == "MEDWAY":
         if not (parts := medway_zoning.civic_parts(line)):
             return None
@@ -879,6 +893,9 @@ async def _massgis_civic_parcel(client, address, city):
             return None
     elif city == "NATICK":
         if not natick_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "DARTMOUTH":
+        if not dartmouth_zoning.parcel_ids(lot, loc):
             return None
     elif city == "MEDWAY":
         if not medway_zoning.parcel_ids(lot, loc):
@@ -1352,6 +1369,9 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "DARTMOUTH":
+        zone, status, layers = await asyncio.to_thread(dartmouth_zoning.lookup_reference, parcel_geometry, latitude, parcel)
+        return {"zoning": zone, "status": status, "constraints": [], "review": None, "dartmouth_layers": layers}
     if city == "BEVERLY":
         return await beverly_lookup(client, parcel_geometry, latitude, parcel)
     if city == "WELLESLEY":

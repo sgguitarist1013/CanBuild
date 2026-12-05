@@ -1070,6 +1070,11 @@ function renderPartial(report) {
       zoningItem('Adopted change','The City Council adopted a '+amendment.adopted_district+' district extension for this parcel on '+amendment.adoption_date+'.',amendment.ordinance_url);
       zoningItem('City Council record','See item '+amendment.council_item+' in the meeting minutes.',amendment.council_vote_url);
     }else zoningItem('Base district','Not verified. Overlay maps do not identify the base district.');
+    const dartmouthAgenda=zoningScreen.dartmouth_agenda_reference;
+    if(dartmouthAgenda){
+      zoningItem(dartmouthAgenda.title,dartmouthAgenda.summary,dartmouthAgenda.source_url);
+      if(dartmouthAgenda.prior_url)zoningItem('Earlier hearing record','Town minutes discuss the sewer tie-in check.',dartmouthAgenda.prior_url);
+    }
     const medwayCode=zoningScreen.medway_code_reference;
     if(medwayCode){
       zoningItem('Town map and bylaw editions',medwayCode.summary,medwayCode.source_url);

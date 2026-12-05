@@ -1815,3 +1815,30 @@ def test_medway_town_map_is_dated_and_never_shows_unverified_overlay_or_capacity
     expect(panel).to_contain_text("Medway local zoning overlays")
     expect(panel.locator(f'a[href="{FALL_VOTE_URL}"]')).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_dartmouth_dated_map_and_separate_case_record(page, app_url):
+    from research_pipeline import public_report
+    from dartmouth_zoning import MAP_URL, STATE_MAP
+    payload = public_report({
+        "address": "813 STATE RD", "municipality_match": {"municipality": "Dartmouth"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"type": "FEE", "parcel_number": "163_63", "full_number": "163_63",
+                   "loc_id": "F_783191_2693446", "assessor_site_address": "813 STATE RD"},
+        "zoning": {"district": "GB", "historical_reference": True,
+                   "map_feed": "historical_municipal_geopdf", "source_url": MAP_URL},
+        "dartmouth_layers": {"source_url": STATE_MAP, "parcel_number": "163_63",
+                             "loc_id": "F_783191_2693446", "map_date_confirmed": False, "overlaps_pct": {}},
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=payload))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("813 State Road, Dartmouth, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("General Business (GB)")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("PSP-25-2")
+    expect(panel).to_contain_text("sewer tie-in")
+    expect(panel).to_contain_text("State-published geometry")
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

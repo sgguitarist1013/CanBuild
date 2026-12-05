@@ -51,7 +51,7 @@ STREET_TYPES = {
     "ST": "STREET", "RD": "ROAD", "AVE": "AVENUE", "AV": "AVENUE",
     "BLVD": "BOULEVARD", "DR": "DRIVE", "LN": "LANE", "CT": "COURT",
     "PL": "PLACE", "TER": "TERRACE", "TERR": "TERRACE", "PKWY": "PARKWAY", "CIR": "CIRCLE",
-    "HWY": "HIGHWAY", "SQ": "SQUARE", "WH": "WHARF",
+    "HWY": "HIGHWAY", "SQ": "SQUARE", "WH": "WHARF", "WY": "WAY",
 }
 ORDINALS = dict(zip(
     ("1ST", "2ND", "3RD", "4TH", "5TH", "6TH", "7TH", "8TH", "9TH", "10TH"),

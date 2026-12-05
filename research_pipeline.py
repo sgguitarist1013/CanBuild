@@ -20,6 +20,7 @@ import framingham_zoning
 import marlborough_zoning
 import medford_zoning
 import medway_zoning
+import dartmouth_zoning
 import weston_zoning
 import wellesley_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
@@ -319,7 +320,7 @@ def public_report(report):
         if (verified and zoning.get("district") and not zoning.get("historical_reference")
                 and (municipality != "WELLESLEY" or wellesley_verified)
                 and (municipality != "BEVERLY" or beverly_verified)
-                and municipality not in {"CONCORD", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON"}
+                and municipality not in {"CONCORD", "DARTMOUTH", "HINGHAM", "MEDFORD", "MEDWAY", "NATICK", "NEEDHAM", "WESTON"}
                 and (municipality != "LOWELL" or lowell_map)
                 and (municipality != "MARLBOROUGH" or marlborough_verified)
                 and not (local_amendment and zoning["district"] != local_amendment["adopted_district"])
@@ -331,6 +332,10 @@ def public_report(report):
         hingham_exact = (verified and municipality == "HINGHAM" and parcel.get("type") == "FEE"
                          and match == "MassGIS address-verified parcel record; not a legal survey"
                          and hingham_zoning.parcel_ids(parcel.get("parcel_number"), parcel.get("loc_id")))
+        dartmouth_exact = (verified and municipality == "DARTMOUTH" and parcel.get("type") == "FEE"
+                           and parcel.get("parcel_number") == parcel.get("full_number")
+                           and match == "MassGIS address-verified parcel record; not a legal survey"
+                           and dartmouth_zoning.parcel_ids(parcel.get("parcel_number"), parcel.get("loc_id")))
         medway_exact = (verified and municipality == "MEDWAY" and parcel.get("type") == "FEE"
                         and parcel.get("parcel_number") == parcel.get("full_number")
                         and match == "MassGIS address-verified parcel record; not a legal survey"
@@ -344,6 +349,7 @@ def public_report(report):
                         and weston_zoning.parcel_ids(parcel.get("parcel_number"), parcel.get("loc_id")))
         historical_source, historical_date = (
             (weston_zoning, "October 15, 2026") if weston_exact else
+            (dartmouth_zoning, "June 6, 2023") if dartmouth_exact else
             (medway_zoning, "January 8, 2026") if medway_exact else
             (medford_zoning, "May 2026") if medford_exact else
             (hingham_zoning, "April 2024") if hingham_exact else
@@ -514,6 +520,7 @@ def public_report(report):
                                               malden_overlay=malden_overlay, framingham_amendment=framingham_amendment,
                                               marlborough_map=marlborough_map, premise=parcel,
                                               hingham_exact=hingham_exact, wellesley_map=wellesley_map,
+                                              dartmouth_exact=dartmouth_exact, dartmouth_layers=report.get("dartmouth_layers"),
                                               medway_exact=medway_exact, medford_exact=medford_exact, weston_exact=weston_exact,
                                               natick_amendment=natick_amendment, beverly_map=beverly_map,
                                               needham_exact=needham_exact, concord_exact=(match == "MassGIS address-verified parcel record; not a legal survey")):

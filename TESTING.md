@@ -70,3 +70,8 @@ count is inferred.
 The Medway January 2026 map is a dated base reference. Rebuild its asset with
 `scripts/extract_medway_zoning.py` and the official pinned Town PDF. Do not use
 its decorative overlay hatching to decide active parcel overlay applicability.
+
+Dartmouth's June 2023 reference requires exact civic parcels and agreement
+between the official Town GeoPDF and the bounded MassGIS WFS base layer.
+`scripts/extract_dartmouth_zoning.py` reproduces the staged polygons; the four
+State overlay reference geometries are separate from active local zoning.
