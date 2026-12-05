@@ -10,6 +10,7 @@ from urllib.parse import urlencode, urlparse
 from parcel_engine import requested_house_number, same_street, street_tokens
 
 import httpx
+import malden_zoning
 from shapely import make_valid
 from shapely.errors import GEOSException
 from shapely.geometry import Polygon, shape
@@ -283,11 +284,15 @@ for town in NMCOG_TOWNS:
         "historical_zoning_only": True,
     })
 
-LOCAL_CONNECTORS = {"BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
+LOCAL_CONNECTORS = {"MALDEN", "BOSTON", "SOMERVILLE", "CHICOPEE", "CHELSEA", "EVERETT", "REVERE"} | SNAPSHOT_CONNECTORS.keys()
 REGISTRY = {
     "CAMBRIDGE": {"priority": 1, "reason": "Multifamily and inclusionary housing capacity", "status": "District connector and C-1 conceptual rules", "map_url": "https://www.cambridgema.gov/gis/gisdatadictionary/cdd/cdd_zoningdistricts", "code_url": "https://www.cambridgema.gov/cdd/zoninganddevelopment/zoning/ordinance"},
     "SOMERVILLE": {"priority": 1, "reason": "Building type, density, and mixed-use redevelopment", "status": "Published June 2025 parcel zoning and official district-rule links; later amendments require review", "map_url": "https://map.viewprogis.com/ecp/somerville-test?widget=9efa8bb5-3de1-4ff7-86b1-f698d0d6fb0d", "code_url": "https://online.encodeplus.com/regs/somerville-ma/doc-viewer.aspx"},
     "BOSTON": {"priority": 1, "reason": "Subdistrict, overlays, and redevelopment capacity", "status": "Municipal subdistrict GIS connector; project rules require review", "map_url": "https://www.bostonplans.org/zoning/zoning-viewer", "code_url": "https://www.bostonplans.org/zoning/zoning-code"},
+    "MALDEN": {"priority": 2, "reason": "Transit and downtown redevelopment",
+               "status": "Historical FY2026 city GeoPDF reference; current base zoning and local overlays not confirmed",
+               "map_url": malden_zoning.MAP_URL, "code_url": malden_zoning.CODE_URL,
+               "historical_zoning_only": True},
     "WATERTOWN": {"priority": 2, "reason": "Corridor and mixed-use redevelopment", "status": "City base and named overlay snapshots; site-specific standards need review", "map_url": "https://www.watertown-ma.gov/zoning", "code_url": "https://ecode360.com/36825722"},
     "EVERETT": {"priority": 2, "reason": "Commercial Triangle and Lower Broadway redevelopment", "status": "Historical city zoning map available (July 2019); current district requires confirmation", "map_url": "https://www.arcgis.com/home/item.html?id=53ba373249404bae80dbb1e5366bd9b5", "code_url": "https://cityofeverett.com/city-hall/departments/planning-development/", "historical_zoning_only": True},
     "CHELSEA": {"priority": 2, "reason": "Density and conversion opportunities", "status": "City GIS snapshot from March 2023; confirm current base zoning and overlays", "map_url": "https://www.arcgis.com/home/item.html?id=ba933034c3eb41ebad0d14ba0c6ea3b1", "code_url": "https://library.municode.com/ma/chelsea/codes/code_of_ordinances"},
@@ -885,6 +890,10 @@ async def lookup(client, city, parcel_geometry, latitude, parcel):
     city = str(city).upper()
     if parcel_geometry is None or city not in LOCAL_CONNECTORS:
         return {"coverage": coverage(city), "zoning": None, "constraints": [], "review": None}
+    if city == "MALDEN":
+        zoning, status, constraints = await asyncio.to_thread(malden_zoning.lookup_snapshot, parcel_geometry, latitude)
+        return {"coverage": coverage(city), "zoning": zoning, "status": status,
+                "constraints": constraints, "review": None}
     snapshot = SNAPSHOT_CONNECTORS.get(city)
     if snapshot:
         base, field, updated = snapshot["base"], snapshot["field"], snapshot["updated"]

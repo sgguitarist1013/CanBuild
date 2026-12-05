@@ -1026,11 +1026,12 @@ function renderPartial(report) {
   if(record?.address_source_url) permitLink($('partialSource'),' City address register',record.address_source_url);
   if(record?.source_url) permitLink($('partialSource'),' City parcel map',record.source_url);
   if(record?.area_source_url) permitLink($('partialSource'),' Assessor lot area',record.area_source_url);
-  const zone=report.mapped_zoning, zoningLine=$('partialZoning');
+  const zone=report.mapped_zoning, historical=report.historical_zoning_reference, zoningLine=$('partialZoning');
   const zoningScreen=report.zoning_feasibility, zoningList=$('partialZoningFeasibilityList');
   zoningList.replaceChildren();
   $('partialZoningFeasibility').hidden=!zoningScreen;
-  zoningLine.hidden=!zone||!!zoningScreen;
+  zoningLine.hidden=!(zone||historical)||!!zoningScreen;
+  const historicalLabel=historical ? historical.district_name+' on the '+historical.map_date+' city map. Current zoning and local overlays are not verified.' : '';
   if(zoningScreen){
     function zoningItem(label, message, url){
       const item=document.createElement('li'), strong=document.createElement('strong');
@@ -1048,6 +1049,7 @@ function renderPartial(report) {
       zoningItem('Adopted change','The City Council adopted a '+amendment.adopted_district+' district extension for this parcel on '+amendment.adoption_date+'.',amendment.ordinance_url);
       zoningItem('City Council record','See item '+amendment.council_item+' in the meeting minutes.',amendment.council_vote_url);
     }else zoningItem('Base district','Not verified. Overlay maps do not identify the base district.');
+    if(historical)zoningItem('Historical map',historicalLabel,historical.source_url);
     if(zoningScreen.base_concept)zoningItem('What base zoning allows',
       zoningScreen.base_concept.summary,zoningScreen.base_concept.source_url);
     else if(zoningScreen.base_district)zoningItem('Development rules','Not verified for this district yet. The map alone does not authorize a concept.');
@@ -1070,9 +1072,9 @@ function renderPartial(report) {
     }
     for(const path of zoningScreen.conditional_paths||[])zoningItem('Conditional: '+path.name,path.summary,path.source_url);
   }
-  if(zone){
-    zoningLine.querySelector('span').textContent='Mapped district: '+zone.district+'. Check current rules and overlays before relying on it.';
-    zoningLine.querySelector('a').href=zone.source_url;
+  if(zone||historical){
+    zoningLine.querySelector('span').textContent=zone ? 'Mapped district: '+zone.district+'. Check current rules and overlays before relying on it.' : 'Historical map: '+historicalLabel;
+    zoningLine.querySelector('a').href=(zone||historical).source_url;
   }
   const unitRule=report.base_zoning_unit_rule, units=$('partialUnitRule');
   units.replaceChildren();

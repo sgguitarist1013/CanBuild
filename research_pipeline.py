@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from developer_comparison import publish_comparison
 import cambridge_condo_leads
 import cambridge_parcels
+import malden_zoning
 from zoning_feasibility import first_pass as zoning_first_pass
 from permit_research import coverage as permit_coverage
 from construction_references import (
@@ -284,6 +285,13 @@ def public_report(report):
             result["mapped_zoning"] = {"district": zoning["district"], "source_url": url.geturl()}
             if exact_belmont:
                 result["mapped_zoning"]["map_feed"] = "town_parcel_flag"
+        if (municipality == "MALDEN" and match == "MassGIS address-verified parcel record; not a legal survey"
+                and url.geturl() == malden_zoning.MAP_URL and zoning.get("map_feed") == "historical_municipal_geopdf"
+                and zoning.get("historical_reference") is True and zoning.get("district") in malden_zoning.DISTRICTS):
+            result["historical_zoning_reference"] = {
+                "district_name": malden_zoning.DISTRICTS[zoning["district"]],
+                "map_date": "August 2025", "source_url": malden_zoning.MAP_URL,
+            }
         district = str((result.get("mapped_zoning") or {}).get("district", "")).strip().upper()
         if municipality == "CAMBRIDGE" and district and zoning.get("map_feed") in {"city_arcgis", "city_socrata"}:
             result["mapped_zoning"]["map_feed"] = zoning["map_feed"]
