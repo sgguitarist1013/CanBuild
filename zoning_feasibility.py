@@ -1,6 +1,7 @@
 """A source-linked zoning screen, independent of financial release gates."""
 import re
 import hingham_zoning
+import concord_zoning
 import marlborough_zoning
 import medford_zoning
 import weston_zoning
@@ -279,12 +280,22 @@ def state_3a_geography(atlas, municipality=None):
 def first_pass(municipality, public, raw_constraints, atlas=None, *, local_amendment=None,
                malden_overlay=None, framingham_amendment=None, marlborough_map=None,
                premise=None, hingham_exact=False, wellesley_map=None, medford_exact=False,
-               weston_exact=False, natick_amendment=None):
+               weston_exact=False, natick_amendment=None, concord_exact=False):
     record = public.get("parcel_record") or {}
     zone = public.get("mapped_zoning") or {}
     if record.get("match") != "verified_address":
         return None
     state_layer = state_3a_geography(atlas, municipality)
+    if municipality == "CONCORD" and concord_exact:
+        local = {"name": "Concord local zoning overlays", "status": "unavailable",
+                 "mapped_overlays": [], "source_url": concord_zoning.MAP_URL,
+                 "scope_note": "Other local overlays and parcel floodplain applicability are not verified."}
+        screen = {"status": "local_zoning_unverified", "base_district": None, "map_url": None,
+                  "base_concept": None, "conditional_paths": [], "geographic_overlay_check": local,
+                  "geographic_layer_checks": [local] + ([state_layer] if state_layer else [])}
+        if approved := concord_zoning.overlay_evidence(atlas, state_layer, premise or {}):
+            screen["concord_overlay_approval"] = approved
+        return screen
     if municipality == "NATICK" and natick_amendment:
         local = {"name": "Natick local zoning overlays", "status": "unavailable",
                  "mapped_overlays": [], "source_url": natick_amendment["notice_url"],

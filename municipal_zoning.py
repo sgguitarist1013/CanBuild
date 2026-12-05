@@ -12,6 +12,7 @@ from parcel_engine import SERVICE, STREET_TYPES, clean, exact_address_match, req
 import httpx
 import hingham_zoning
 import natick_zoning
+import concord_zoning
 import malden_zoning
 import marlborough_zoning
 import medford_zoning
@@ -299,6 +300,9 @@ REGISTRY = {
                 "status": "Historical April 2024 Town GeoPDF; local active base zoning and overlay applicability not confirmed",
                 "map_url": hingham_zoning.MAP_URL, "code_url": hingham_zoning.CODE_URL,
                 "historical_zoning_only": True},
+    "CONCORD": {"priority": 2, "reason": "Town center and mapped multifamily redevelopment",
+                "status": "Posted Article 33 overlay evidence at Concord Greene; current Town base map not connected",
+                "parcel_amendment_url": concord_zoning.NOTICE_URL},
     "NATICK": {"priority": 2, "reason": "West Central Corridor and residential redevelopment",
                "status": "Five exact parcels have partial Article 24 amendment references; current townwide base map not connected",
                "parcel_amendment_url": natick_zoning.NOTICE_URL},
@@ -406,9 +410,9 @@ def esri_query_geometry(parcel, latitude):
     return json.dumps({"rings": rings, "spatialReference": {"wkid": 3857}})
 
 
-async def fetch_layer(client, url, geometry, fields='*', include_geometry=True, *, where='1=1', timeout=18, require_3857=False):
+async def fetch_layer(client, url, geometry, fields='*', include_geometry=True, *, where='1=1', timeout=18, require_3857=False, envelope=False):
     try:
-        params = {"f": "json", "where": where, "geometry": geometry, "geometryType": "esriGeometryPolygon",
+        params = {"f": "json", "where": where, "geometry": geometry, "geometryType": "esriGeometryEnvelope" if envelope else "esriGeometryPolygon",
                   "inSR": 3857, "outSR": 3857, "spatialRel": "esriSpatialRelIntersects", "outFields": fields,
                   "returnGeometry": str(include_geometry).lower(), "resultRecordCount": 250}
         endpoint = url + "/query"
@@ -687,6 +691,7 @@ _EXACT_CIVIC_BOUNDS = {
     "MALDEN": (42.40, 42.46, -71.10, -71.00),
     "FRAMINGHAM": (42.22, 42.40, -71.55, -71.33),
     "NATICK": (42.23, 42.36, -71.44, -71.26),
+    "CONCORD": (42.39, 42.52, -71.47, -71.27),
     "MARLBOROUGH": (42.28, 42.42, -71.64, -71.47),
 }
 
@@ -731,6 +736,14 @@ async def hingham_parcel(client, address):
 
 def malden_street(address):
     return _massgis_civic_street(address, "MALDEN")
+
+
+def concord_street(address):
+    return _massgis_civic_street(address, "CONCORD")
+
+
+async def concord_parcel(client, address):
+    return await _massgis_civic_parcel(client, address, "CONCORD")
 
 
 def natick_street(address):
@@ -800,6 +813,9 @@ async def _massgis_civic_parcel(client, address, city):
     lot, loc = a.get("MAP_PAR_ID"), a.get("LOC_ID")
     if city == "WESTON":
         if not weston_zoning.parcel_ids(lot, loc):
+            return None
+    elif city == "CONCORD":
+        if not concord_zoning.parcel_ids(lot, loc):
             return None
     elif city == "NATICK":
         if not natick_zoning.parcel_ids(lot, loc):
@@ -1466,7 +1482,7 @@ def watertown_overlay_review(districts):
     }
 
 
-def atlas_intersections(rows, parcel, latitude, city):
+def atlas_intersections(rows, parcel, latitude, city, *, envelope=False):
     groups = {}
     for row in rows:
         attrs = row["attributes"]
@@ -1484,9 +1500,13 @@ def atlas_intersections(rows, parcel, latitude, city):
             shape_ = to_ground(esri_polygon(geometry, repair_ring=True, bounds=bounds), latitude)
         else:
             shape_ = to_ground(esri_polygon(geometry), latitude)
-        if shape_.is_empty or not shape_.is_valid or shape_.distance(parcel) > 1:
-            # The service returned an intersection, so an empty or unrelated shape
-            # is not evidence that the lot is outside the published district.
+        if shape_.is_empty or not shape_.is_valid:
+            raise ValueError("Unexpected State district geometry")
+        if shape_.distance(parcel) > 1:
+            # Envelope results can fall outside the real parcel. An unrelated polygon
+            # is otherwise unexpected when the request itself was an exact polygon.
+            if envelope:
+                continue
             raise ValueError("Unexpected State district geometry")
         clipped = shape_.intersection(parcel)
         if clipped.area > max(1, parcel.area * .001):
@@ -1502,15 +1522,22 @@ async def multifamily_screen(client, city, polygon, latitude, loc_id, *, include
         return result
 
     where = "UPPER(MUNI) = '" + city.replace("'", "''") + "' AND STATUS = 'Compliant'"
-    geometry = esri_query_geometry(polygon, latitude)
+    # Concord Greene's detailed parent outline can cause ArcGIS form POST
+    # timeouts. Query a bounded envelope and still intersect complete polygons locally.
+    envelope = city == "CONCORD" and not include_model
+    if envelope:
+        scale = 3.280839895 * math.cos(math.radians(latitude))
+        geometry = ",".join(f"{position / scale:.3f}" for position in polygon.buffer(1).bounds)
+    else:
+        geometry = esri_query_geometry(polygon, latitude)
     rows, error = await fetch_layer(
         client, ATLAS + "/0", geometry, "MUNI,ZONECOD,ZONENAM,DATE_" + (",DU_CAP" if include_model else ""),
-        where=where, timeout=8,
+        where=where, timeout=8, **({"envelope": True, "require_3857": True} if envelope else {}),
     )
     if error:
         return {**result, "status": "State atlas temporarily unavailable"}
     try:
-        by_code = await asyncio.to_thread(atlas_intersections, rows, polygon, latitude, city)
+        by_code = await asyncio.to_thread(atlas_intersections, rows, polygon, latitude, city, envelope=envelope)
     except (GEOSException, ValueError, TypeError, AttributeError):
         return {**result, "status": "State atlas geometry could not be validated"}
     if not by_code:

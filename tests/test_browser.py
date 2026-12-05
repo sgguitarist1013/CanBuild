@@ -1706,3 +1706,33 @@ def test_natick_partial_motion_stays_separate_from_base_and_units(page, app_url)
     expect(panel.locator(f'a[href="{APPROVAL_URL}"]')).to_be_visible()
     expect(panel.locator(f'a[href="{NOTICE_URL}"]').first).to_be_visible()
     expect(page.locator("#redevelopmentMetrics")).to_be_hidden()
+
+
+def test_concord_overlay_is_on_condominium_parent_and_not_a_unit_entitlement(page, app_url):
+    from concord_zoning import NOTICE_URL
+    from municipal_zoning import ATLAS_SOURCE
+    from research_pipeline import public_report
+
+    p = public_report({
+        "address": "707 CONCORD GREENE", "municipality_match": {"municipality": "Concord"},
+        "verification": {"parcel": "MassGIS address-verified parcel record; not a legal survey"},
+        "parcel": {"parcel_number": "3809-101-71", "full_number": "3809-101-71", "type": "FEE",
+                   "loc_id": "F_687283_2991627", "assessor_site_address": "707 CONCORD GREENE"},
+        "multifamily_screen": {
+            "source_url": ATLAS_SOURCE, "status": "Mapped Section 3A district intersection",
+            "districts": [{"code": "67BAA4", "name": "Subdistrict 4 - Baker Ave Area",
+                           "municipal_submission_date": "2026-05-19", "parcel_overlap_pct": 99.9}],
+        },
+    })
+    page.route("**/api/property?*", lambda route: route.fulfill(json=p))
+    page.route("**/api/suggest?*", lambda route: route.fulfill(json={"suggestions": []}))
+    page.goto(app_url)
+    page.get_by_role("combobox").fill("707 Concord Greene, Concord, MA")
+    page.get_by_role("button", name="Explore property").click()
+    panel = page.locator("#partialZoningFeasibility")
+    expect(panel).to_contain_text("Base district: Not verified")
+    expect(panel).to_contain_text("shared condominium parent parcel")
+    expect(panel).to_contain_text("floodplain standards")
+    expect(panel).to_contain_text("15 homes per acre")
+    expect(panel.locator(f'a[href="{NOTICE_URL}"]')).to_be_visible()
+    expect(page.locator("#redevelopmentMetrics")).to_be_hidden()

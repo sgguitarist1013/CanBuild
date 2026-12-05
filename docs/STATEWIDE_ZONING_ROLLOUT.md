@@ -92,3 +92,23 @@ the frontage district. No affected square footage, whole-lot district,
 active local overlays, or unit yield is established. Unrelated or
 inexact civic parcels do not inherit the evidence. The Town’s March 17,
 2025 PDF predates the change: no townwide status is promoted based on it.
+
+### Concord: posted Baker Avenue overlay on one shared condominium parent
+
+[Case 12257, the Town Clerk’s posting and adopted Article 33](https://concordma.gov/DocumentCenter/View/63339)
+are separate from the August 3, 2026 EOHLC compliance letter. Approved
+§7.11.7 applies the §7.2 floodplain procedures and standards through
+Planning Board site plan review for eligible §7.11.3.2 multifamily uses;
+this does not clear floodplain or other overlays. The Town’s [published
+April 2026 bylaw](https://concordma.gov/DocumentCenter/View/1394/Zoning-Bylaw---Full-Document#page=68)
+shows the Subdistrict 4 dimensional standards independently from any
+modeled parcel capacity.
+
+At 707 and 708 Concord Greene, the exact civic records share fee parcel
+3809-101-71 and MassGIS location F_687283_2991627. The May 19, 2026 State
+Atlas 67BAA4 polygon overlaps almost all of that parent; this is not an
+individual condominium lot or proof of rights to redevelop the parent.
+The State query selects candidates with a short bounding envelope and
+tests the complete polygons against the actual selected parcel, not
+against the envelope. No result promotes an unverified Concord base
+district or clears other overlays.

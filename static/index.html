@@ -1076,6 +1076,13 @@ function renderPartial(report) {
       if(framinghamOrder.review_reference)zoningItem('Review before design',
         framinghamOrder.review_reference.summary,framinghamOrder.review_reference.source_url);
     }
+    const concordOrder=zoningScreen.concord_overlay_approval;
+    if(concordOrder){
+      zoningItem(concordOrder.title,concordOrder.summary,concordOrder.source_url);
+      zoningItem('Overlay dimensions',concordOrder.development_reference.summary,concordOrder.development_reference.source_url);
+      zoningItem('Site plan review',concordOrder.review_reference.summary,concordOrder.review_reference.source_url);
+      zoningItem('Affordability to verify',concordOrder.affordability_reference.summary,concordOrder.affordability_reference.source_url);
+    }
     const natickOrder=zoningScreen.natick_amendment;
     if(natickOrder){
       zoningItem(natickOrder.title,natickOrder.summary,natickOrder.source_url);
